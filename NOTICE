@@ -1,0 +1,57 @@
+DSH-Spicy · Qwen Studio (custom fork)
+=====================================
+
+This package is an unofficial, locally modified fork of:
+
+    dsh-qwen-studio (a.k.a. "DSH-Spicy") version 3.1.3
+    by kingcharleslzy-ai
+
+Original project:
+    https://github.com/kingcharleslzy-ai/dsh-qwen-studio
+
+The original work is licensed under the Apache License, Version 2.0.
+A copy of that license is included in this distribution as LICENSE.
+
+Modifications in this fork
+--------------------------
+The following changes were made to the original package for local use:
+
+  * Renamed the package to `dsh-qwen-studio-custom` and bumped the
+    version to 3.1.4 to avoid colliding with the upstream package.
+  * Repointed the internal `video-host` / `film-host` imports from the
+    package-name subpath form to relative file paths, so the bundle no
+    longer resolves through its own package name.
+  * Updated the package-name guards in `lib/index.js` and
+    `lib/maintenance.js` (`installedPaths`, `PACKAGE`, package
+    verification and rollback paths) to use the new package name.
+  * Changed the built-in updater target from the upstream package to the
+    local package name, so automatic updates cannot overwrite local
+    modifications with an upstream release.
+  * Retitled the client locale entries to "Qwen Studio (custom)" /
+    "Qwen Studio（定制版）".
+  * Left the entry id `qwen-studio` and the on-disk data directory
+    `~/.dsh/qwen-studio` unchanged on purpose, so that existing gallery
+    images, presets, LoRA files, task history and host settings continue
+    to work without migration.
+
+No changes were made to the Apache-2.0 licensing of the original work.
+
+Upstream attribution preserved
+------------------------------
+The original NOTICE from the upstream project is reproduced below.
+
+---
+
+dsh-qwen-studio
+Copyright kingcharleslzy-ai
+
+This product includes software derived from dsh-image-gen,
+Copyright shanliuling.
+
+Licensed under the Apache License, Version 2.0.
+
+---
+
+Not affiliated with, endorsed by, or supported by the upstream authors.
+This is a private local build; it is not intended for redistribution as
+if it were the official package.

@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>创作工作台 · 参数界面设计稿 v2</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0e;--panel:#121218;--panel-2:#17171f;--panel-3:#1d1d27;
+  --border:#25252f;--border-2:#30303d;
+  --text:#e8e8ef;--text-2:#9a9aa8;--text-3:#5e5e6d;
+  --accent:#4f7cff;--accent-soft:rgba(79,124,255,.14);
+  --ok:#3ddc97;--warn:#ffb340;--danger:#ff6b6b;
+  --side-w:384px;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#2c2c38;border-radius:5px;border:2px solid var(--panel)}
+::-webkit-scrollbar-thumb:hover{background:#3d3d4d}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- 顶栏 ---------- */
+.topbar{display:flex;align-items:center;gap:24px;height:56px;padding:0 18px;border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);display:grid;place-items:center;font-size:13px;color:#fff}
+.brand-name{font-size:13px;font-weight:600;letter-spacing:.2px}
+.brand-sub{font-size:11px;color:var(--text-3)}
+.tabs{display:flex;gap:2px;background:var(--panel-3);padding:3px;border-radius:9px}
+.tab{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12.5px;padding:6px 16px;border-radius:7px;cursor:pointer;transition:.15s}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.topbar-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);background:var(--panel-3);border:1px solid var(--border);padding:5px 10px;border-radius:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex-shrink:0}
+.dot.ok{background:var(--ok);box-shadow:0 0 6px rgba(61,220,151,.6)}
+
+/* ---------- 布局 ---------- */
+.app{flex:1;display:flex;min-height:0}
+.workspace{flex:1;display:flex;min-height:0}
+.workspace[hidden]{display:none}
+.sidebar{width:var(--side-w);flex-shrink:0;border-right:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.side-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 16px 20px}
+.side-foot{padding:12px 16px 14px;border-top:1px solid var(--border);background:var(--panel);flex-shrink:0;position:relative}
+.side-foot::before{content:"";position:absolute;left:0;right:0;top:-28px;height:28px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none}
+.stage{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+
+/* ---------- 控件 ---------- */
+.seg-mode{display:flex;flex-wrap:nowrap;gap:2px;background:var(--panel-3);padding:3px;border-radius:9px;margin-bottom:16px;min-height:32px;align-items:stretch;overflow:visible}.seg-mode>.seg{flex:1 1 0;min-width:0;height:auto;min-height:26px;display:inline-flex;align-items:center;justify-content:center}
+.seg-mode.c3{grid-template-columns:repeat(3,1fr)}
+.seg{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12px;padding:7px 4px;line-height:1.2;border-radius:7px;cursor:pointer;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg:hover{color:var(--text)}
+.seg.active{background:var(--accent);color:#fff;font-weight:500}
+
+.field{margin-bottom:14px;flex-shrink:0}
+.field>label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:6px;min-height:17px}
+.hint{font-size:10px;padding:1px 5px;border-radius:4px;background:var(--panel-3);color:var(--text-3);border:1px solid var(--border);font-weight:400;white-space:nowrap}
+.hint.warn{color:var(--warn);border-color:rgba(255,179,64,.3);background:rgba(255,179,64,.1)}
+.hint.ok{color:var(--ok);border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.1)}
+
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;font-size:12.5px;padding:9px 10px;outline:0;transition:.15s}
+textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{resize:vertical;line-height:1.55;min-height:76px}
+input[type=number]{font-variant-numeric:tabular-nums}
+.wrap-select{position:relative}
+.wrap-select select{appearance:none;padding-right:28px;cursor:pointer}
+.wrap-select::after{content:"";position:absolute;right:11px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--text-3);border-bottom:1.5px solid var(--text-3);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+
+.slider-row{display:flex;align-items:center;gap:10px}
+.slider-row input[type=range]{flex:1;min-width:0}
+.slider-row .val{min-width:56px;height:28px;line-height:26px;text-align:center;font-variant-numeric:tabular-nums;font-size:12px;color:var(--text);background:var(--panel-3);border:1px solid var(--border);border-radius:6px;flex-shrink:0;padding:0 4px}
+
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;outline:0;cursor:pointer;padding:0;
+  background:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--p,50%),#2a2a34 var(--p,50%),#2a2a34 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(79,124,255,.28);cursor:pointer;transition:.12s}
+input[type=range]::-webkit-slider-thumb:hover{box-shadow:0 0 0 5px rgba(79,124,255,.35)}
+
+.ratio-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.ratio{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);font:inherit;font-size:11.5px;padding:7px 0;border-radius:7px;cursor:pointer;transition:.15s;text-align:center}
+.ratio:hover{border-color:var(--border-2);color:var(--text)}
+.ratio.active{border-color:var(--accent);background:var(--accent-soft);color:#a8bdff}
+
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2>*{min-width:0}
+.seed-row{display:grid;grid-template-columns:1fr 68px;gap:8px;align-items:stretch}
+.seed-row input{height:36px}
+.btn-mini{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);font:inherit;font-size:12px;border-radius:8px;cursor:pointer;transition:.15s;height:36px}
+.btn-mini:hover{border-color:var(--accent);color:#a8bdff;background:var(--accent-soft)}
+
+.group-title{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:600;letter-spacing:.9px;color:var(--text-3);text-transform:uppercase;margin:18px 0 12px}
+.group-title::after{content:"";flex:1;height:1px;background:var(--border)}
+
+.drop{border:1px dashed var(--border-2);border-radius:9px;background:rgba(255,255,255,.015);padding:16px 12px;text-align:center;color:var(--text-3);font-size:12px;cursor:pointer;transition:.15s;line-height:1.4}
+.drop:hover{border-color:var(--accent);color:var(--text-2);background:var(--accent-soft)}
+.drop b{display:block;font-size:15px;margin-bottom:3px;opacity:.5;font-weight:400}
+.drop .sub{font-size:10.5px;opacity:.75;display:block;margin-top:3px}
+.drop.mini{padding:11px 8px;font-size:11.5px}
+
+details.adv{border:1px solid var(--border);border-radius:9px;padding:0 12px;background:var(--panel-2);margin-top:16px}
+details.adv summary{cursor:pointer;list-style:none;padding:10px 0;font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::before{content:"›";font-size:15px;color:var(--text-3);transition:.15s;display:inline-block;line-height:1}
+details.adv[open] summary::before{transform:rotate(90deg)}
+details.adv .adv-body{padding:2px 0 12px}
+details.adv .field:last-child{margin-bottom:0}
+
+.btn-primary{width:100%;border:0;border-radius:9px;padding:11px;font:inherit;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#4f7cff,#6d5cf6);cursor:pointer;transition:.15s;letter-spacing:.3px}
+.btn-primary:hover{filter:brightness(1.12)}
+.btn-primary:active{transform:translateY(1px)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;filter:none}
+.foot-note{margin-top:8px;font-size:11px;color:var(--text-3);text-align:center;font-variant-numeric:tabular-nums;min-height:15px}
+.foot-note b{color:var(--text-2);font-weight:500}
+
+/* ---------- 舞台 ---------- */
+.stage-toolbar{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-2);flex-shrink:0}
+.spacer{flex:1}
+.icon-btn{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:12px;display:grid;place-items:center;transition:.15s}
+.icon-btn:hover{color:var(--text);border-color:var(--border-2)}
+.tag{font-size:11px;padding:3px 8px;border-radius:6px;background:var(--accent-soft);color:#a8bdff;border:1px solid rgba(79,124,255,.28);white-space:nowrap}
+
+.stage-canvas{flex:1;position:relative;display:block;overflow:hidden;padding:16px;min-height:0;
+  background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);
+  background-size:34px 34px}
+.mock{border-radius:12px;border:1px solid rgba(255,255,255,.07);box-shadow:0 28px 70px rgba(0,0,0,.55);position:relative;overflow:hidden;transition:aspect-ratio .2s}
+.mock-img{width:100%;height:100%;max-width:none;background:linear-gradient(155deg,#1e2a44,#3b3462 38%,#6b4155 66%,#9a7345)}
+.mock-video{width:100%;height:100%;max-width:none;background:linear-gradient(150deg,#16243a,#2d2f5e 42%,#553060 70%,#7a4a3c)}
+.mock::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.12),transparent 55%)}
+.mock .badge{position:absolute;left:10px;top:10px;z-index:2;font-size:10.5px;padding:3px 7px;border-radius:5px;background:rgba(0,0,0,.45);color:#cfd4e6;backdrop-filter:blur(6px);font-variant-numeric:tabular-nums}
+.mock .play{position:absolute;inset:0;display:grid;place-items:center;z-index:2}
+.mock .play span{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;color:#fff;font-size:16px;padding-left:3px;backdrop-filter:blur(6px)}
+
+.stage-info{height:36px;display:flex;align-items:center;gap:18px;padding:0 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums;flex-shrink:0;overflow:hidden;white-space:nowrap}
+.stage-info b{color:var(--text-2);font-weight:500}
+
+/* ---------- 时间线 ---------- */
+.timeline{border-top:1px solid var(--border);background:var(--panel);padding:10px 16px 14px;flex-shrink:0}
+.timeline[hidden]{display:none}
+.tl-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tl-track{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tl-shot{flex-shrink:0;width:112px;height:62px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel-3);position:relative;display:grid;place-items:center;font-size:10.5px;color:var(--text-3);cursor:pointer;transition:.15s}
+.tl-shot:hover{border-color:var(--accent)}
+.tl-shot.done{border-color:rgba(61,220,151,.4);background:linear-gradient(150deg,rgba(61,220,151,.12),rgba(61,220,151,.02))}
+.tl-shot.done .lbl{color:#8fe8c4}
+.tl-shot.running{border-color:rgba(255,179,64,.45);background:rgba(255,179,64,.07)}
+.tl-shot.running .lbl{color:var(--warn)}
+.tl-shot .idx{position:absolute;top:4px;left:7px;font-size:10px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.tl-shot .dur{position:absolute;bottom:4px;right:7px;font-size:10px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tl-add{flex-shrink:0;width:46px;height:62px;border-radius:8px;border:1px dashed var(--border-2);background:transparent;color:var(--text-3);cursor:pointer;font-size:17px;transition:.15s}
+.tl-add:hover{border-color:var(--accent);color:var(--accent)}
+/* 预览媒体：铺满右侧框、保持长宽比、不拉伸 */
+.mock { overflow: hidden; position: relative; }
+.mock > img, .mock > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◆</div>
+    <div>
+      <div class="brand-name">多模态创作</div>
+      <div class="brand-sub">本地引擎 · 交互设计稿 v2</div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-panel="image">图像生成</button>
+    <button class="tab" data-panel="video">视频生成</button>
+  </nav>
+  <div class="topbar-right">
+    <span class="pill"><i class="dot ok"></i>tela 0.4.27 就绪</span>
+    <span class="pill">显存 12.4 / 24 GB</span>
+  </div>
+</header>
+
+<main class="app">
+
+  <!-- ================= 图像页 ================= -->
+  <section class="workspace" id="panel-image">
+    <aside class="sidebar">
+      <div class="side-scroll">
+
+        <div class="seg-mode" id="imgModes">
+          <button class="seg active" data-mode="t2i">文生图</button>
+          <button class="seg" data-mode="i2i">图生图</button>
+          <button class="seg" data-mode="edit">图像编辑</button>
+          <button class="seg" data-mode="multi">多图参考</button>
+        </div>
+
+        <div class="field">
+          <label><span id="imgPromptLabel">提示词</span> <span class="hint warn">建议英文</span></label>
+          <textarea id="imgPrompt" placeholder="A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain">A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain</textarea>
+        </div>
+
+
+        <!-- 参考图：按模式切换数量与说明 -->
+        <div data-show="i2i edit multi">
+          <div class="group-title">参考素材</div>
+          <div class="field">
+            <div class="drop" id="imgDrop">
+              <b>＋</b>拖入图片，或点击选择
+              <span class="sub" id="imgDropSub">最多 8 张 · 按 Picture 1–8 编号</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="group-title">画布</div>
+
+        <div class="field">
+          <label>方向</label>
+          <div class="seg-mode" id="imgOrient">
+            <button class="seg" data-orient="landscape">横屏</button>
+            <button class="seg active" data-orient="square">方形</button>
+            <button class="seg" data-orient="portrait">竖屏</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>分辨率 <span class="hint" id="imgPxHint">1.0MP</span></label>
+          <div class="seg-mode" id="imgMp">
+            <button class="seg" data-mp="0.5">0.5</button>
+            <button class="seg active" data-mp="1">1.0</button>
+            <button class="seg" data-mp="1.5">1.5</button>
+            <button class="seg" data-mp="2">2.0</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="lbl-row">
+            <span>自定义尺寸</span>
+            <input type="checkbox" id="imgCustomOn" style="width:auto;margin:0">
+          </label>
+          <div class="slider-row" id="imgCustomRow" style="opacity:.35;pointer-events:none">
+            <input type="number" id="imgW" min="256" max="2048" step="16" value="1024"
+                   style="flex:1;padding:6px 8px;text-align:center">
+            <span style="opacity:.6;padding:0 4px">×</span>
+            <input type="number" id="imgH" min="256" max="2048" step="16" value="1024"
+                   style="flex:1;padding:6px 8px;text-align:center">
+          </div>
+          <div class="foot-note" id="imgResActual" style="margin-top:4px"></div>
+        </div>
+
+        <div class="group-title">采样</div>
+
+        <div class="field">
+          <label>采样步数 <span class="hint">steps</span></label>
+          <div class="slider-row">
+            <input type="range" id="imgSteps" min="4" max="50" value="20" data-p>
+            <span class="val">20</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Guidance <span class="hint">cfg</span></label>
+          <div class="slider-row">
+            <input type="range" id="imgCfg" min="1" max="10" step="0.1" value="2.5" data-p>
+            <span class="val">2.5</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>调度器</label>
+          <div class="wrap-select">
+            <select id="imgSched">
+              <option selected>linear</option>
+              <option>flow_match_euler_discrete</option>
+              <option>seedvr2_euler</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>种子 <span class="hint">-1 = 随机</span></label>
+          <div class="seed-row">
+            <input type="number" id="imgSeed" value="-1">
+            <button class="btn-mini" id="imgSeedBtn">随机</button>
+          </div>
+        </div>
+
+        <details class="adv">
+          <summary>高级参数</summary>
+          <div class="adv-body">
+            <div class="field">
+              <label>模型</label>
+              <div class="wrap-select">
+                <select id="imgModel">
+                  <option value="qwen-image-2.1" selected>Qwen Image 2.1</option>
+                  <option value="qwen-image-2.1-turbo">Qwen Image 2.1 · Turbo</option>
+                </select>
+              </div>
+              <div class="foot-note">Turbo 更快，质量档细节更多</div>
+            </div>
+        <div class="field">
+          <label>负向提示词</label>
+          <textarea id="imgNeg" style="min-height:52px" placeholder="blurry, lowres, watermark, text, deformed"></textarea>
+        </div>
+            <div class="field">
+              <label>批量数量</label>
+              <div class="slider-row">
+                <input type="range" id="imgBatch" min="1" max="8" value="1" data-p>
+                <span class="val">1</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>LoRA <span class="hint">可叠加</span></label>
+              <div id="imgLoraList" style="display:flex;flex-direction:column;gap:2px;max-height:180px;overflow:auto;padding:6px;border-radius:8px;background:rgba(255,255,255,.03);font-size:12px">
+                <span style="opacity:.5">扫描中…</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>输出格式</label>
+              <div class="wrap-select">
+                <select><option selected>PNG（含透明通道）</option><option>JPEG 95</option><option>WebP</option></select>
+              </div>
+            </div>
+          </div>
+        </details>
+
+      </div>
+      <div class="side-foot">
+        <button class="btn-primary" id="imgGo">生成图像</button>
+        <div class="foot-note" id="imgFoot"></div>
+      </div>
+    </aside>
+
+    <div class="stage">
+      <div class="stage-toolbar">
+        <span>预览</span>
+        <span class="tag">Qwen Image 2.1</span>
+        <div class="spacer"></div>
+        <button class="icon-btn">⤢</button>
+        <button class="icon-btn">⤓</button>
+      </div>
+      <div class="stage-canvas">
+        <div class="mock mock-img" id="imgMock">
+          <div class="badge" id="imgBadge">seed 999999</div>
+        </div>
+      </div>
+      <div class="stage-info" id="imgInfo">
+        <span><b>1328 × 1328</b></span>
+        <span>步数 <b>20</b></span>
+        <span>cfg <b>2.5</b></span>
+        <span style="margin-left:auto">interrupt · 中断</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 视频页 ================= -->
+  <section class="workspace" id="panel-video" hidden>
+    <aside class="sidebar">
+      <div class="side-scroll">
+
+        <div class="seg-mode c3" id="vidModes">
+          <button class="seg active" data-mode="t2v">文生视频</button>
+          <button class="seg" data-mode="i2v">图生视频</button>
+          <button class="seg" data-mode="fl2v">首尾帧</button>
+          <button class="seg" data-mode="r2v">参考生视频</button>
+          <button class="seg" data-mode="shots">多镜头</button>
+          <button class="seg" data-mode="v2v">视频改视频</button>
+          <button class="seg" data-mode="swap">人物替换</button>
+        </div>
+
+        <div class="field">
+          <label>提示词 <span class="hint warn">必须英文</span> <span class="hint" id="vidWeightHint">fl2va</span></label>
+          <textarea id="vidPrompt" style="min-height:84px" placeholder="A slow dolly-in through a rain-soaked neon alley...">A slow dolly-in through a rain-soaked neon alley, reflections on wet asphalt, distant traffic hum</textarea>
+        </div>
+
+
+        <!-- 源视频（v2v / swap） -->
+        <div data-show="v2v swap">
+          <div class="group-title">源视频</div>
+          <div class="field">
+            <div class="drop mini"><b>＋</b>拖入源视频<span class="sub">每段自动绑定 &lt;Video 1&gt;</span></div>
+          </div>
+        </div>
+
+        <!-- 首尾帧（i2v / fl2v）：可点选图片并框选裁剪 -->
+        <div data-show="i2v fl2v">
+          <div class="group-title">关键帧</div>
+          <div class="row2">
+            <div class="field">
+              <label>首帧 <span class="hint ok">点击选图 · 可裁剪</span></label>
+              <div class="drop mini frame-slot" data-slot="first" title="点击选择首帧图片"><b>＋</b><span class="ph">首帧</span></div>
+            </div>
+            <div class="field">
+              <label>尾帧 <span class="hint" id="lastFrameHint" hidden>可单独传</span></label>
+              <div class="drop mini frame-slot" data-slot="last" title="点击选择尾帧图片"><b>＋</b><span class="ph">尾帧</span></div>
+            </div>
+          </div>
+          <div class="row2" style="margin-top:6px">
+            <button class="btn-mini" id="cropFirst" type="button" style="display:none">✂ 裁剪首帧</button>
+            <button class="btn-mini" id="cropLast" type="button" style="display:none">✂ 裁剪尾帧</button>
+          </div>
+        </div>
+
+        <!-- 参考图（r2v / shots / swap） -->
+        <div data-show="r2v shots swap">
+          <div class="group-title">参考素材</div>
+          <div class="field">
+            <label>参考图 <span class="hint ok">自动切 ref2va</span></label>
+            <div class="drop"><b>＋</b>拖入参考图<span class="sub">最多 9 张 · 提示词内用 &lt;Picture N&gt; 引用</span></div>
+          </div>
+          <div class="field">
+            <label>参考音频</label>
+            <div class="drop mini"><b>＋</b>音频<span class="sub">最多 3 条 · &lt;Audio J&gt;</span></div>
+          </div>
+        </div>
+
+        <!-- 多镜头：模式说明 -->
+        <div data-show="shots">
+          <div class="field" style="background:var(--accent-soft);border:1px solid rgba(79,124,255,.28);border-radius:8px;padding:9px 11px;font-size:11.5px;color:#a8bdff;line-height:1.5">
+            多镜头走 tela 内置 <code style="font-family:ui-monospace,monospace">--shots @storyboard.json</code>：一次加载模型，自动拼接多段并合成音轨，显存占用恒定。
+          </div>
+        </div>
+
+        <div class="group-title">时长与画幅</div>
+
+        <div class="field">
+          <label>时长 <span class="hint" id="frameHint">124 帧</span></label>
+          <div class="slider-row">
+            <input type="range" id="durRange" min="1" max="15" value="5" data-p data-suffix="1">
+            <span class="val" id="durVal">5s</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>分辨率</label>
+          <div class="wrap-select">
+            <select id="vidRes">
+              <option value="turbo480" selected>640 × 384 · 快速 (spark)</option>
+              <option value="quality480">640 × 384 · 质量</option>
+              <option value="turbo768">1312 × 736 · 快速 (spark)</option>
+              <option value="quality768">1312 × 736 · 质量</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="group-title">采样</div>
+
+        <div class="field">
+          <label>采样步数 <span class="hint">steps</span></label>
+          <div class="slider-row">
+            <input type="range" id="vidSteps" min="4" max="50" value="6" data-p>
+            <span class="val">6</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>种子</label>
+          <div class="seed-row">
+            <input type="number" id="vidSeed" value="999999">
+            <button class="btn-mini" id="vidSeedBtn">随机</button>
+          </div>
+        </div>
+
+
+        <details class="adv">
+          <summary>高级参数</summary>
+          <div class="adv-body">
+            <div class="field">
+              <label>模型 <span class="hint">checkpoint</span></label>
+              <div class="wrap-select">
+                <select id="vidModel">
+                  <option value="auto" selected>自动（按是否用参考图）</option>
+                  <option value="fl2va">MiniMax H3 FL2VA · 6-step</option>
+                  <option value="ref2va">MiniMax H3 Ref2VA · 参考图</option>
+                </select>
+              </div>
+              <div class="foot-note" id="vidModelHint">默认按有无参考图自动选</div>
+            </div>
+        <div class="field">
+          <label>负向提示词</label>
+          <textarea id="vidNeg" style="min-height:44px" placeholder="static, frozen, blurry, distorted faces"></textarea>
+        </div>
+            <div class="field">
+              <label>采样器</label>
+              <div class="wrap-select">
+                <select id="vidSampler">
+                  <option selected>lcm</option>
+                  <option>euler</option>
+                  <option>piflow</option>
+                </select>
+              </div>
+            </div>
+        <div class="field">
+          <label>LoRA <span class="hint">可叠加</span></label>
+          <div id="vidLoraList" style="display:flex;flex-direction:column;gap:2px;max-height:160px;overflow:auto;padding:6px;border-radius:8px;background:rgba(255,255,255,.03);font-size:12px">
+            <span style="opacity:.5">扫描中…</span>
+          </div>
+        </div>
+            <div class="row2">
+              <div class="field">
+                <label>视频 shift</label>
+                <input type="number" id="shiftVideo" value="12.0" step="0.1">
+              </div>
+              <div class="field">
+                <label>音频 shift</label>
+                <input type="number" id="shiftAudio" value="3.0" step="0.1">
+              </div>
+            </div>
+            <div class="field">
+              <label>CFG</label>
+              <div class="slider-row">
+                <input type="range" id="vidCfg" min="1" max="10" step="0.1" value="1" data-p>
+                <span class="val">1.0</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>CRF 画质 <span class="hint">越小越清晰</span></label>
+              <div class="slider-row">
+                <input type="range" id="crf" min="10" max="30" value="16" data-p>
+                <span class="val">16</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>N 段拼接 <span class="hint">长片自动接续</span></label>
+              <div class="slider-row">
+                <input type="range" id="segN" min="1" max="8" value="1" data-p>
+                <span class="val">1</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>显存预算</label>
+              <div class="wrap-select">
+                <select><option selected>auto</option><option>8gb</option><option>12gb</option><option>16gb</option><option>24gb</option></select>
+              </div>
+            </div>
+            <div class="field">
+              <label>文本编码缓存 <span class="hint">spark</span></label>
+              <div class="wrap-select">
+                <select><option selected>on · 复用缓存（快）</option><option>off · 每次重编码</option></select>
+              </div>
+            </div>
+          </div>
+        </details>
+
+      </div>
+      <div class="side-foot">
+        <button class="btn-primary" id="vidGo">生成视频</button>
+        <div class="foot-note" id="vidFoot"></div>
+      </div>
+    </aside>
+    <input type="file" id="frameFile" accept="image/*" hidden>
+
+    <div class="stage">
+      <div class="stage-toolbar">
+        <span>预览</span>
+        <span class="tag" id="vidTag">MiniMax H3 · fl2va</span>
+        <span style="font-size:10px;color:#3fb950;margin-left:4px">v17:20</span>
+        <select id="vidHistory" title="加载已生成的视频，不必重新渲染"
+          style="margin-left:10px;background:#161b22;color:#c9d1d9;border:1px solid #30363d;
+                 border-radius:6px;padding:3px 8px;font-size:12px;max-width:330px">
+          <option value="">已有视频…</option>
+        </select>
+        <span id="vidCount" style="margin-left:6px;font-size:11px;color:#8b949e"></span>
+        <div class="spacer"></div>
+        <button class="icon-btn">⤢</button>
+        <button class="icon-btn">⤓</button>
+      </div>
+
+      <div class="stage-canvas">
+        <div class="mock mock-video" id="vidMock">
+          <div class="badge" id="vidBadge">00:05 · 124 帧</div>
+          <div class="play"><span>▶</span></div>
+        </div>
+      </div>
+
+      <div class="stage-info" id="vidInfo">
+        <span><b>640 × 384</b></span>
+        <span>124 帧</span>
+        <span>步数 <b>6</b></span>
+        <span>音轨 <b>aac 立体声</b></span>
+      </div>
+
+      <div class="timeline" id="timeline" hidden>
+        <div class="tl-head">
+          <span>分镜时间线</span>
+          <span class="spacer"></span>
+          <span id="tlTotal"></span>
+        </div>
+        <div class="tl-track" id="tlTrack">
+          <div class="tl-shot done"><span class="idx">01</span><span class="lbl">已生成</span><span class="dur">5s</span></div>
+          <div class="tl-shot done"><span class="idx">02</span><span class="lbl">已生成</span><span class="dur">4s</span></div>
+          <div class="tl-shot running"><span class="idx">03</span><span class="lbl">生成中…</span><span class="dur">2s</span></div>
+          <button class="tl-add" id="tlAdd">＋</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/* ========== 工具 ========== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+
+/* 帧数公式：5 + 17*ceil((s*24-5)/17) */
+const frameCount = s => s<=0 ? 0 : 5 + 17*Math.ceil((s*24-5)/17);
+
+/* 进度条填充 + 数值显示 */
+function paint(el, decimals){
+  const min = +el.min || 0, max = +el.max || 100, v = +el.value;
+  el.style.setProperty('--p', ((v-min)/(max-min)*100)+'%');
+  const out = el.parentElement.querySelector('.val');
+  if(!out || el.dataset.suffix) return;   // 有时长后缀的由上层自己写
+  if(decimals === undefined){
+    const dot = el.step && el.step.indexOf('.') > -1;
+    decimals = dot ? el.step.split('.')[1].length : 0;
+  }
+  out.textContent = decimals ? v.toFixed(decimals) : String(v);
+}
+$$('input[type=range]').forEach(el => { paint(el); el.addEventListener('input', () => { paint(el); recalc(); }); });
+
+/* ========== 图像页：比例 ↔ 分辨率联动 ========== */
+/* ========== 图像页：方向 + 百万像素 + 自定义尺寸 ========== */
+const ORIENT_RATIO = { landscape: 16/9, square: 1, portrait: 9/16 };
+
+let imgOrient = 'square';
+let imgMp = 1;
+let imgCustom = false;
+
+/* 按目标像素数与方向算出 16 的倍数尺寸 */
+function calcSize(mp, orient){
+  const target = mp * 1e6;
+  const r = ORIENT_RATIO[orient] || 1;
+  let w = Math.sqrt(target * r);
+  let h = Math.sqrt(target / r);
+  const snap16 = v => Math.max(256, Math.min(2048, Math.round(v / 16) * 16));
+  return [snap16(w), snap16(h)];
+}
+
+function currentSize(){
+  if (imgCustom) {
+    const w = +$('#imgW').value, h = +$('#imgH').value;
+    return [w, h];
+  }
+  return calcSize(imgMp, imgOrient);
+}
+
+function syncSizeUi(){
+  const [w, h] = currentSize();
+  const hint = $('#imgPxHint');
+  if (hint) hint.textContent = (w * h / 1e6).toFixed(2) + 'MP';
+  const actual = $('#imgResActual');
+  if (actual) actual.textContent = w + ' × ' + h + ' · ' + (w * h / 1e6).toFixed(2) + 'MP';
+  // 自定义框跟随显示当前值
+  const wi = $('#imgW'), hi = $('#imgH');
+  if (wi && !imgCustom) wi.value = w;
+  if (hi && !imgCustom) hi.value = h;
+  // 预览框跟随比例
+  const mock = $('#imgMock');
+  if (mock) mock.style.aspectRatio = w + '/' + h;
+}
+
+/* 方向按钮 */
+const orientBox = $('#imgOrient');
+if (orientBox) {
+  orientBox.addEventListener('click', e => {
+    const b = e.target.closest('button[data-orient]');
+    if (!b) return;
+    imgOrient = b.dataset.orient;
+    [...orientBox.querySelectorAll('button')].forEach(x => x.classList.toggle('active', x === b));
+    syncSizeUi(); recalc();
+  });
+}
+
+/* 百万像素按钮 */
+const mpBox = $('#imgMp');
+if (mpBox) {
+  mpBox.addEventListener('click', e => {
+    const b = e.target.closest('button[data-mp]');
+    if (!b) return;
+    imgMp = +b.dataset.mp;
+    imgCustom = false;
+    const cb = $('#imgCustomOn'); if (cb) cb.checked = false;
+    const row = $('#imgCustomRow');
+    if (row) { row.style.opacity = '.35'; row.style.pointerEvents = 'none'; }
+    [...mpBox.querySelectorAll('button')].forEach(x => x.classList.toggle('active', x === b));
+    syncSizeUi(); recalc();
+  });
+}
+
+/* 自定义开关 */
+const customOn = $('#imgCustomOn');
+if (customOn) {
+  customOn.addEventListener('change', () => {
+    imgCustom = customOn.checked;
+    const row = $('#imgCustomRow');
+    if (row) { row.style.opacity = imgCustom ? '' : '.35'; row.style.pointerEvents = imgCustom ? '' : 'none'; }
+    syncSizeUi(); recalc();
+  });
+}
+['#imgW', '#imgH'].forEach(sel => {
+  const el = $(sel);
+  if (el) el.addEventListener('input', () => { imgCustom = true; const cb = $('#imgCustomOn'); if (cb) cb.checked = true;
+    const row = $('#imgCustomRow'); if (row) { row.style.opacity = ''; row.style.pointerEvents = ''; }
+    syncSizeUi(); recalc(); });
+});
+
+syncSizeUi();
+
+/* ========== 视频页：模式联动 ========== */
+const VID_MODE_META = {
+  t2v : {label:'文生视频', weight:'fl2va', multi:false},
+  i2v : {label:'图生视频', weight:'fl2va', multi:false},
+  fl2v: {label:'首尾帧',   weight:'fl2va', multi:false},
+  r2v : {label:'参考生视频', weight:'ref2va', multi:false},
+  shots:{label:'多镜头',   weight:'ref2va', multi:true},
+  v2v : {label:'视频改视频', weight:'ref2va', multi:false},
+  swap: {label:'人物替换',   weight:'ref2va', multi:false}
+};
+let vidMode = 't2v';
+
+/* 人物替换默认提示词：保留原视频运镜/景别/场景，只换主角 */
+const SWAP_DEFAULT_PROMPT = "将原视频中的人物替换成参考图中的角色，整个人物都完成替换，但是要保证原视频的镜头运动、景别切换、场景等内容跟原视频保持一致，只更改主角";
+
+function applyShow(root, mode){
+  root.querySelectorAll('[data-show]').forEach(el => {
+    el.hidden = !el.dataset.show.split(' ').includes(mode);
+  });
+}
+function setVidMode(mode){
+  vidMode = mode;
+  const meta = VID_MODE_META[mode];
+  $$('#vidModes .seg').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  applyShow($('#panel-video'), mode);
+  $('#vidTag').textContent = `MiniMax H3 · ${meta.weight}`;
+  $('#vidWeightHint').textContent = meta.weight;
+  $('#timeline').hidden = !meta.multi;
+  // 首尾帧模式下首帧必填、尾帧可选
+  if(mode === 'fl2v'){ $('#lastFrameHint').hidden = false; }
+  else { $('#lastFrameHint').hidden = true; }
+  // 人物替换：自动填默认提示词（提示词用 <Video 1>/<Picture N> 指代）
+  if(mode === 'swap'){
+    const p = $('#vidPrompt');
+    if(p && (!p.value.trim() || p.dataset.autoSwap === '1')){
+      p.value = "原视频 <Video 1> 中的人物替换成参考图 <Picture 1> 中的角色，整个人物都完成替换，但是要保证原视频的镜头运动、景别切换、场景等内容跟原视频保持一致，只更改主角";
+      p.dataset.autoSwap = '1';
+    }
+  } else {
+    const p = $('#vidPrompt');
+    if(p && p.dataset.autoSwap === '1'){ p.value = ''; p.dataset.autoSwap = ''; }
+  }
+  recalc();
+}
+$('#vidModes').addEventListener('click', e => {
+  const b = e.target.closest('.seg'); if(!b) return;
+  setVidMode(b.dataset.mode);
+});
+
+/* 图像页模式联动 */
+const IMG_MODE_META = {
+  t2i  : {label:'提示词', drop:null, prev:false},
+  i2i  : {label:'变换描述', drop:'参考图 1 张 · 重绘幅度在高级里调', prev:false},
+  edit : {label:'编辑指令', drop:'最多 3 张 · 指令里用 &lt;Picture N&gt; 指向', prev:true},
+  multi: {label:'提示词', drop:'最多 8 张 · 按 Picture 1–8 编号', prev:true}
+};
+function setImgMode(mode){
+  $$('#imgModes .seg').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  applyShow($('#panel-image'), mode);
+  const meta = IMG_MODE_META[mode];
+  $('#imgPromptLabel').textContent = meta.label;
+  if(meta.drop) $('#imgDropSub').textContent = meta.drop.replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+  $('#imgMock').querySelector('.badge').style.display = meta.prev ? '' : 'none';
+  recalc();
+}
+$('#imgModes').addEventListener('click', e => {
+  const b = e.target.closest('.seg'); if(!b) return;
+  setImgMode(b.dataset.mode);
+});
+
+/* 视频页画幅按钮单选 */
+$$('.ratio-grid').forEach(g => {
+  g.addEventListener('click', e => {
+    const b = e.target.closest('.ratio');
+    if(!b) return;
+    g.querySelectorAll('.ratio').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+  });
+});
+
+/* ========== 视频页：时长联动 ========== */
+const dur = $('#durRange');
+dur.addEventListener('input', () => {
+  const s = +dur.value, f = frameCount(s);
+  $('#durVal').textContent = s + 's';
+  $('#frameHint').textContent = String(f);
+  recalc();
+});
+/* 首屏先把时长框填对 */
+$('#durVal').textContent = dur.value + 's';
+$('#frameHint').textContent = String(frameCount(+dur.value));
+
+/* 种子随机 */
+function randomSeed(){
+  return Math.floor(Math.random()*2147483647);
+}
+$('#imgSeedBtn').onclick = () => { $('#imgSeed').value = randomSeed(); recalc(); };
+$('#vidSeedBtn').onclick = () => { $('#vidSeed').value = randomSeed(); recalc(); };
+$('#imgSeed').addEventListener('input', recalc);
+$('#vidSeed').addEventListener('input', recalc);
+
+/* 时间线加镜 */
+$('#tlAdd').onclick = () => {
+  const n = $('#tlTrack').querySelectorAll('.tl-shot').length + 1;
+  const el = document.createElement('div');
+  el.className = 'tl-shot';
+  el.innerHTML = `<span class="idx">${String(n).padStart(2,'0')}</span><span class="lbl">待生成</span><span class="dur">5s</span>`;
+  $('#tlTrack').insertBefore(el, $('#tlAdd'));
+  recalcTimeline();
+};
+function recalcTimeline(){
+  const shots = [...$('#tlTrack').querySelectorAll('.tl-shot')];
+  const total = shots.reduce((a,el) => a + parseInt(el.querySelector('.dur').textContent), 0);
+  $('#tlTotal').textContent = `共 ${shots.length} 镜 · 总时长 ${total}s`;
+}
+
+/* ========== 实时估算 ========== */
+/* 视频：实测 640×384 / 6 步 / 73 帧 ≈ 31.6s，20 步 ≈ 81s → 每帧 0.15+0.047*steps 秒 */
+function estVideo(){
+  const s = +dur.value;
+  const f = frameCount(s);
+  const steps = +$('#vidSteps').value;
+  const resTxt = $('#vidRes').selectedOptions[0].textContent;
+  const mp = resTxt.match(/(\d+)\s*×\s*(\d+)/);
+  let scale = 1;
+  if(mp) scale = (+mp[1] * +mp[2]) / (640*384);
+  const segN = +$('#segN').value;
+  /* 实测锚点（640×384，spark on）：
+     73帧/6步 = 31.6s，124帧/6步 = 62s，73帧/20步 = 81.1s
+     帧数成本近二次（注意力随帧数涨），步数按线性系数放大 */
+  const perFrame = (0.269 + 0.001657 * f);       // 6 步时的每帧成本
+  const stepK = 1 + 0.1241 * (steps - 6);        // 步数放大系数
+  const loadOnce = 3.1;
+  return loadOnce + f * perFrame * stepK * scale * segN;
+}
+/* 图像：1328×1328 / 20 步 ≈ 4.2s 量级 */
+function estImage(){
+  const steps = +$('#imgSteps').value;
+  const [w, h] = currentSize();
+  const mp2 = (w * h) / (1024 * 1024);   // 相对 1024² 的像素倍数
+  const batch = +$('#imgBatch').value;
+  return (0.6 + steps * 0.18 * mp2 + mp2 * 0.9) * batch;
+}
+
+function recalc(){
+  // 图像页
+  const iSteps = +$('#imgSteps').value, iCfg = +$('#imgCfg').value;
+  const [iw, ih] = currentSize();
+  const resClean = iw + ' × ' + ih;
+  const seed = $('#imgSeed').value;
+  const iT = estImage();
+  $('#imgFoot').innerHTML = `预计 <b>${iT.toFixed(1)}s</b> · ${resClean} · ${iSteps} 步`;
+  $('#imgInfo').innerHTML =
+    `<span><b>${resClean}</b></span>` +
+    `<span>步数 <b>${iSteps}</b></span>` +
+    `<span>cfg <b>${iCfg.toFixed(1)}</b></span>` +
+    `<span>seed <b>${seed === '-1' ? '随机' : seed}</b></span>` +
+    `<span style="margin-left:auto">interrupt · 中断</span>`;
+  const badge = $('#imgMock').querySelector('.badge');
+  if(seed !== '-1') badge.textContent = `seed ${seed}`;
+
+  // spark 档内置步数，--steps 会被后端忽略，界面上直接禁用避免误解
+  const vPresetEl = $('#vidRes');
+  if (vPresetEl) {
+    const isSpark = String(vPresetEl.value || '').startsWith('turbo');
+    const st = $('#vidSteps');
+    if (st) {
+      st.disabled = isSpark;
+      st.style.opacity = isSpark ? '.4' : '';
+      st.title = isSpark ? 'spark 快速档内置最优步数，此项不生效' : '';
+      const lbl = st.closest('.field') && st.closest('.field').querySelector('label');
+      if (lbl) {
+        let tip = lbl.querySelector('.spark-tip');
+        if (isSpark && !tip) {
+          tip = document.createElement('span');
+          tip.className = 'hint spark-tip';
+          tip.textContent = 'spark 档不生效';
+          lbl.appendChild(tip);
+        } else if (!isSpark && tip) {
+          tip.remove();
+        }
+      }
+    }
+  }
+
+  // 视频页
+  const s = +dur.value, f = frameCount(s), vSteps = +$('#vidSteps').value;
+  const vCfg = +$('#vidCfg').value;
+  const vRes = $('#vidRes').selectedOptions[0].textContent.split('·')[0].trim();
+  const segN = +$('#segN').value;
+  const vT = estVideo();
+  const mm = String(Math.floor(vT/60)).padStart(2,'0');
+  const ss = String(Math.round(vT%60)).padStart(2,'0');
+  $('#vidFoot').innerHTML = `预计 <b>${vT >= 60 ? mm+':'+ss : vT.toFixed(0)+'s'}</b> · ${vRes} · ${f} 帧 · ${vSteps} 步${segN>1?` · ${segN} 段`:''}`;
+  $('#vidInfo').innerHTML =
+    `<span><b>${vRes}</b></span>` +
+    `<span>${f} 帧</span>` +
+    `<span>步数 <b>${vSteps}</b></span>` +
+    `<span>cfg <b>${vCfg.toFixed(1)}</b></span>` +
+    `<span>音轨 <b>aac 立体声</b></span>` +
+    `<span style="margin-left:auto">${VID_MODE_META[vidMode].label}</span>`;
+  $('#vidBadge').textContent = `00:${String(s).padStart(2,'0')} · ${f} 帧`;
+}
+
+/* 分辨率下拉变化也重算 */
+['#vidRes','#segN','#imgBatch'].forEach(sel => {
+  const el = $(sel); if(el) el.addEventListener('change', recalc);
+});
+
+/* ========== 面板切换 ========== */
+let studioBusy = false;  // 互斥锁：图像/视频/音频任一任务在跑时为 true
+function setStudioBusy(busy, label){
+  studioBusy = busy;
+  ['#imgGo', '#vidGo'].forEach(sel => {
+    const btn = $(sel);
+    if(btn) btn.disabled = busy;
+  });
+  const foot = $('#vidFoot');
+  if(foot && busy) foot.textContent = '⏳ 排队中：' + (label || '其他任务') + ' 正在使用 ComfyUI，本任务结束后方可提交';
+  else if(foot) foot.textContent = '';
+}
+function switchPanel(name){
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.panel === name));
+  $('#panel-image').hidden = name !== 'image';
+  $('#panel-video').hidden = name !== 'video';
+  recalc();
+}
+$$('.tab').forEach(t => t.addEventListener('click', () => switchPanel(t.dataset.panel)));
+
+/* ========== 后端接入 ========== */
+const API = '/api/qwen-studio/';
+
+async function api(path, options){
+  const r = await fetch(API + path, Object.assign({ credentials: 'same-origin' }, options || {}));
+  let data = null;
+  try { data = await r.json(); } catch { /* 非 JSON 响应 */ }
+  if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
+  return data;
+}
+
+/* 状态灯：引擎就绪 / 显存 */
+async function refreshStatus(){
+  const pill = document.querySelector('.pill');
+  try {
+    const d = await api('studio-probe');
+    if (pill) pill.innerHTML = '<i class="dot ok"></i>' + (d.engine === 'tela' ? 'tela 就绪' : d.engine);
+  } catch (e) {
+    if (pill) pill.innerHTML = '<i class="dot"></i>后端未连接';
+  }
+}
+
+/* ---------- LoRA 列表 ---------- */
+let loraList = [];
+
+async function loadLoras(){
+  const boxes = ['#imgLoraList', '#vidLoraList'].map(s => document.querySelector(s)).filter(Boolean);
+  const fail = m => boxes.forEach(b => b.textContent = 'LoRA 加载失败：' + m);
+  try {
+    const d = await api('studio-lora');
+    if (d.error) { fail(d.error); return; }
+    loraList = d.items || [];
+    if (!loraList.length) {
+      const w = (d.warnings && d.warnings.length) ? ('：' + d.warnings.join('；')) : '';
+      boxes.forEach(b => b.textContent = '没有扫描到 .safetensors' + w);
+      return;
+    }
+    renderLora(boxes);
+  } catch (e) {
+    fail(e.message);
+  }
+}
+
+function renderLora(boxes){
+  const html = loraList.map((it, i) =>
+    '<label class="lora-row" style="display:flex;align-items:center;gap:8px;padding:4px 5px;border-radius:6px;cursor:pointer" title="' + it.path + '">'
+    + '<input type="checkbox" data-lora="' + i + '" style="width:auto;margin:0;flex:none">'
+    + '<span style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + it.name + '</span>'
+    + '<input type="number" data-weight="' + i + '" min="0" max="2" step="0.05" placeholder="1" '
+    + 'style="width:52px;flex:none;padding:2px 4px;text-align:center" disabled>'
+    + '</label>').join('');
+  boxes.forEach(b => { b.innerHTML = html; });
+  // 权重框随勾选启用
+  boxes.forEach(box => {
+    box.onchange = e => {
+      const cb = e.target.closest && e.target.closest('input[data-lora]');
+      if (!cb) return;
+      const w = box.querySelector('input[data-weight="' + cb.dataset.lora + '"]');
+      if (w) w.disabled = !cb.checked;
+    };
+  });
+}
+
+/* 收集某个容器里勾选的 LoRA，输出 tela 的 "path|scale" 形式 */
+function selectedLoras(boxSel){
+  const box = document.querySelector(boxSel);
+  if (!box) return [];
+  const out = [];
+  box.querySelectorAll('input[data-lora]:checked').forEach(cb => {
+    const item = loraList[+cb.dataset.lora];
+    if (!item) return;
+    const w = box.querySelector('input[data-weight="' + cb.dataset.lora + '"]');
+    const s = w && w.value !== '' ? Number(w.value) : 1;
+    out.push(item.path + '|' + (Number.isFinite(s) ? s : 1));
+  });
+  return out;
+}
+
+/* ---------- 视频渲染 ---------- */
+let pollTimer = null;
+
+async function renderVideo(){
+  const btn = $('#vidGo');
+  if (!btn) return;
+  if (studioBusy) { alert('已有任务正在使用 ComfyUI，请等它结束再提交。'); return; }
+  const prompt = ($('#vidPrompt').value || '').trim();
+  if (!prompt) { alert('请先填写提示词'); return; }
+
+  // 下拉框的 value 就是 tela 档位名，直接透传
+  const preset = $('#vidRes').value;
+
+  // tela 只接受 0–2147483647 的整数，-1/空 = 随机（不传即可）
+  const rawSeed = $('#vidSeed').value.trim();
+  let seed = null;
+  if (rawSeed !== '' && rawSeed !== '-1') {
+    const n = Number(rawSeed);
+    if (!Number.isInteger(n) || n < 0 || n > 2147483647) { alert('种子需为 0–2147483647 的整数，或留空随机'); return; }
+    seed = n;
+  }
+
+  const steps = +$('#vidSteps').value;
+  const payload = {
+    prompt,
+    negativePrompt: ($('#vidNeg') && $('#vidNeg').value) || '',
+    duration: +dur.value,
+    preset,
+    steps: preset.startsWith('turbo') ? undefined : steps,
+    seed,
+    loras: selectedLoras('#vidLoraList'),
+    model: ($('#vidModel') && $('#vidModel').value) || 'auto'
+  };
+
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+  setStudioBusy(true, '视频生成');
+  btn.dataset.selfRunning = '1';
+  try {
+    const r = await api('studio-render', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    btn.textContent = '渲染中…';
+    pollJob(r.id);
+  } catch (e) {
+    setStudioBusy(false);
+    btn.dataset.selfRunning = '';
+    btn.disabled = false;
+    btn.textContent = '生成视频';
+    alert('提交失败：' + e.message);
+  }
+}
+
+function pollJob(id){
+  clearInterval(pollTimer);
+  const btn = $('#vidGo');
+  pollTimer = setInterval(async () => {
+    try {
+      const s = await api('studio-job?id=' + id);
+      if (s.status === 'complete') {
+        clearInterval(pollTimer);
+        setStudioBusy(false);
+        if(btn) btn.dataset.selfRunning = '';
+        if (btn) { btn.disabled = false; btn.textContent = '生成视频'; }
+        showVideo(s);
+      } else if (s.status === 'failed') {
+        clearInterval(pollTimer);
+        setStudioBusy(false);
+        if(btn) btn.dataset.selfRunning = '';
+        if (btn) { btn.disabled = false; btn.textContent = '生成视频'; }
+        alert('渲染失败：' + s.error);
+      } else if (btn) {
+        btn.textContent = '渲染中 ' + s.elapsed_seconds + 's';
+      }
+    } catch (e) {
+      clearInterval(pollTimer);
+      setStudioBusy(false);
+      if(btn) btn.dataset.selfRunning = '';
+      if (btn) { btn.disabled = false; btn.textContent = '生成视频'; }
+    }
+  }, 1500);
+}
+
+function showVideo(s){
+  const stage = $('#vidMock');
+  if (!stage) return;
+  const badge = stage.querySelector('.badge');
+  if (badge) badge.textContent = '加载中…';
+
+  // 记住这条片子：创作页每次点「创作」都是磁盘静态重新加载，
+  // 不存下来切走再回来就只剩占位渐变，用户会以为生成结果丢了。
+  try {
+    localStorage.setItem('studio:lastVideo', JSON.stringify({
+      id: s.id, playback_url: s.playback_url, frames: s.frames,
+      width: s.width, height: s.height, seconds: s.seconds || s.duration_seconds
+    }));
+  } catch { /* 隐私模式禁用存储时忽略 */ }
+
+  // 静音自动播放：浏览器只放行静音 autoplay，这样首帧一定能解出来。
+  // 播放器保留 controls，用户点一下音量图标就能听声音。
+  stage.innerHTML = '<video controls loop muted autoplay playsinline preload="auto"'
+    + ' style="width:100%;height:100%;object-fit:contain;background:#000" src="'
+    + s.playback_url + '"></video>';
+  const v = stage.querySelector('video');
+  if (!v) return;
+
+  // 失败时必须让人看见原因：黑屏 + 静默是最难查的状态。
+  // <video> 的 error 事件只给错误码，所以再用 HEAD 探一次拿真实 HTTP 状态。
+  v.addEventListener('error', async () => {
+    let detail = '无法加载视频';
+    const code = v.error && v.error.code;
+    if (code === 1) detail = '加载被中断';
+    else if (code === 2) detail = '网络错误';
+    else if (code === 3) detail = '解码失败';
+    else if (code === 4) detail = '地址不可用或格式不支持';
+    try {
+      const r = await fetch(s.playback_url, { method: 'HEAD' });
+      detail += '（HTTP ' + r.status + '）';
+      if (!r.ok) {
+        const t = await r.text().catch(() => '');
+        if (t) detail += '：' + t.slice(0, 160);
+      }
+    } catch (e) { /* fetch 也失败就只报错误码 */ }
+    if (badge) badge.textContent = '视频加载失败';
+    stage.insertAdjacentHTML('beforeend',
+      '<div style="position:absolute;inset:0;display:grid;place-items:center;'
+      + 'background:rgba(0,0,0,.72);color:#ff9a9a;font-size:12.5px;line-height:1.7;'
+      + 'text-align:center;padding:24px;z-index:5">'
+      + '<div><div style="font-weight:600;margin-bottom:6px">视频加载失败</div>'
+      + '<div style="color:#ccc;max-width:520px;word-break:break-all">'
+      + detail.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))
+      + '</div></div></div>');
+  }, { once: true });
+
+  v.addEventListener('loadeddata', () => {
+    if (badge && v.duration) {
+      const mm = String(Math.floor(v.duration / 60)).padStart(2, '0');
+      const ss = String(Math.floor(v.duration % 60)).padStart(2, '0');
+      badge.textContent = mm + ':' + ss + ' · ' + (s.frames || (s.frames === 0 ? 0 : '视频'));
+    }
+    // Range 自检：能不能拖进度条取决于服务端是否回 206。
+    // 直接发一个字节区间请求，把结论摆在角标上，省得黑屏时靠猜。
+    (async () => {
+      try {
+        const r = await fetch(s.playback_url, { headers: { Range: 'bytes=1000-1999' } });
+        const cr = r.headers.get('content-range') || '';
+        const ok = r.status === 206;
+        if (badge) {
+          const base = badge.textContent.replace(/\s*·\s*Range.*$/, '');
+          badge.textContent = base + (ok ? ' · Range 206' : ' · Range ' + r.status);
+        }
+        // 把完整证据留在 title，鼠标悬停或截图都能看到。
+        if (badge) badge.title = 'Range 自检: HTTP ' + r.status + '  content-range=' + (cr || '(none)');
+      } catch (e) {
+        if (badge) { badge.textContent = badge.textContent + ' · Range 失败'; badge.title = String(e); }
+      }
+    })();
+  }, { once: true });
+}
+
+/* ---------- 图像渲染 ---------- */
+let imgPoll = null;
+
+async function renderImage(){
+  const btn = $('#imgGo');
+  if (!btn) return;
+  if (studioBusy) { alert('已有任务正在使用 ComfyUI，请等它结束再提交。'); return; }
+  const prompt = ($('#imgPrompt').value || '').trim();
+  if (!prompt) { alert('请先填写提示词'); return; }
+
+  const [width, height] = currentSize();
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width < 256 || height < 256 || width > 2048 || height > 2048 ||
+      width % 16 || height % 16) {
+    alert('尺寸需为 256–2048 之间、16 的倍数');
+    return;
+  }
+
+  const rawSeed = $('#imgSeed').value.trim();
+  let seed = null;
+  if (rawSeed !== '' && rawSeed !== '-1') {
+    const n = Number(rawSeed);
+    if (!Number.isInteger(n) || n < 0) { alert('种子需为非负整数，或填 -1 随机'); return; }
+    seed = n;
+  }
+
+  const sel = selectedLoras('#imgLoraList');
+  // 后端要求 id 为 32 位小写 hex（/v1/jobs 与 worker 都按此校验）
+  const jobId = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map(b => b.toString(16).padStart(2, '0')).join('');
+
+  const payload = {
+    id: jobId,
+    prompt,
+    negative_prompt: ($('#imgNeg') && $('#imgNeg').value) || undefined,
+    width, height,
+    steps: +$('#imgSteps').value,
+    guidance: +$('#imgCfg').value,
+    scheduler: $('#imgSched') ? $('#imgSched').value : 'linear',
+    seed,
+    lora_paths: sel.map(s => s.split('|')[0]),
+    lora_scales: sel.map(s => Number(s.split('|')[1]) || 1),
+    model: ($('#imgModel') && $('#imgModel').value) || 'qwen-image-2.1'
+  };
+
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+  setStudioBusy(true, '图像生成');
+  btn.dataset.selfRunning = '1';
+  try {
+    const r = await api('jobs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    btn.textContent = '生成中…';
+    pollImage(payload.id);
+  } catch (e) {
+    setStudioBusy(false);
+    btn.dataset.selfRunning = '';
+    btn.disabled = false;
+    btn.textContent = '生成图像';
+    alert('提交失败：' + e.message);
+  }
+}
+
+let jobsCache = [], revision = null;
+
+function pollImage(id){
+  clearInterval(imgPoll);
+  const btn = $('#imgGo');
+  let ticks = 0;
+  imgPoll = setInterval(async () => {
+    ticks++;
+    try {
+      // 每次都拉全量快照：增量合并容易漏掉"从无到有"的新任务
+      const d = await api('state');
+      const jobs = Array.isArray(d.jobs) ? d.jobs : [];
+      const job = jobs.find(j => j && j.id === id);
+      if (!job) {
+        // 刚提交时快照里可能还没出现，给它几次机会
+        if (ticks > 8) { clearInterval(imgPoll); setStudioBusy(false); if(btn) btn.dataset.selfRunning=''; if (btn) { btn.disabled = false; btn.textContent = '生成图像'; } alert('任务未出现在图库中'); }
+        return;
+      }
+      if (job.status === 'complete') {
+        clearInterval(imgPoll);
+        setStudioBusy(false);
+        if(btn) btn.dataset.selfRunning = '';
+        if (btn) { btn.disabled = false; btn.textContent = '生成图像'; }
+        showImage(job);
+        return;
+      }
+      if (job.status === 'failed' || job.status === 'cancelled') {
+        clearInterval(imgPoll);
+        setStudioBusy(false);
+        if(btn) btn.dataset.selfRunning = '';
+        if (btn) { btn.disabled = false; btn.textContent = '生成图像'; }
+        alert('生成失败：' + (job.error || job.status));
+        return;
+      }
+      if (btn) {
+        const ph = job.phase ? job.phase + ' ' : '';
+        const st = job.sampling_steps ? (job.step || 0) + '/' + job.sampling_steps : '';
+        btn.textContent = '生成中 ' + ph + st + (st ? '' : (job.elapsed_seconds ? job.elapsed_seconds + 's' : ''));
+      }
+      if (ticks > 900) { clearInterval(imgPoll); setStudioBusy(false); if(btn) btn.dataset.selfRunning=''; if (btn) { btn.disabled = false; btn.textContent = '生成图像'; } }
+    } catch (e) {
+      // 单次失败不终止，网络抖动很常见
+      if (ticks > 20) { clearInterval(imgPoll); setStudioBusy(false); if(btn) btn.dataset.selfRunning=''; if (btn) { btn.disabled = false; btn.textContent = '生成图像'; } }
+    }
+  }, 2000);
+}
+
+function showImage(job){
+  const stage = $('#imgMock');
+  if (!stage) return;
+  const src = '/api/qwen-studio/image?id=' + job.id;
+  stage.innerHTML = '<img src="' + src + '" style="width:100%;height:100%;object-fit:contain;background:#000" alt="">';
+}
+
+/* ---------- 绑定 ---------- */
+/* ========== #3 关键帧选图 + 裁剪 ========== */
+const frameStore = { first: null, last: null };  // dataURL
+let frameTarget = null;  // 当前选图落到哪个槽
+const frameFile = $('#frameFile');
+
+function renderFrameSlot(slot){
+  const el = document.querySelector('.frame-slot[data-slot="' + slot + '"]');
+  if(!el) return;
+  if(frameStore[slot]){
+    el.innerHTML = '<img src="' + frameStore[slot] + '" style="width:100%;height:100%;object-fit:cover;border-radius:6px">';
+    const cropBtn = $(slot === 'first' ? '#cropFirst' : '#cropLast');
+    if(cropBtn) cropBtn.style.display = '';
+  } else {
+    el.innerHTML = '<b>＋</b><span class="ph">' + (slot === 'first' ? '首帧' : '尾帧') + '</span>';
+    const cropBtn = $(slot === 'first' ? '#cropFirst' : '#cropLast');
+    if(cropBtn) cropBtn.style.display = 'none';
+  }
+}
+document.querySelectorAll('.frame-slot').forEach(slot => {
+  slot.addEventListener('click', () => {
+    frameTarget = slot.dataset.slot;
+    if(frameFile) frameFile.click();
+  });
+});
+if(frameFile) frameFile.addEventListener('change', async () => {
+  const f = frameFile.files && frameFile.files[0];
+  if(!f || !frameTarget) return;
+  const dataUrl = await new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(rd.result);
+    rd.onerror = rej;
+    rd.readAsDataURL(f);
+  });
+  frameStore[frameTarget] = dataUrl;
+  renderFrameSlot(frameTarget);
+  frameFile.value = '';
+});
+
+/* 裁剪编辑器：canvas 拖动框选，确认后写回槽位 */
+function openCrop(slot){
+  const src = frameStore[slot];
+  if(!src){ alert('请先为' + (slot === 'first' ? '首帧' : '尾帧') + '选一张图片'); return; }
+  const img = new Image();
+  img.onload = () => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px';
+    const cv = document.createElement('canvas');
+    const maxW = Math.min(img.width, 720), scale = maxW / img.width;
+    cv.width = maxW; cv.height = Math.round(img.height * scale);
+    cv.style.cssText = 'max-height:70vh;border:1px solid #555;cursor:crosshair;background:#000';
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    const tip = document.createElement('div');
+    tip.style.cssText = 'color:#ddd;font-size:12px';
+    tip.textContent = '在画面上拖动框选保留区域，然后点击「确认裁剪」';
+    const bar = document.createElement('div');
+    bar.innerHTML = '<button id="cropOk" style="padding:7px 18px">确认裁剪</button> <button id="cropCancel" style="padding:7px 18px">取消</button>';
+    overlay.appendChild(tip); overlay.appendChild(cv); overlay.appendChild(bar);
+    document.body.appendChild(overlay);
+    let drag = null;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [ (e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height ]; };
+    cv.addEventListener('mousedown', e => { drag = pos(e); });
+    cv.addEventListener('mousemove', e => {
+      if(!drag) return;
+      const p = pos(e);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      ctx.strokeStyle = '#4f7cff'; ctx.lineWidth = 2;
+      ctx.strokeRect(Math.min(drag[0],p[0]), Math.min(drag[1],p[1]), Math.abs(p[0]-drag[0]), Math.abs(p[1]-drag[1]));
+    });
+    cv.addEventListener('mouseup', e => {
+      if(!drag) return;
+      const p = pos(e);
+      drag.end = p;
+    });
+    bar.querySelector('#cropCancel').onclick = () => overlay.remove();
+    bar.querySelector('#cropOk').onclick = () => {
+      if(drag && drag.end){
+        const x = Math.min(drag[0],drag.end[0]) / scale, y = Math.min(drag[1],drag.end[1]) / scale;
+        const w = Math.abs(drag.end[0]-drag[0]) / scale, h = Math.abs(drag.end[1]-drag[1]) / scale;
+        if(w > 16 && h > 16){
+          const oc = document.createElement('canvas');
+          oc.width = Math.round(w); oc.height = Math.round(h);
+          oc.getContext('2d').drawImage(img, x, y, w, h, 0, 0, oc.width, oc.height);
+          frameStore[slot] = oc.toDataURL('image/png');
+          renderFrameSlot(slot);
+        }
+      }
+      overlay.remove();
+    };
+  };
+  img.src = src;
+}
+const cropFirstBtn = $('#cropFirst'), cropLastBtn = $('#cropLast');
+if(cropFirstBtn) cropFirstBtn.addEventListener('click', () => openCrop('first'));
+if(cropLastBtn) cropLastBtn.addEventListener('click', () => openCrop('last'));
+
+/* ---------- 绑定 ---------- */
+const goVideo = $('#vidGo');
+if (goVideo) goVideo.addEventListener('click', renderVideo);
+const goImage = $('#imgGo');
+if (goImage) goImage.addEventListener('click', renderImage);
+
+/* ========== 历史视频 ========== */
+// 直接把磁盘上已经渲染好的片子列出来，点一下就加载 —— 不必为了看一眼而重新渲染，
+// 那既费 GPU 又费时间。
+async function loadHistory(){
+  const sel = document.getElementById('vidHistory');
+  if (!sel) return;
+  try {
+    const r = await api('studio-clips');
+    const items = (r && r.items) || [];
+    const badge = document.getElementById('vidCount');
+    if (badge) badge.textContent = items.length + ' 条';
+    sel.innerHTML = '<option value="">已有视频…</option>';
+    if (!items.length) {
+      sel.innerHTML += '<option value="" disabled>（空列表）</option>';
+      // 空列表时把服务端原始回应摆在角标上，一眼看出是路径不对还是没匹配到文件。
+      const badge = document.getElementById('vidBadge');
+      if (badge) {
+        badge.textContent = JSON.stringify(r).slice(0, 240);
+        badge.style.fontSize = '10px';
+      }
+      return;
+    }
+    for (const it of items) {
+      const d = new Date(it.at);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const when = hh + ':' + mm;
+      const size = Math.round(it.bytes / 1024) + 'KB';
+      const label = when + ' · ' + size + (it.prompt ? ' · ' + it.prompt : '');
+      const o = document.createElement('option');
+      o.value = it.id;
+      o.textContent = label.length > 58 ? label.slice(0, 58) + '…' : label;
+      sel.appendChild(o);
+    }
+  } catch (e) {
+    // 把真正的失败原因留在下拉里，别只写一句「失败」就完事。
+    sel.innerHTML = '<option value="">加载失败：' + String(e && e.message || e) + '</option>';
+    sel.title = String(e && e.stack || e);
+    const badge2 = document.getElementById('vidCount');
+    if (badge2) { badge2.textContent = 'ERR'; badge2.style.color = '#f85149'; badge2.title = String(e && e.message || e); }
+  }
+}
+
+(function wireHistory(){
+  const sel = document.getElementById('vidHistory');
+  if (!sel) return;
+  // 不用 alert：原生弹窗会把后续操作全挡住，这里改成原地提示。
+  const note = (txt, color) => {
+    const b = document.getElementById('vidCount');
+    if (b) { b.textContent = txt; b.style.color = color || '#8b949e'; b.title = txt; }
+  };
+  const loadClip = async (id) => {
+    if (!id) { note(''); return; }
+    note('...', '#d29922');
+    try {
+      const job = await api('studio-job?id=' + encodeURIComponent(id));
+      if (job && job.status === 'complete') {
+        showVideo(job);
+        note('已加载', '#3fb950');
+      } else {
+        note('状态 ' + (job && job.status), '#f85149');
+      }
+    } catch (e) {
+      note('ERR ' + String(e && e.message || e).slice(0, 40), '#f85149');
+    }
+  };
+  sel.addEventListener('change', () => loadClip(sel.value));
+  loadHistory().then(() => {
+    // 打开页面就自动加载最新一条成片：创作页是静态重载，
+    // 不自动恢复的话每次回来都是占位渐变，等于白渲染一遍。
+    const opts = Array.from(sel.options);
+    const first = opts.find(o => o.value);
+    note('n=' + opts.length + ' v=' + (first ? first.value.slice(0, 6) : 'null'), '#d29922');
+    if (first) {
+      sel.value = first.value;
+      loadClip(first.value);
+    }
+  });
+})();
+
+/* ========== 初始化 ========== */
+// 恢复上一次渲染的视频：创作页是静态重载，不恢复就等于每次都清空。
+(function restoreLastVideo(){
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('studio:lastVideo') || 'null'); } catch { return; }
+  if (!saved || !saved.playback_url) return;
+  // 异步确认任务还在，避免恢复出一个 404 的播放器。
+  api('studio-job?id=' + encodeURIComponent(saved.id)).then(s => {
+    if (s && s.status === 'complete' && s.playback_url) showVideo(s);
+  }).catch(() => {
+    // 片子已被清理，就别再让占位控件假装有内容。
+    try { localStorage.removeItem('studio:lastVideo'); } catch {}
+  });
+})();
+
+setImgMode('t2i');
+setVidMode('t2v');
+recalcTimeline();
+recalc();
+if(location.hash === '#video') switchPanel('video');
+refreshStatus();
+loadLoras();
+</script>
+</body>
+</html>

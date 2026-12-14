@@ -1,0 +1,8 @@
+# 本项目 qwen-studio 的本地定制分支。
+# 使用与原版相同的条目 id `qwen-studio`：宿主设置命名空间由该 id 派生，
+# 保持一是不丢已有配置；二是安装后请 disable 原版 dsh-qwen-studio，
+# 两者注册同名工具（qwen_generate_image 等），同时启用会冲突。
+- insert:
+    - id: qwen-studio
+      name: dsh-qwen-studio-custom
+      config: {}
