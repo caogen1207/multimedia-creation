@@ -2591,6 +2591,7 @@ async function renderVideo(){
     });
     btn.textContent = '渲染中…';
     armStop(btn, () => stopVideo(), '生成视频');
+    pollJob(r.id);
   } catch (e) {
     setStudioBusy(false);
     btn.dataset.selfRunning = '';
@@ -3008,6 +3009,7 @@ async function renderImage(){
     }
     btn.textContent = '生成中…';
     armStop(btn, () => stopImage(ids), '生成图像');
+    pollImage(ids);
   } catch (e) {
     setStudioBusy(false);
     btn.dataset.selfRunning = '';
@@ -3695,6 +3697,7 @@ async function renderMusic(){
     if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
     btn.textContent = '生成中…';
     armStop(btn, () => stopMusic(), '生成音乐');
+    pollMusic(d.id);
   } catch (e) {
     setStudioBusy(false);
     btn.disabled = false; btn.textContent = '生成音乐';
