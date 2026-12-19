@@ -74,6 +74,7 @@
 ## 七、Agent 变更记录（每次改动后在此追加，最新在上）
 > 规则：**每次用 agent 改动本项目，在下方追加一条**：日期 ＋ 改了什么 ＋ 涉及文件 ＋ 如何生效（刷新页面 / 重载插件 / 重启 DSH）。方便后续 agent 接手时了解当前状态。
 
+- **2026-12-20** · 修复图生图等步骤只能走到一半：bridge 的 WebSocket 用 clientId=每任务唯一id（dsh-studio-<id>）并与 POST /prompt 的 client_id 一致，之前用 client_id 参数且不匹配导致 ComfyUI 事件全被丢弃；补收 progress_state；job.json 加锁原子写＋重试；UI 采样格改名「采样」并显示 共N步/X/Y步。bridge每任务现取；UI刷新。
 - **2026-12-20** · UI：去掉选模型预设时自动切换模式页（applyModelPreset 不再调 __switchImgMode），只填 checkpoint/步数/CFG/调度器/生成模式参数，停留在当前模式。纯 UI，刷新生效。
 - **2026-12-20** · 修复冷启动步骤不显示：UI阶段名去空格匹配、queued时优先按phase推进、条件格缺失回落下一格；后端冷启动实时上报boot_detail（启动进程/等端口/端口就绪）并对齐"ComfyUI启动"；点击占位即带计时。lib需重载插件；UI刷新。
 - **2026-12-20** · UI：单张计时器——点击生图起计时每秒刷新主行追加已用时Ns，批量每张重置。纯 UI，刷新生效。

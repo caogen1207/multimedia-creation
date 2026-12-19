@@ -3049,7 +3049,7 @@ function renderStepsBox(jobs, want){
   if(act.cold_start) stages.push({k:'boot',n:'ComfyUI启动'});
   if(act.needs_ref) stages.push({k:'ref',n:'参考图准备'});
   if(act.needs_lora) stages.push({k:'lora',n:'LoRA准备'},{k:'lorald',n:'LoRA加载'});
-  stages.push({k:'te',n:'加载文本编码模型'},{k:'enc',n:'文本编码'},{k:'cm',n:'加载生图模型'},{k:'sample',n:'采样n步'},{k:'vae',n:'VAE编码'},{k:'save',n:'保存图片'},{k:'asset',n:'资产入库'});
+  stages.push({k:'te',n:'加载文本编码模型'},{k:'enc',n:'文本编码'},{k:'cm',n:'加载生图模型'},{k:'sample',n:'采样'},{k:'vae',n:'VAE编码'},{k:'save',n:'保存图片'},{k:'asset',n:'资产入库'});
   const PH2K={'ComfyUI启动':'boot','参考图准备':'ref','LoRA准备':'lora','LoRA加载':'lorald','加载文本编码模型':'te','文本编码':'enc','加载生图模型':'cm','采样':'sample','VAE编码':'vae','保存图片':'save','资产入库':'asset'};
   const norm=s=>String(s||'').replace(/\s+/g,'');
   const ph=norm(act.phase);
@@ -3074,7 +3074,10 @@ function renderStepsBox(jobs, want){
   else if(cur>=stages.length){ main='✓ 全部完成'; }
   else{
     const s=stages[cur]; let det='';
-    if(s.k==='sample'&&(act.step||act.sampling_steps)) det=' '+(act.step||0)+'/'+(act.sampling_steps||'?')+'步';
+    if(s.k==='sample'){
+      if(act.step||act.sampling_steps) det=' '+(act.step||0)+'/'+(act.sampling_steps||'?')+'步';
+      else if(act.steps) det=' 共'+act.steps+'步';
+    }
     if(s.k==='boot') det=' · '+(act.boot_detail||'冷启动中，等端口就绪');
     if(act.status==='queued'&&act.queue_pos) det+=' 排队第'+act.queue_pos+'位';
     if(act.cache_hit) det+=' [模型缓存命中]';

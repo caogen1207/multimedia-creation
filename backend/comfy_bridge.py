@@ -6,6 +6,7 @@ this bridge only builds the workflow graph, submits it, waits, and saves the PNG
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
 import threading
@@ -28,8 +29,21 @@ def http_json(url, data=None, timeout=900):
         return json.loads(r.read().decode())
 
 
+JOB_LOCK = threading.Lock()
+
+
 def write_job(folder, job):
-    (folder / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
+    data = json.dumps(job, ensure_ascii=False, indent=2)
+    with JOB_LOCK:
+        for _ in range(6):
+            try:
+                tmp = folder / "job.json.tmp"
+                tmp.write_text(data, encoding="utf-8")
+                os.replace(tmp, folder / "job.json")
+                return
+            except PermissionError:
+                time.sleep(0.05)
+        (folder / "job.json").write_text(data, encoding="utf-8")
 
 
 # 节点类型 → 界面阶段名（子串匹配，覆盖自定义节点名如 TextEncodeQwenImage21/SamplerCustomAdvanced）
@@ -46,18 +60,23 @@ def phase_for_class(ct):
     return ""
 
 
-def start_phase_watcher(folder, job, comfy_url, stop_evt, graph=None):
+def start_phase_watcher(folder, job, comfy_url, stop_evt, graph=None, client_id="dsh-studio", ready=None):
     """后台线程监听 ComfyUI /ws，把节点执行事件写成 job.json 的 phase/step。"""
     def run():
         try:
             import asyncio
             import websockets
         except Exception:
+            if ready is not None:
+                ready.set()
             return
 
         async def listen():
-            ws_url = comfy_url.replace("http://", "ws://") + "/ws?client_id=dsh-studio-phase"
+            # 必须与 POST /prompt 的 client_id 一致（ComfyUI 按 clientId 路由事件）
+            ws_url = comfy_url.replace("http://", "ws://") + "/ws?clientId=" + str(client_id)
             async with websockets.connect(ws_url, max_size=None) as ws:
+                if ready is not None:
+                    ready.set()
                 while not stop_evt.is_set():
                     try:
                         msg = await asyncio.wait_for(ws.recv(), timeout=1)
@@ -69,29 +88,50 @@ def start_phase_watcher(folder, job, comfy_url, stop_evt, graph=None):
                         m = json.loads(msg)
                     except Exception:
                         continue
-                    if m.get("type") == "executing":
-                        d = m.get("data") or {}
-                        # 优先按节点 id 查工作流图拿类型名，事件自带 node_type 作兜底
-                        ct = ""
-                        if graph:
-                            ct = (graph.get(str(d.get("node"))) or {}).get("class_type", "")
-                        ct = ct or d.get("node_type") or ""
-                        ph = phase_for_class(ct)
-                        if ph:
-                            job.update(phase=ph)
+                    try:
+                        typ = m.get("type")
+                        if typ == "executing":
+                            d = m.get("data") or {}
+                            # 优先按节点 id 查工作流图拿类型名，事件自带 node_type 作兜底
+                            ct = ""
+                            if graph:
+                                ct = (graph.get(str(d.get("node"))) or {}).get("class_type", "")
+                            ct = ct or d.get("node_type") or ""
+                            ph = phase_for_class(ct)
+                            if ph:
+                                job.update(phase=ph)
+                                write_job(folder, job)
+                        elif typ == "execution_cached":
+                            job.update(cache_hit=True)
                             write_job(folder, job)
-                    elif m.get("type") == "execution_cached":
-                        job.update(cache_hit=True)
-                        write_job(folder, job)
-                    elif m.get("type") == "progress":
-                        d = m.get("data") or {}
-                        job.update(phase="采样", step=d.get("value"), sampling_steps=d.get("max"))
-                        write_job(folder, job)
+                        elif typ == "progress":
+                            d = m.get("data") or {}
+                            nid = d.get("node")
+                            ct = ""
+                            if graph and nid is not None:
+                                ct = (graph.get(str(nid)) or {}).get("class_type", "")
+                            if (not ct) or ("Sampler" in ct):
+                                job.update(phase="采样", step=d.get("value"), sampling_steps=d.get("max"))
+                                write_job(folder, job)
+                        elif typ == "progress_state":
+                            d = m.get("data") or {}
+                            for nid, st in (d.get("nodes") or {}).items():
+                                ct = ""
+                                if graph:
+                                    ct = (graph.get(str(nid)) or {}).get("class_type", "")
+                                if "Sampler" in ct and st.get("max"):
+                                    job.update(phase="采样", step=st.get("value"), sampling_steps=st.get("max"))
+                                    write_job(folder, job)
+                    except Exception:
+                        pass
 
         try:
             asyncio.run(listen())
         except Exception:
             pass
+        finally:
+            if ready is not None:
+                ready.set()
 
     t = threading.Thread(target=run, daemon=True)
     t.start()
@@ -185,8 +225,11 @@ def main():
             except Exception:
                 time.sleep(2)
         stop_evt = threading.Event()
-        start_phase_watcher(folder, job, a.comfy, stop_evt, g)
-        res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": "dsh-studio"})
+        ready = threading.Event()
+        client_id = "dsh-studio-" + str(job.get("id") or a.id)
+        start_phase_watcher(folder, job, a.comfy, stop_evt, g, client_id, ready)
+        ready.wait(5)
+        res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": client_id})
         pid = res["prompt_id"]
         deadline = time.time() + 1200
         entry = None
