@@ -529,6 +529,7 @@ details.adv .field:last-child{margin-bottom:0}
                   <option value="3:2">3:2</option>
                   <option value="2:3">2:3</option>
                 <option value="4:5">竖屏 4:5</option>
+                <option value="a4">A4 纸张</option>
                 </select></div>
               </div>
               <div style="flex:1">
@@ -1194,7 +1195,9 @@ const SIZE_NOTE = {
   '1088×1088': '≈1080p 方图',
   '1920×1088': '≈1080p 横屏',
   '1088×1920': '≈1080p 竖屏壁纸',
-  '1088×1360': '≈1080p 4:5 社媒竖版'
+  '1088×1360': '≈1080p 4:5 社媒竖版',
+  '1424×2016': 'A4 竖版',
+  '2016×1424': 'A4 横版'
 };
 function rebuildSizeSel(){
   const rs=$('#imgRatioSel'), ss=$('#imgSizeSel'); if(!rs||!ss) return;
