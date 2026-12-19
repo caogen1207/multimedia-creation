@@ -2590,6 +2590,7 @@ async function renderVideo(){
       body: JSON.stringify(payload)
     });
     btn.textContent = '渲染中…';
+    window.__curVid = r.id;
     armStop(btn, () => stopVideo(), '生成视频');
     pollJob(r.id);
   } catch (e) {
@@ -3054,7 +3055,6 @@ function pollImage(ids){
     clearInterval(imgPoll);
     setStudioBusy(false);
     if(btn) btn.dataset.selfRunning = ''; disarmStop(btn);
-    disarmStop(btn);
     if (btn) { btn.disabled = false; btn.textContent = '生成图像'; }
     const bx=$('#imgStepsBox'); if(bx){ bx.hidden=true; bx.innerHTML=''; }
   }
@@ -3733,7 +3733,7 @@ function pollMusic(id){
         $('#musPlaceholder').textContent = '生成失败：' + (s.error || '未知错误');
         $('#musInfoDetail').textContent = '失败';
       } else if (btn) {
-        btn.textContent = '生成中 ' + (s.elapsed_seconds || ticks) + 's';
+        if (btn && btn.dataset.stop !== '1') btn.textContent = '生成中 ' + (s.elapsed_seconds || ticks) + 's';
         $('#musInfoDetail').textContent = s.phase || '生成中';
       }
       if (ticks > 1200) { clearInterval(musPoll); setStudioBusy(false); if (btn) { disarmStop(btn); btn.disabled = false; btn.textContent = '生成音乐'; } }
