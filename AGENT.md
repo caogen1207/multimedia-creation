@@ -74,7 +74,9 @@
 ## 七、Agent 变更记录（每次改动后在此追加，最新在上）
 > 规则：**每次用 agent 改动本项目，在下方追加一条**：日期 ＋ 改了什么 ＋ 涉及文件 ＋ 如何生效（刷新页面 / 重载插件 / 重启 DSH）。方便后续 agent 接手时了解当前状态。
 
-- **2026-12-19** · package.json 仓库地址：repository/bugs/homepage 改为 `github.com/DSH/multimedia-creation`（用户给的 GitHub 用户名/仓库名）；`private` 保留 true（仅发 GitHub，npm 为可选进阶）。
+- **2026-12-19** · 发布配套：① files 白名单补入运行时必需文件 ui/studio.html、ui/studio-config.json、backend/comfy_bridge.py、backend/voice_tts.py（`956e5ec`）；② 建 GitHub Release `v3.1.4`（TGZ + SHA256SUMS）；③ 新增市场索引 `index.json`（git 源指向 `956e5ec`，commit `3ec8ab0`），DSH 索引源地址 `https://raw.githubusercontent.com/caogen1207/multimedia-creation/master/index.json`。
+- **2026-12-19** · 发布到 GitHub：装 gh CLI 并登录 **caogen1207**；建**公开**仓库 `caogen1207/multimedia-creation`，提交并推送全部代码（commit `78bb260`，branch `master`）。git 身份 = caogen1207 + noreply 邮箱；.gitignore 加 `__pycache__/`。仓库用户名最终为 caogen1207（非 DSH）。
+- **2026-12-19** · package.json 仓库地址：repository/bugs/homepage 改为 `github.com/caogen1207/multimedia-creation`；`private` 保留 true（仅发 GitHub，npm 为可选进阶）。
 - **2026-12-19** · README 重写为「多媒体创作」+ package.json 调整：README.md 按现有插件情况重写（图像/视频/长片/音乐/语音）；package.json 更新 description 与 files 白名单（移除已删的 AGENTS.md/CHANGELOG.md/README.en.md，加入 AGENT.md）。repository/bugs/homepage 待用户给 GitHub 仓库名后补。
 - **2026-12-19** · 根目录 MD 整理：只保留 `README.md` + `AGENT.md`；`AGENTS.md`、`CHANGELOG.md`、`README.en.md`、`开发日志.md`、`开发主线.md` 的重要信息已汇总进本文件（第六节）后删除。
 - **2026-12-19** · 移除 Blueprint：删工作区 `.blueprint`/`系统文档`，清插件 `.gitignore` 相关条目；本项目以后**不用 Blueprint 开发，备份改用 git 提交**。
