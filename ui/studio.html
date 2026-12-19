@@ -3028,35 +3028,44 @@ function renderStepsBox(jobs, want){
   const act = jobs.find(j => j && want.includes(j.id) && !['complete','failed','cancelled'].includes(j.status));
   if(!act){ box.hidden=true; box.innerHTML=''; return; }
   box.hidden=false;
-  // 单行横向滚动展示 8 个阶段；后端只回报 queued/running/saving，
-  // 文本编码与加载生图模型在采样开始时一并点亮（近似）
-  box.style.whiteSpace='nowrap'; box.style.overflowX='auto';
-  // bridge 经 ComfyUI /ws 上报子阶段 phase，这里精确映射到对应步骤
-  const ph = String(act.phase || '');
+  box.style.whiteSpace='normal'; box.style.overflowX='visible';
+  // 动态阶段清单：条件阶段只在带标志位时插入
+  const stages=[{k:'check',n:'检查参数'},{k:'post',n:'POST提交'}];
+  if(act.cold_start) stages.push({k:'boot',n:'ComfyUI启动'});
+  if(act.needs_ref) stages.push({k:'ref',n:'参考图准备'});
+  if(act.needs_lora) stages.push({k:'lora',n:'LoRA准备'});
+  stages.push({k:'te',n:'加载文本编码模型'},{k:'enc',n:'文本编码'},{k:'cm',n:'加载生图模型'},{k:'sample',n:'采样n步'},{k:'vae',n:'VAE编码'},{k:'save',n:'保存图片'},{k:'asset',n:'资产入库'});
+  const PH2K={'ComfyUI启动':'boot','参考图准备':'ref','LoRA准备':'lora','加载文本编码模型':'te','文本编码':'enc','加载生图模型':'cm','采样':'sample','VAE编码':'vae','保存图片':'save','资产入库':'asset'};
+  const ph=String(act.phase||'');
+  const failed=(act.status==='failed'||act.status==='cancelled');
   let cur;
-  if (act.status === 'queued') cur = 1;
-  else if (ph.includes('文本编码模型')) cur = 2;
-  else if (ph.includes('文本编码')) cur = 3;
-  else if (ph.includes('生图模型')) cur = 4;
-  else if (ph.includes('采样')) cur = 5;
-  else if (ph.includes('VAE')) cur = 6;
-  else if (ph.includes('保存图片')) cur = 7;
-  else if (act.status === 'running') cur = 2;
-  else cur = 8;
-  const names = ['检查参数','POST提交','加载文本编码模型','文本编码','加载生图模型','采样 '+((act.step||0)+'/'+(act.sampling_steps||'?'))+'步','VAE编码','保存图片'];
-  let html='';
-  if (act.status === 'failed' || act.status === 'cancelled') {
-    html = '✗ 生成失败：' + (act.error || act.status);
-  } else {
-    for (let i = 0; i < 8; i++) {
-      if (i < cur) html += '✓ ' + names[i];
-      else if (i === cur) html += '▶ ' + names[i];
-      else html += '○ ' + names[i];
-      if (i < 7) html += ' → ';
-    }
+  if(failed){ const fk=PH2K[act.failed_stage||'']; cur=(fk!==undefined)?stages.findIndex(s=>s.k===fk):stages.length-1; }
+  else if(act.status==='queued') cur=1;
+  else if(PH2K[ph]!==undefined) cur=stages.findIndex(s=>s.k===PH2K[ph]);
+  else if(act.status==='running') cur=stages.findIndex(s=>s.k==='te');
+  else cur=stages.length;
+  // 主行：当前阶段＋实时细节（步数/排队位/缓存命中/用时）
+  let main;
+  if(failed){ main='✗ 卡在：'+(act.failed_stage||act.phase||'未知')+' — '+(act.error||act.status); }
+  else if(cur>=stages.length){ main='✓ 全部完成'; }
+  else{
+    const s=stages[cur]; let det='';
+    if(s.k==='sample'&&(act.step||act.sampling_steps)) det=' '+(act.step||0)+'/'+(act.sampling_steps||'?')+'步';
+    if(act.status==='queued'&&act.queue_pos) det=' 排队第'+act.queue_pos+'位';
+    if(act.cache_hit) det+=' [模型缓存命中]';
+    if(act.elapsed_seconds) det+=' · 已用时'+act.elapsed_seconds+'s';
+    main='▶ '+s.n+det;
   }
-  if (act.elapsed_seconds) html += ' <span style="color:var(--text-3)">已用时 '+act.elapsed_seconds+'s</span>';
-  box.innerHTML=html;
+  // 轨道行：单行色点，悬停看全名
+  let track='';
+  for(let i=0;i<stages.length;i++){
+    let bg='#c8c8c8';
+    if(failed) bg=(i<=cur)?'#c62828':'#c8c8c8';
+    else if(i<cur) bg='#2e7d32';
+    else if(i===cur) bg='#1976d2';
+    track+='<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:'+bg+'" title="'+stages[i].n+'"></span>';
+  }
+  box.innerHTML='<div style="font-size:12px;">'+main+'</div><div style="margin-top:5px;">'+track+'</div>';
 }
 function pollImage(ids){
   clearInterval(imgPoll);

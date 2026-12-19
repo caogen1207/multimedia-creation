@@ -75,6 +75,9 @@ def start_phase_watcher(folder, job, comfy_url, stop_evt):
                         if ph:
                             job.update(phase=ph)
                             write_job(folder, job)
+                    elif m.get("type") == "execution_cached":
+                        job.update(cache_hit=True)
+                        write_job(folder, job)
                     elif m.get("type") == "progress":
                         d = m.get("data") or {}
                         job.update(phase="采样", step=d.get("value"), sampling_steps=d.get("max"))
@@ -132,6 +135,9 @@ def main():
         }
         src_ids = job.get("source_image_ids")
         src_id = job.get("source_image_id")
+        if src_ids or src_id or job.get("mask_image_id") or job.get("controlnet_image_id"):
+            job.update(needs_ref=True, phase="参考图准备")
+            write_job(folder, job)
         if isinstance(src_ids, list) and src_ids:
             params["source_shas"] = [stage_image(root, comfy_root, sid, "参考图") for sid in src_ids]
         elif src_id:
@@ -143,6 +149,8 @@ def main():
         p = qw.normalize(params)
         lora_paths = job.get("lora_paths") or []
         if lora_paths:
+            job.update(needs_lora=True, phase="LoRA准备")
+            write_job(folder, job)
             ldir = comfy_root / "models" / "loras" / "dsh"
             ldir.mkdir(parents=True, exist_ok=True)
             loras = []
@@ -171,6 +179,16 @@ def main():
         deadline = time.time() + 1200
         entry = None
         while time.time() < deadline:
+            try:
+                q = http_json(a.comfy + "/queue")
+                pq = q.get("queue_info") or []
+                for i, item in enumerate(pq):
+                    if (item.get("prompt_id") or "") == pid:
+                        job.update(queue_pos=i + 1)
+                        write_job(folder, job)
+                        break
+            except Exception:
+                pass
             entry = http_json(a.comfy + "/history/" + pid).get(pid)
             if entry:
                 st = entry.get("status") or {}
@@ -197,7 +215,7 @@ def main():
         )
         write_job(folder, job)
     except Exception as exc:
-        job.update(status="failed", phase="failed", error=str(exc))
+        job.update(status="failed", phase="failed", error=str(exc), failed_stage=str(job.get("phase") or ""))
         write_job(folder, job)
         raise
 
