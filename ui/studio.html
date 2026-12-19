@@ -3002,7 +3002,7 @@ async function renderImage(){
   window.__imgStartMs = Date.now();
   // 点击即显示步骤框占位（所有模式一致），避免提交期间空白无提示
   const bx0 = $('#imgStepsBox');
-  if (bx0) { bx0.hidden = false; bx0.innerHTML = '<div style="font-size:12px;">▶ POST提交</div><div style="margin-top:5px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#2e7d32" title="检查参数"></span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#1976d2" title="POST提交"></span></div>'; }
+  if (bx0) { bx0.hidden = false; bx0.innerHTML = '<div style="font-size:12px;" data-main data-base="▶ POST提交">▶ POST提交</div><div style="margin-top:5px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#2e7d32" title="检查参数"></span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#1976d2" title="POST提交"></span></div>'; }
   try {
     for (let i = 0; i < batchN; i++) {
       window.__imgStartMs = Date.now();
@@ -3052,14 +3052,23 @@ function renderStepsBox(jobs, want){
   if(act.needs_lora) stages.push({k:'lora',n:'LoRA准备'},{k:'lorald',n:'LoRA加载'});
   stages.push({k:'te',n:'加载文本编码模型'},{k:'enc',n:'文本编码'},{k:'cm',n:'加载生图模型'},{k:'sample',n:'采样n步'},{k:'vae',n:'VAE编码'},{k:'save',n:'保存图片'},{k:'asset',n:'资产入库'});
   const PH2K={'ComfyUI启动':'boot','参考图准备':'ref','LoRA准备':'lora','LoRA加载':'lorald','加载文本编码模型':'te','文本编码':'enc','加载生图模型':'cm','采样':'sample','VAE编码':'vae','保存图片':'save','资产入库':'asset'};
-  const ph=String(act.phase||'');
+  const norm=s=>String(s||'').replace(/\s+/g,'');
+  const ph=norm(act.phase);
   const failed=(act.status==='failed'||act.status==='cancelled');
   let cur;
-  if(failed){ const fk=PH2K[act.failed_stage||'']; cur=(fk!==undefined)?stages.findIndex(s=>s.k===fk):stages.length-1; }
-  else if(act.status==='queued') cur=1;
-  else if(PH2K[ph]!==undefined) cur=stages.findIndex(s=>s.k===PH2K[ph]);
-  else if(act.status==='running') cur=stages.findIndex(s=>s.k==='te');
-  else cur=stages.length;
+  if(failed){ const fk=PH2K[norm(act.failed_stage||'')]; cur=(fk!==undefined)?stages.findIndex(s=>s.k===fk):stages.length-1; if(cur<0) cur=stages.length-1; }
+  else {
+    const k=PH2K[ph];
+    let idx=(k!==undefined)?stages.findIndex(s=>s.k===k):-1;
+    // 条件阶段未插入时（热启动无 boot 格 / 未挂 LoRA）落到下一格，避免 -1
+    if(idx<0 && k==='boot') idx=stages.findIndex(s=>s.k==='te');
+    if(idx<0 && k==='lorald') idx=stages.findIndex(s=>s.k==='lora');
+    if(idx>=0) cur=idx;
+    else if(act.status==='queued') cur=1;
+    else if(act.status==='running') cur=stages.findIndex(s=>s.k==='te');
+    else cur=stages.length;
+    if(cur<0) cur=1;
+  }
   // 主行：当前阶段＋实时细节（步数/排队位/缓存命中/用时）
   let main;
   if(failed){ main='✗ 卡在：'+(act.failed_stage||act.phase||'未知')+' — '+(act.error||act.status); }
@@ -3067,7 +3076,8 @@ function renderStepsBox(jobs, want){
   else{
     const s=stages[cur]; let det='';
     if(s.k==='sample'&&(act.step||act.sampling_steps)) det=' '+(act.step||0)+'/'+(act.sampling_steps||'?')+'步';
-    if(act.status==='queued'&&act.queue_pos) det=' 排队第'+act.queue_pos+'位';
+    if(s.k==='boot') det=' · '+(act.boot_detail||'冷启动中，等端口就绪');
+    if(act.status==='queued'&&act.queue_pos) det+=' 排队第'+act.queue_pos+'位';
     if(act.cache_hit) det+=' [模型缓存命中]';
     main='▶ '+s.n+det;
   }
