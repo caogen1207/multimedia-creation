@@ -261,6 +261,10 @@ details.adv .field:last-child{margin-bottom:0}
 .pending-ph-big{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--text-3);font-size:28px;letter-spacing:6px}
 .hover-tip{position:fixed;z-index:500;max-width:420px;max-height:320px;overflow:auto;background:rgba(10,12,18,.95);border:1px solid var(--border-2);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;color:#e6edf3;pointer-events:none;white-space:pre-wrap;word-break:break-word;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .hover-tip[hidden]{display:none}
+.hover-tip .tt-h{font-weight:700;color:#fff;margin:2px 0 4px}
+.hover-tip .tt-ul{margin:4px 0;padding-left:16px}
+.hover-tip .tt-li{margin:2px 0}
+.hover-tip .tt-gap{height:6px}
 /* 全屏预览：左图右参数 */
 .viewer-overlay{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.94);display:flex;flex-direction:column}
 .viewer-overlay[hidden]{display:none}
@@ -376,19 +380,10 @@ details.adv .field:last-child{margin-bottom:0}
       <div class="side-scroll">
 
         <div class="seg-mode" id="imgModes">
-          <button class="seg active" data-mode="t2i" data-tip="文生图
-· 只用文字描述生成图片
-· 不需要参考图">文生图</button>
-          <button class="seg" data-mode="i2i" data-tip="图生图
-· 给参考图＋描述，照它重新生成一张新图（变体/换风格）
-· 变化幅度控制偏离：低≈贴近原图，高≈改动大">图生图</button>
-          <button class="seg" data-mode="edit" data-tip="图像编辑
-· 给图＋改动指令
-· 只改指定处，其余保持原样
-· 说清改什么、保留什么效果最好">图像编辑</button>
-          <button class="seg" data-mode="multi" data-tip="多图参考
-· 多张参考图综合生成/编辑
-· 提示词里用 <image1> <image2> 指向各张图">多图参考</button>
+          <button class="seg active" data-mode="t2i" data-tip="文生图</button>
+          <button class="seg" data-mode="i2i" data-tip="图生图</button>
+          <button class="seg" data-mode="edit" data-tip="图像编辑</button>
+          <button class="seg" data-mode="multi" data-tip="多图参考</button>
         </div>
 
         <div class="fcard">
@@ -424,23 +419,8 @@ details.adv .field:last-child{margin-bottom:0}
             <div class="refmode" id="imgRefModeWidget">
               <button type="button" class="refmode-btn" id="imgRefModeBtn"><span id="imgRefModeText">变体 · 保留原图构图</span><span class="refmode-arrow">▾</span></button>
               <div class="refmode-menu" id="imgRefModeMenu" hidden>
-                <div class="refmode-item" data-value="variation" data-tip="变体 · 保留原图构图
-把参考图当构图底子，保留布局重新渲染一张新图（换风格/出变体）。
-构图与主体位置基本不动。
-
-推荐参数（B站实测）
-· 变化幅度 0.3–0.5：贴近原图、保构图
-· 变化幅度 0.6–0.7：中等改动；大幅改动作易穿模，建议不超过 0.7
-· 变化幅度 0.8–0.9：≈重画
-· CFG：turbo 档 1.0 / quality 档 2.5（2.5 耗时约为 1.0 的 2.4 倍）">变体 · 保留原图构图</div>
-                <div class="refmode-item" data-value="edit" data-tip="编辑 · 按指令修改
-按你写的改动指令修改原图。
-只动指定处，其余尽量保持原样。
-
-推荐参数（B站实测）
-· quality 档：步数 20 / CFG 2.5
-· 变化幅度：不适用（原生编辑固定 1.0）
-· 一致性 LoRA 中档强度：背景漂移误差约降 45%">编辑 · 按指令修改</div>
+                <div class="refmode-item" data-value="variation" data-tip="变体 · 保留原图构图</div>
+                <div class="refmode-item" data-value="edit" data-tip="编辑 · 按指令修改</div>
               </div>
               <select id="imgRefMode" hidden><option value="variation">变体 · 保留原图构图</option><option value="edit">编辑 · 按指令修改</option></select>
             </div>
@@ -1629,12 +1609,28 @@ if(imgNegToggle) imgNegToggle.addEventListener('click', () => {
   document.body.appendChild(tip);
   const binds = new Map();
   function addBind(el, fn){ if(!el) return; if(!binds.has(el)) binds.set(el, []); binds.get(el).push(fn); }
+function mdToHtml(s){
+  const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines = String(s).split('\n');
+  let html = '', inUl = false;
+  for (const ln of lines) {
+    const t = ln.trimEnd();
+    if (!t.trim()) { if (inUl) { html += '</ul>'; inUl = false; } html += '<div class="tt-gap"></div>'; continue; }
+    if (t.indexOf('**') === 0 && t.length > 4 && t.slice(-2) === '**') { if (inUl) { html += '</ul>'; inUl = false; } html += '<div class="tt-h">' + esc(t.slice(2, -2)) + '</div>'; continue; }
+    if (t.indexOf('- ') === 0) { if (!inUl) { html += '<ul class="tt-ul">'; inUl = true; } html += '<li class="tt-li">' + esc(t.slice(2)) + '</li>'; continue; }
+    if (inUl) { html += '</ul>'; inUl = false; }
+    html += '<div>' + esc(t) + '</div>';
+  }
+  if (inUl) html += '</ul>';
+  return html;
+}
+  function addBind(el, fn){ if(!el) return; if(!binds.has(el)) binds.set(el, []); binds.get(el).push(fn); }
   function show(el){
     el.style.cursor = 'help';
     el.addEventListener('mouseenter', () => {
       const text = binds.get(el).map(f => f()).filter(Boolean).join(' · ');
       if (!text) return;
-      tip.textContent = text;
+      tip.innerHTML = mdToHtml(text);
       tip.classList.add('on');
       const r = el.getBoundingClientRect();
       tip.style.left = '0px'; tip.style.top = '0px';
