@@ -2999,11 +2999,13 @@ async function renderImage(){
   setStudioBusy(true, '图像生成');
   btn.dataset.selfRunning = '1';
   armStop(btn, () => stopImage(ids), '生成图像');
+  window.__imgStartMs = Date.now();
   // 点击即显示步骤框占位（所有模式一致），避免提交期间空白无提示
   const bx0 = $('#imgStepsBox');
   if (bx0) { bx0.hidden = false; bx0.innerHTML = '<div style="font-size:12px;">▶ POST提交</div><div style="margin-top:5px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#2e7d32" title="检查参数"></span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#1976d2" title="POST提交"></span></div>'; }
   try {
     for (let i = 0; i < batchN; i++) {
+      window.__imgStartMs = Date.now();
       const one = Object.assign({}, payload, { id: newJobId() });
       if (window.pendingSyncFile) one.overwrite_asset = window.pendingSyncFile;
       // 批量递增种子：固定种子时每张 +1（封顶 2^31-1），随机种子保持 null 各自随机
@@ -3029,6 +3031,14 @@ async function renderImage(){
 let jobsCache = [], revision = null;
 
 /* 生成步骤显示：排队→加载模型→采样第n/m步→保存图片→完成 */
+// 单张计时：点击生图起计时，每秒刷新主行追加「已用时 Ns」
+function tickSteps(){
+  const el=$('#imgStepsBox'); if(!el||el.hidden) return;
+  const cur=el.querySelector('[data-main]'); if(!cur) return;
+  const base=cur.getAttribute('data-base')||'';
+  if(window.__imgStartMs && !/^[✓✗]/.test(base)) cur.textContent=base+' · 已用时'+Math.max(0,Math.round((Date.now()-window.__imgStartMs)/1000))+'s';
+}
+setInterval(tickSteps,1000);
 function renderStepsBox(jobs, want){
   const box=$('#imgStepsBox'); if(!box) return;
   const act = jobs.find(j => j && want.includes(j.id) && !['complete','failed','cancelled'].includes(j.status));
@@ -3059,7 +3069,6 @@ function renderStepsBox(jobs, want){
     if(s.k==='sample'&&(act.step||act.sampling_steps)) det=' '+(act.step||0)+'/'+(act.sampling_steps||'?')+'步';
     if(act.status==='queued'&&act.queue_pos) det=' 排队第'+act.queue_pos+'位';
     if(act.cache_hit) det+=' [模型缓存命中]';
-    if(act.elapsed_seconds) det+=' · 已用时'+act.elapsed_seconds+'s';
     main='▶ '+s.n+det;
   }
   // 轨道行：单行色点，悬停看全名
@@ -3071,7 +3080,9 @@ function renderStepsBox(jobs, want){
     else if(i===cur) bg='#1976d2';
     track+='<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:'+bg+'" title="'+stages[i].n+'"></span>';
   }
-  box.innerHTML='<div style="font-size:12px;">'+main+'</div><div style="margin-top:5px;">'+track+'</div>';
+  const escMain=main.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  box.innerHTML='<div style="font-size:12px;" data-main data-base="'+escMain+'">'+main+'</div><div style="margin-top:5px;">'+track+'</div>';
+  tickSteps();
 }
 function pollImage(ids){
   clearInterval(imgPoll);
