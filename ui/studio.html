@@ -2420,6 +2420,8 @@ async function stopImage(ids){
   clearInterval(imgPoll);
   // 停止程序：先等后端取消回执，回执结束后才复位按钮
   try { await Promise.all((ids||[]).map(id => api('action', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'cancel', id }) }))); } catch {}
+  // 卸载已加载模型：本机模式直接结束 ComfyUI 进程（加载/采样立即终止、显存释放）
+  try { await api('action', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'unload' }) }); } catch {}
   const btn=$('#imgGo');
   setStudioBusy(false);
   if(btn){ btn.dataset.selfRunning=''; disarmStop(btn); btn.disabled=false; btn.textContent='生成图像'; }
