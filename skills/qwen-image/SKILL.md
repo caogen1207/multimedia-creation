@@ -133,7 +133,7 @@ whenToUse: 实际生图、搜索参考图后图生图、按指令改图或换画
 
 Qwen 2.1 原生支持多图编辑（远程网关 2.17+）。`qwen_generate_image` 传：
 - `reference_mode: "edit"`
-- `source_image_ids: [id1, id2, …]`（2–8 张已导入图片）
+- `source_image_ids: [id1, id2, …]`（2–10 张已导入图片）
 - prompt 里用 `<image1>`、`<image2>` 明确指代，例如：
   「保持 <image1> 的人物身份和脸，换成 <image2> 的服装；姿势与机位沿用 <image1>。」
 

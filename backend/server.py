@@ -96,7 +96,18 @@ def validate(data):
     mode = data.get('reference_mode', 'variation')
     if mode not in ('variation', 'edit'): raise ValueError('参考图模式无效')
     source = data.get('source_image_id')
-    if source is not None:
+    source_ids = data.get('source_image_ids')
+    if source_ids is not None:
+        if source is not None: raise ValueError('source_image_ids 与 source_image_id 只能二选一')
+        if not isinstance(source_ids, list) or not 2 <= len(source_ids) <= 10: raise ValueError('多图参考需要 2–10 张图片')
+        if any(not isinstance(s, str) or not re.fullmatch('[a-f0-9]{32}', s) for s in source_ids): raise ValueError('多图参考ID无效')
+        if mode != 'edit': raise ValueError('多图参考只用于 reference_mode=edit')
+        if 'change_strength' in data or data.get('mask_image_id') or data.get('controlnet_image_id'):
+            raise ValueError('多图参考不使用变化幅度、蒙版或结构控制')
+        if scheduler != 'linear' or width % 32 or height % 32:
+            raise ValueError('原生参考编辑需要 linear 与32倍数尺寸')
+        params.update(source_image_ids=source_ids, reference_mode='edit')
+    elif source is not None:
         if not isinstance(source, str) or not re.fullmatch('[a-f0-9]{32}', source): raise ValueError('参考图片ID无效')
         strength = data.get('change_strength', .45)
         if type(strength) not in (int, float) or not .05 <= strength <= .95: raise ValueError('变化幅度应为0.05–0.95')
@@ -112,6 +123,19 @@ def validate(data):
     elif 'change_strength' in data:
         raise ValueError('变化幅度需要配合参考图片')
     elif mode == 'edit': raise ValueError('原生参考编辑需要参考图片')
+    transparent = data.get('transparent')
+    if transparent is not None:
+        if type(transparent) is not bool: raise ValueError('transparent 应为布尔值')
+        if transparent and (source or source_ids or data.get('mask_image_id') or data.get('controlnet_image_id')):
+            raise ValueError('透明输出只支持纯文生图，不能与参考图、蒙版或结构控制同用')
+        params['transparent'] = transparent
+    for key in ('checkpoint_path', 'vae_path', 'text_encoder_path'):
+        if key in data:
+            value = data[key]
+            if not isinstance(value, str) or not value.strip(): raise ValueError(key+' 需为非空字符串')
+            if not os.path.isabs(value): raise ValueError(key+' 需为绝对路径')
+            if not os.path.isfile(value): raise ValueError(key+' 文件不存在')
+            params[key] = value
     paths, scales = data.get('lora_paths'), data.get('lora_scales')
     if paths is not None:
         if not isinstance(paths, list) or not 1 <= len(paths) <= 8 or any(not isinstance(p, str) or not Path(p).is_absolute() or Path(p).suffix != '.safetensors' for p in paths):
@@ -190,25 +214,29 @@ class JobQueue:
                 for filename in params['lora_paths']:
                     path = Path(filename).resolve()
                     if not any(path.is_relative_to(root) for root in lora_roots) or not path.is_file(): raise ValueError('请选择插件管理的 LoRA 或设置文件夹内的权重')
-            inputs = {}
-            for key, name in (('source_image_id', 'reference'), ('controlnet_image_id', 'control'), ('mask_image_id', 'mask')):
-                if not params.get(key): continue
-                source_folder = self.root/'images'/params[key]
+            def resolve_pixels(key):
+                source_folder = self.root/'images'/key
                 source_path = source_folder/'image.png'
                 if source_path.resolve() != source_path: raise ValueError('参考图片路径无效')
                 if not source_path.is_file():
-                    source_folder = self.root/'assets/images'/params[key]
+                    source_folder = self.root/'assets/images'/key
                     source_path = source_folder/'image.png'
                     if source_path.resolve() != source_path: raise ValueError('参考图片路径无效')
                     asset = json.loads((source_folder/'asset.json').read_text())
-                    if asset.get('id') != params[key] or asset.get('kind') not in ('source','control','mask'): raise ValueError('输入图片记录无效')
+                    if asset.get('id') != key or asset.get('kind') not in ('source','control','mask'): raise ValueError('输入图片记录无效')
                 else:
                     source_job = json.loads((source_folder/'job.json').read_text())
                     if source_job.get('status') != 'complete': raise ValueError('参考图片尚未生成完成')
                 if source_path.stat().st_size > 64*1024*1024: raise ValueError('参考图片过大')
                 pixels = source_path.read_bytes()
                 if not pixels.startswith(b'\x89PNG\r\n\x1a\n'): raise ValueError('参考图片不是PNG')
-                inputs[name] = pixels
+                return pixels
+            inputs = {}
+            if params.get('source_image_id'): inputs['reference'] = resolve_pixels(params['source_image_id'])
+            for idx, sid in enumerate(params.get('source_image_ids', []), start=1):
+                inputs[f'reference-{idx}'] = resolve_pixels(sid)
+            if params.get('controlnet_image_id'): inputs['control'] = resolve_pixels(params['controlnet_image_id'])
+            if params.get('mask_image_id'): inputs['mask'] = resolve_pixels(params['mask_image_id'])
             # Snapshot all image inputs before the durable admission receipt.
             for name, pixels in inputs.items():
                 folder = self.root/'images'/job_id
@@ -304,32 +332,52 @@ def engine_key(job):
     variant = 'control' if job.get('controlnet_image_id') or job.get('mask_image_id') else job.get('reference_mode', 'variation')
     return (variant, tuple(stamps), tuple(job.get('lora_scales', [])))
 
+def _with_overrides(ctor, kwargs, overrides):
+    """Pass explicit component paths only if the MFLUX constructor accepts them."""
+    import inspect
+    accepted = {}
+    try:
+        params = inspect.signature(ctor.__init__).parameters
+        for k, v in overrides.items():
+            if k in params and params[k].kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY):
+                accepted[k] = v
+    except (TypeError, ValueError):
+        pass
+    return {**kwargs, **accepted}
+
+
 def load_engine(job):
     from mflux.models.common.resolution.config_resolution import ConfigResolution
     model = Path(os.environ.get('QWEN_MODEL_PATH', str(ROOT/'models/qwen-image-2.1')))
     kwargs = dict(model_path=str(model))
+    # Explicit per-component overrides (checkpoint/VAE/text encoder) when provided.
+    overrides = {k: job[k] for k in ('checkpoint_path', 'vae_path', 'text_encoder_path') if job.get(k)}
     if job.get('lora_paths'):
         kwargs.update(lora_paths=job['lora_paths'], lora_scales=job['lora_scales'])
     if job.get('reference_mode') == 'edit':
         from mflux.models.qwen21.variants.edit.qwen_image_21_edit import QwenImage21Edit
-        return QwenImage21Edit(**kwargs)
+        return QwenImage21Edit(**_with_overrides(QwenImage21Edit, kwargs, overrides))
     if job.get('controlnet_image_id') or job.get('mask_image_id'):
         from mflux.models.qwen21.variants.controlnet.qwen_image_21_controlnet import QwenImage21Controlnet
         config = ConfigResolution.resolve_restricted(None, 'qwen-image-2.1-controlnet-union', model_path=str(model))
         # A complete local Union checkpoint is required. No download is initiated.
-        return QwenImage21Controlnet(model_config=config, **kwargs)
+        return QwenImage21Controlnet(model_config=config, **_with_overrides(QwenImage21Controlnet, kwargs, overrides))
     from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21
     config = ConfigResolution.resolve_restricted('qwen-image-2.1','qwen-image-2.1',model_path=str(model),base_model='qwen-image-2.1')
-    return QwenImage21(model_config=config, **kwargs)
+    return QwenImage21(model_config=config, **_with_overrides(QwenImage21, kwargs, overrides))
 
 def generation_args(job, folder):
     args = dict(prompt=job['prompt'], seed=job['seed'], width=job['width'], height=job['height'],
                 num_inference_steps=job['steps'], guidance=job.get('guidance', 1.0), negative_prompt=job.get('negative_prompt'))
+    if job.get('transparent'):
+        args['prompt'] = 'This is an RGBA image with transparency. The image has alpha channel and the background is transparent.\n' + args['prompt']
     controlled = job.get('controlnet_image_id') or job.get('mask_image_id')
     if job.get('reference_mode') == 'edit':
         # Exact prefix reuse only. No step skipping, prompt rewriting or hidden retries.
         if args['guidance'] > 1 and args['negative_prompt'] is None: args['negative_prompt'] = ''
-        args.update(image_paths=[str(folder/'reference.png')], scheduler='linear', strength=1.0,
+        ids = job.get('source_image_ids')
+        image_paths = [str(folder/f'reference-{i+1}.png') for i in range(len(ids))] if ids else [str(folder/'reference.png')]
+        args.update(image_paths=image_paths, scheduler='linear', strength=1.0,
                     output_resolution=1024, use_kv_cache=True, use_step_cache=False)
     elif controlled:
         # This MFLUX variant has no scheduler or image_strength argument.

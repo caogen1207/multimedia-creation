@@ -12,7 +12,7 @@
 2. 参考变体：`source_image_id` + `change_strength`（默认 0.45，越低越接近原图）；强度式 img2img，即使换 prompt 也可能强烈重建原图，不等于指令编辑。
 3. 原生编辑：`reference_mode="edit"` + `scheduler="linear"` + 32 倍数尺寸；需先查 `qwen_image_resources` 的 `reference_edit.supported` 为 true；不传 change_strength、不与 ControlNet/蒙版混用；本机需完整视觉组件 + QwenImage21Edit，纯文生图权重不可用。
 4. 局部重绘：`source_image_id` + `mask_image_id`，白区重画、黑区保留；保持原图尺寸；不传 change_strength。
-- 多图：`source_image_ids`（2–8 张，仅远程网关），prompt 用 `<image1>`…指代，不与单图参数混用。
+- 多图：`source_image_ids`（2–10 张，仅远程网关），prompt 用 `<image1>`…指代，不与单图参数混用。
 
 ## 关键坑（别踩）
 - CFG / guidance 不是通用质量旋钮：普通文生图仅在负向词非空且 guidance > 1 时生效；负向词非空但 guidance=1 时插件自动提到 2.5。结构控制/蒙版分支可在 CFG > 1 时用空负向词。

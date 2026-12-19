@@ -1,0 +1,9 @@
+
+
+integrated_multimodal_description:
+[Shot 1] A cinematic sunrise over the sea, sun rising above horizon, gentle clouds, warm light
+(S1, off-screen) says: <d>[Chinese] 太阳从海平面缓缓升起，新的一天开始了。</d>
+overall_soundscape:
+Gentle natural ambience matching the scene, no other speech.
+non_diegetic_music:
+N/A

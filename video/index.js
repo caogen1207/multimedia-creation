@@ -147,8 +147,12 @@ function telaConfig(raw = {}) {
   };
 }
 
-async function submitTela({ prompt, reference_images = [], preset, duration_seconds = 5, aspect, steps, seed = randomInt(2147483648) }, id, config, onProgress, signal) {
+async function submitTela({ prompt, reference_images = [], first_frame, last_frame, preset, duration_seconds = 5, aspect, steps, seed = randomInt(2147483648) }, id, config, onProgress, signal) {
   validateIds(reference_images);
+  if (first_frame !== undefined) validateIds([first_frame]);
+  const firstFramePath = first_frame !== undefined ? await telaReference(first_frame, signal) : undefined;
+  if (last_frame !== undefined) validateIds([last_frame]);
+  const lastFramePath = last_frame !== undefined ? await telaReference(last_frame, signal) : undefined;
   const references = [];
   for (const image of reference_images) references.push(await telaReference(image, signal));
   const settings = telaConfig(config);
@@ -159,7 +163,9 @@ async function submitTela({ prompt, reference_images = [], preset, duration_seco
     aspect,
     steps,
     seed,
+    lastFrame: lastFramePath,
     references,
+    firstFrame: firstFramePath,
     config: settings,
     signal,
     onProgress,
@@ -278,7 +284,7 @@ export function apply(ctx, options = {}) {
 
   ctx.tools.register(tool('h3_generate_video',
     '用 MiniMax H3 生成一个有声镜头。默认 tela 本地引擎；480p Turbo 预览用 turbo480，768p 质量档用 quality768（本地渲染明显更慢）。duration_seconds 指定 1–15 秒，默认 5 秒。按返回的任务 ID 继续查询，完成后将 playback_markdown 原样写入最终回复。',
-    { reference_images:{type:'array',items:{type:'string'},description:'按 <Picture N> 顺序排列的 DSH 图片附件 ID；默认 quality480。tela 引擎下会切换到 Ref2VA 权重。'}, prompt: {type:'string'}, duration_seconds: {type:'number',description:'单镜请求时长（秒），1–15，默认 5。'}, preset: {type:'string',enum:presets}, aspect:{type:'string',enum:['landscape','portrait','square']}, steps:{type:'integer',minimum:4,maximum:50,description:'仅质量档可覆盖采样步数。'}, seed: {type:'integer', description:'0 到 2147483647，可复现同档位的随机输入。'}, engine:{type:'string',enum:engines,description:'覆盖本次任务的视频引擎：tela 本地或 remote 远程，默认跟随插件设置。'} },
+    { reference_images:{type:'array',items:{type:'string'},description:'按 <Picture N> 顺序排列的 DSH 图片附件 ID；默认 quality480。tela 引擎下会切换到 Ref2VA 权重。'}, first_frame:{type:'string',description:'首帧图片的 DSH 附件 ID（sha256: 前缀）；用 quality480/768 + ref2va 权重。'}, last_frame:{type:'string',description:'尾帧图片的 DSH 附件 ID（sha256: 前缀）；用 quality480/768 + ref2va 权重。'}, prompt: {type:'string'}, duration_seconds: {type:'number',description:'单镜请求时长（秒），1–15，默认 5。'}, preset: {type:'string',enum:presets}, aspect:{type:'string',enum:['landscape','portrait','square']}, steps:{type:'integer',minimum:4,maximum:50,description:'仅质量档可覆盖采样步数。'}, seed: {type:'integer', description:'0 到 2147483647，可复现同档位的随机输入。'}, engine:{type:'string',enum:engines,description:'覆盖本次任务的视频引擎：tela 本地或 remote 远程，默认跟随插件设置。'} },
     ['prompt'], async (args, exec = {}) => {
       const id = exec.agent?.id && exec.callId ? stableId(exec.agent.id, exec.callId) : randomUUID();
       try {

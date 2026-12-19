@@ -23,7 +23,7 @@ export const telaDefaults = {
 
 // tela resolves --checkpoint against $TELA_MODELS/<subdir>; the fl2va INT4 with
 // the 6-step LoRA already fused in is the fast path, ref2va is the only
-// checkpoint that accepts --ref/--first-frame reference conditioning.
+// checkpoint that accepts --ref/--first-frame/--last-frame reference conditioning.
 export const checkpoints = {
   fl2va: {
     file: 'minimax-h3-fl2va-pika6step-int4.safetensors',
@@ -224,6 +224,7 @@ export async function render({
   seed,
   references = [],
   firstFrame,
+  lastFrame,
   audio = 'generate',
   loras,
   outputPath,
@@ -241,7 +242,7 @@ export async function render({
   if (seed !== undefined && (!Number.isInteger(seed) || seed < 0 || seed > 2147483647 || seed === -1))
     throw Error('随机种子应为 0–2147483647 的整数。');
 
-  const wantsReference = references.length > 0 || Boolean(firstFrame);
+  const wantsReference = references.length > 0 || Boolean(firstFrame) || Boolean(lastFrame);
   // An explicit checkpointKey wins so the same prompt can be compared across
   // weights; otherwise keep the reference-driven default.
   let checkpoint = wantsReference ? checkpoints.ref2va : checkpoints.fl2va;
@@ -301,6 +302,8 @@ export async function render({
   }
   for (const reference of references) args.push('--ref', reference);
   if (firstFrame) args.push('--first-frame', firstFrame);
+  if (lastFrame) args.push('--last-frame', lastFrame);
+  // Both --first-frame and --last-frame may be set together (FL2VA frame-pair mode);
 
   const startedAt = Date.now();
   try {

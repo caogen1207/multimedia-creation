@@ -4,11 +4,11 @@ import os
 import re
 
 SCHEDULERS = ('linear', 'flow_match_euler_discrete', 'seedvr2_euler')
-FEATURES = ('lora', 'controlnet', 'mask', 'img2img', 'negative_prompt', 'guidance', 'progress', 'cancel', 'reference_edit', 'multi_image', 'turbo')
+FEATURES = ('lora', 'controlnet', 'mask', 'img2img', 'negative_prompt', 'guidance', 'progress', 'cancel', 'reference_edit', 'multi_image', 'turbo', 'transparent', 'model_paths')
 
 def normalize(data):
     allowed = {'id', 'model', 'image_mode', 'prompt', 'width', 'height', 'steps', 'seed', 'source_sha', 'source_shas', 'mask_sha', 'control_sha',
-               'change_strength', 'reference_mode', 'controlnet_strength', 'loras', 'negative_prompt', 'guidance', 'scheduler'}
+               'change_strength', 'reference_mode', 'controlnet_strength', 'loras', 'negative_prompt', 'guidance', 'scheduler', 'transparent', 'checkpoint_path', 'vae_path', 'text_encoder_path'}
     if set(data) - allowed: raise ValueError('Unknown generation fields: '+', '.join(sorted(set(data)-allowed)))
     p = {**data}
     if not re.fullmatch('[a-f0-9]{32}', str(p.get('id', ''))): raise ValueError('Invalid job id')
@@ -18,7 +18,12 @@ def normalize(data):
         p.setdefault(k, default)
         if type(p[k]) is not int or not lo <= p[k] <= hi: raise ValueError('Invalid '+k)
     if p['width'] % 16 or p['height'] % 16: raise ValueError('Dimensions must be multiples of 16')
-    p.setdefault('negative_prompt','');p.setdefault('guidance',1.0);p.setdefault('scheduler','linear')
+    p.setdefault('negative_prompt','');p.setdefault('guidance',1.0);p.setdefault('scheduler','linear');p.setdefault('transparent',False)
+    if type(p['transparent']) is not bool: raise ValueError('transparent must be a boolean')
+    for k in ('checkpoint_path', 'vae_path', 'text_encoder_path'):
+        if not isinstance(p.get(k), str) or not p[k].strip(): raise ValueError('Missing '+k+'（配置文件缺少模型路径，请到生图界面选择并保存）')
+        if not os.path.isabs(p[k]): raise ValueError(k+' must be an absolute path')
+        if not os.path.isfile(p[k]): raise ValueError(k+' file not found: '+p[k])
     if not isinstance(p['negative_prompt'],str) or len(p['negative_prompt'])>8000: raise ValueError('Invalid negative prompt')
     if p['scheduler'] not in SCHEDULERS: raise ValueError('Unsupported scheduler')
     def number(k, default, lo, hi):
@@ -30,8 +35,8 @@ def normalize(data):
     if 'source_shas' in p:
         if p.get('source_sha'): raise ValueError('source_sha and source_shas cannot both be set')
         shas=p['source_shas']
-        if not isinstance(shas,list) or not 2<=len(shas)<=8 or any(not re.fullmatch('[a-f0-9]{64}',str(x)) for x in shas):
-            raise ValueError('source_shas must contain 2-8 image hashes')
+        if not isinstance(shas,list) or not 2<=len(shas)<=10 or any(not re.fullmatch('[a-f0-9]{64}',str(x)) for x in shas):
+            raise ValueError('source_shas must contain 2-10 image hashes')
     else:
         shas=[p['source_sha']] if p.get('source_sha') else []
     p['source_shas']=shas
@@ -42,6 +47,8 @@ def normalize(data):
     if p.get('control_sha'): number('controlnet_strength',1.0,0,1)
     mode=p.get('reference_mode','variation')
     if mode not in ('variation','edit'): raise ValueError('Invalid reference mode')
+    if p['transparent'] and (p.get('source_sha') or shas or p.get('mask_sha') or p.get('control_sha')):
+        raise ValueError('transparent output supports plain text-to-image only')
     if len(shas)>1:
         if mode!='edit': raise ValueError('Multiple source images require reference_mode=edit')
         if p.get('mask_sha') or p.get('control_sha') or 'change_strength' in p: raise ValueError('Multiple source images cannot use mask, ControlNet or change_strength')
@@ -58,15 +65,15 @@ def normalize(data):
     mode = p.get('image_mode', 'quality')
     if mode not in ('turbo', 'quality'): raise ValueError('Unknown image mode')
     if mode == 'turbo':
-        if shas or p.get('control_sha') or p.get('mask_sha') or p['loras'] or p['negative_prompt'].strip() or p['guidance'] != 1 or p['scheduler'] != 'linear':
-            raise ValueError('Turbo preset supports plain text-to-image only')
-        p['steps'] = 8
-    if p['negative_prompt'].strip() and p['guidance']<=1:
-        p['guidance']=2.5;p['guidance_auto_raised']=True
+        if p.get('control_sha') or p.get('mask_sha') or p['loras'] or p['negative_prompt'].strip() or p['guidance'] != 1 or p['scheduler'] != 'linear':
+            raise ValueError('Turbo preset supports text-to-image and reference edit only')
+        if shas and p.get('reference_mode') != 'edit':
+            raise ValueError('Turbo with reference images requires reference_mode=edit')
+        p['steps'] = 9 if shas else 8
     return p
 
 def sigmas(p):
-    if p.get('image_mode') == 'turbo':
+    if p.get('image_mode') == 'turbo' and not p.get('source_sha'):
         return [1.0, .978453, .95418, .926626, .89508, .845148, .704534, .414568, 0.0]
     n=p['steps']
     if n==1: values=[1.0,0.0]
@@ -85,15 +92,16 @@ def sigmas(p):
     return values
 
 def graph(p):
+    prompt = p['prompt'] if not p.get('transparent') else 'This is an RGBA image with transparency. The image has alpha channel and the background is transparent.\n' + p['prompt']
     g={
-      '1':{'class_type':'UNETLoader','inputs':{'unet_name':'qwen_image_2.1_int8_convrot.safetensors','weight_dtype':'default'}},
-      '2':{'class_type':'CLIPLoader','inputs':{'clip_name':'qwen3vl_8b_int8_convrot.safetensors','type':'qwen_image','device':'default'}},
-      '3':{'class_type':'VAELoader','inputs':{'vae_name':'qwen_image_2.1_vae_bf16.safetensors'}},
-      '4':{'class_type':'TextEncodeQwenImage21','inputs':{'clip':['2',0],'prompt':p['prompt'],'negative_prompt':p['negative_prompt'],'resolution':1024}},
+      '1':{'class_type':'UNETLoader','inputs':{'unet_name':os.path.basename(p['checkpoint_path']),'weight_dtype':'default'}},
+      '2':{'class_type':'CLIPLoader','inputs':{'clip_name':os.path.basename(p['text_encoder_path']),'type':'qwen_image','device':'default'}},
+      '3':{'class_type':'VAELoader','inputs':{'vae_name':os.path.basename(p['vae_path'])}},
+      '4':{'class_type':'TextEncodeQwenImage21','inputs':{'clip':['2',0],'prompt':prompt,'negative_prompt':p['negative_prompt'],'resolution':1024}},
       '5':{'class_type':'EmptyLatentImage','inputs':{'width':p['width'],'height':p['height'],'batch_size':1}},
     }
     if p.get('image_mode') == 'turbo':
-        g['1']['inputs']['unet_name'] = 'qwen_image_2.1_turbo_int8_convrot.safetensors'
+        g['1']['inputs']['unet_name'] = os.path.basename(p['checkpoint_path'])
     model=['1',0]
     for i,lora in enumerate(p['loras']):
         key=str(100+i)

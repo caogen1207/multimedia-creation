@@ -1,0 +1,22 @@
+{
+  "_comment": "图像页界面配置。界面启动时先读浏览器 localStorage（键 studioImageCfg），没有记录时用这里的默认值填充。pythonPath 等路径类改动点「保存路径」才会写进插件设置供后端使用。",
+  "pythonPath": "D:\\AI\\ComfyUI-aki-v3\\python\\python.exe",
+  "checkpointPath": "D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models\\diffusion_models\\qwen_image_2.1_int8_convrot.safetensors",
+  "vaePath": "D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models\\vae\\qwen_image_2.1_vae_bf16.safetensors",
+  "clipPath": "D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models\\text_encoders\\qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors",
+  "loraFiles": [],
+  "prompt": "",
+  "neg": "",
+  "orient": "square",
+  "mp": "1",
+  "customOn": false,
+  "w": 1024,
+  "h": 1024,
+  "steps": 20,
+  "cfg": 2.5,
+  "sched": "linear",
+  "seed": "-1",
+  "batch": 1,
+  "transparent": false,
+  "format": "PNG"
+}

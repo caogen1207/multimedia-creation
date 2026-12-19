@@ -1,0 +1,143 @@
+"""One-shot bridge: submit one job to a backend-managed ComfyUI via the native /prompt API.
+
+The Node backend owns the ComfyUI process lifecycle (launch, keep warm, idle kill);
+this bridge only builds the workflow graph, submits it, waits, and saves the PNG.
+"""
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qwen_workflow as qw
+
+
+def http_json(url, data=None, timeout=900):
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(data).encode() if data is not None else None,
+        headers={"content-type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def write_job(folder, job):
+    (folder / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def stage_image(root, comfy_root, img_id, label):
+    """Find a gallery image by id, hash its bytes, and stage it as ComfyUI input/dsh/<sha>.png."""
+    src = None
+    for base in (root / "images" / img_id, root / "assets" / "images" / img_id):
+        if (base / "image.png").is_file():
+            src = base / "image.png"
+            break
+    if not src:
+        raise ValueError(label + "尚未生成完成或不存在: " + str(img_id))
+    sha = hashlib.sha256(src.read_bytes()).hexdigest()
+    dest = comfy_root / "input" / "dsh"
+    dest.mkdir(parents=True, exist_ok=True)
+    dst = dest / (sha + ".png")
+    if not dst.exists():
+        shutil.copyfile(src, dst)
+    return sha
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--comfy", required=True)
+    ap.add_argument("--comfy-root", required=True)
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--id", required=True)
+    a = ap.parse_args()
+    root = Path(a.root)
+    comfy_root = Path(a.comfy_root)
+    folder = root / "images" / a.id
+    job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+    job.update(status="running", phase="running")
+    write_job(folder, job)
+    try:
+        params = {
+            k: job[k]
+            for k in ("id", "prompt", "width", "height", "steps", "seed", "negative_prompt",
+                      "guidance", "scheduler", "transparent", "checkpoint_path",
+                      "vae_path", "text_encoder_path", "image_mode",
+                      "reference_mode", "change_strength", "controlnet_strength")
+            if k in job
+        }
+        src_ids = job.get("source_image_ids")
+        src_id = job.get("source_image_id")
+        if isinstance(src_ids, list) and src_ids:
+            params["source_shas"] = [stage_image(root, comfy_root, sid, "参考图") for sid in src_ids]
+        elif src_id:
+            params["source_sha"] = stage_image(root, comfy_root, src_id, "参考图")
+        if job.get("mask_image_id"):
+            params["mask_sha"] = stage_image(root, comfy_root, job["mask_image_id"], "蒙版图")
+        if job.get("controlnet_image_id"):
+            params["control_sha"] = stage_image(root, comfy_root, job["controlnet_image_id"], "结构控制图")
+        p = qw.normalize(params)
+        lora_paths = job.get("lora_paths") or []
+        if lora_paths:
+            ldir = comfy_root / "models" / "loras" / "dsh"
+            ldir.mkdir(parents=True, exist_ok=True)
+            loras = []
+            for idx, lp in enumerate(lora_paths):
+                srcp = Path(str(lp))
+                if not srcp.is_file():
+                    raise ValueError("LoRA 文件不存在: " + str(lp))
+                h = hashlib.sha256(srcp.read_bytes()).hexdigest()
+                dst = ldir / (h + ".safetensors")
+                if not dst.exists():
+                    shutil.copyfile(srcp, dst)
+                scale = 1.0
+                sc = job.get("lora_scales")
+                if isinstance(sc, list) and idx < len(sc):
+                    try:
+                        scale = float(sc[idx])
+                    except Exception:
+                        scale = 1.0
+                loras.append({"sha": h, "scale": scale})
+            p["loras"] = loras
+        g = qw.graph(p)
+        res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": "dsh-studio"})
+        pid = res["prompt_id"]
+        deadline = time.time() + 1200
+        entry = None
+        while time.time() < deadline:
+            entry = http_json(a.comfy + "/history/" + pid).get(pid)
+            if entry:
+                st = entry.get("status") or {}
+                if st.get("completed") or st.get("status_str") == "error":
+                    break
+            time.sleep(1.5)
+        if not entry:
+            raise ValueError("等待 ComfyUI 超时")
+        st = entry.get("status") or {}
+        if st.get("status_str") == "error":
+            raise ValueError("ComfyUI 工作流报错：" + json.dumps(st, ensure_ascii=False)[:400])
+        imgs = ((entry.get("outputs") or {}).get("9") or {}).get("images") or []
+        if not imgs:
+            raise ValueError("ComfyUI 未返回图像")
+        img = imgs[0]
+        src_png = comfy_root / "output" / img.get("subfolder", "") / img["filename"]
+        shutil.copyfile(src_png, folder / "image.png")
+        job.update(
+            status="complete",
+            phase="complete",
+            output=str(folder / "image.png"),
+            elapsed_seconds=round(time.time() - float(job.get("started_at") or time.time()), 2),
+        )
+        write_job(folder, job)
+    except Exception as exc:
+        job.update(status="failed", phase="failed", error=str(exc))
+        write_job(folder, job)
+        raise
+
+
+if __name__ == "__main__":
+    main()

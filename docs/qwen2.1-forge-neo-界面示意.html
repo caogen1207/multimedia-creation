@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>qwen2.1-forge-neo 全界面示意 v3（可点标签切换）</title>
+<style>
+  :root{
+    --bg:#161616; --panel:#202020; --panel2:#282828; --border:#3a3a3a;
+    --text:#e8e8e8; --muted:#9a9a9a; --accent:#4f7cff; --ok:#3dc08a; --warn:#e0a03c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+  a{color:var(--accent)}
+  .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .topbar .logo{font-weight:700;color:var(--accent)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{padding:6px 14px;border-radius:6px;background:var(--panel2);color:var(--muted);cursor:pointer;border:1px solid transparent}
+  .tab.active{background:var(--accent);color:#fff}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:5px;background:rgba(61,192,138,.15);color:var(--ok);border:1px solid rgba(61,192,138,.35)}
+  .page{display:none}
+  .page.show{display:block}
+  .layout{display:flex;gap:14px;padding:14px;align-items:flex-start;flex-wrap:wrap}
+  .side{width:430px;flex:none;display:flex;flex-direction:column;gap:10px}
+  .stage{flex:1;min-width:320px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px}
+  .card h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+  textarea,input[type=text],select{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px;font:inherit}
+  textarea{min-height:64px;resize:vertical}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .row label{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .row select,.row input{flex:1;min-width:140px}
+  .accordion{border:1px solid var(--accent);border-radius:10px;overflow:hidden}
+  .accordion>.head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(79,124,255,.12)}
+  .accordion>.head b{color:#a8bdff}
+  .accordion>.body{padding:12px;background:var(--panel)}
+  .check{display:flex;gap:8px;align-items:flex-start;margin:9px 0}
+  .check input{margin-top:3px}
+  .check .t{font-size:13px;font-weight:600}
+  .check .d{font-size:12px;color:var(--muted)}
+  .note{font-size:12px;color:var(--warn);background:rgba(224,160,60,.08);border:1px solid rgba(224,160,60,.3);border-radius:6px;padding:6px 8px;margin:6px 0}
+  .gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px}
+  .thumb{position:relative;aspect-ratio:1;background:var(--panel2);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-align:center;padding:4px}
+  .thumb .tag{position:absolute;top:3px;left:3px;background:rgba(0,0,0,.75);color:#fff;font-size:10px;padding:0 5px;border-radius:4px}
+  .gen{width:100%;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+  .imgbox{aspect-ratio:1;background:repeating-conic-gradient(#2c2c2c 0% 25%, #242424 0% 50%) 50%/24px 24px;border:1px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px}
+  .maskbox{aspect-ratio:1;background:#111;border:1px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px;position:relative}
+  .maskbox .blob{position:absolute;width:40%;height:40%;border-radius:50%;background:rgba(224,108,159,.35);border:1px dashed var(--pink,#e06c9f)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 14px 14px}
+  @media(max-width:900px){.cols{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border:1px solid var(--border);padding:6px 8px;text-align:left}
+  th{background:var(--panel2);color:var(--muted)}
+  .feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .feat .f{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .feat .f b{display:block;margin-bottom:4px;color:#a8bdff}
+  .feat .f span{font-size:12.5px;color:var(--muted)}
+  .tip li{margin:5px 0;font-size:12.5px;color:var(--muted)}
+  .src{font-size:12px;color:var(--muted);padding:0 14px 20px}
+  h2{font-size:16px;margin:18px 14px 8px;color:#a8bdff}
+  code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .pagehead{padding:14px 14px 0;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">SD WebUI Forge Neo / reForge</span>
+  <div class="tabs">
+    <span class="tab" data-page="t2i" onclick="show('t2i')">txt2img 文生图</span>
+    <span class="tab active" data-page="i2i" onclick="show('i2i')">img2img 图生图</span>
+    <span class="tab" data-page="inp" onclick="show('inp')">Inpaint 局部重绘</span>
+    <span class="tab" data-page="ext" onclick="show('ext')">Extras 放大修复</span>
+    <span class="tab" data-page="set" onclick="show('set')">Settings 设置/扩展</span>
+  </div>
+  <span class="badge">qwen2.1-forge-neo v0.5.0</span>
+</div>
+
+<!-- ============ txt2img ============ -->
+<div class="page" id="p-t2i">
+  <div class="pagehead">txt2img：纯文字出新图。Qwen-Image 2.1 直接跑在 txt2img 里，没有单独标签页；也可以只靠参考图库拼新图（人物+场景+产品组合）。</div>
+  <div class="layout">
+    <div class="side">
+      <div class="card">
+        <h3>提示词</h3>
+        <textarea>A character sheet of the character from &lt;image1&gt;, full body, three views side by side: front, side, back. Keep the same face, hairstyle, clothing and art style.</textarea>
+        <div class="row"><label>负向提示词</label><input type="text" placeholder="blurry, lowres, watermark"></div>
+      </div>
+      <div class="card">
+        <h3>模型与组件</h3>
+        <div class="row"><label>Checkpoint</label><select><option>qwen_image_2.1_int8_convrot.safetensors</option><option>qwen_image_2.1_turbo_int8_convrot.safetensors</option></select></div>
+        <div class="row"><label>VAE</label><select><option>qwen_image_2.1_vae_bf16.safetensors</option></select></div>
+        <div class="row"><label>文本编码器</label><select><option>qwen3vl_8b_int8_convrot.safetensors</option></select></div>
+        <div class="row"><label>采样器</label><select><option>Euler</option></select></div>
+        <div class="row"><label>尺寸</label><select><option>1024×1024</option><option>1376×768（角色稿）</option><option>2048×2048</option></select></div>
+      </div>
+      <div class="accordion">
+        <div class="head"><b>Qwen-Image 2.1（扩展面板）</b><span style="color:var(--muted)">▾ 展开</span></div>
+        <div class="body">
+          <div class="check"><input type="checkbox" checked><div>
+            <div class="t">透明背景（Transparent background）</div>
+            <div class="d">只写主体，扩展自动补措辞、清杂点；输出真 alpha PNG。txt2img 也能出透明图。</div></div></div>
+          <div class="row"><label>调度 Schedule type</label><select><option>Viggle Turbo（turbo 权重，6–8 步）</option><option>Qwen Base（Base 权重，16–25 步，CFG 2–3）</option></select></div>
+          <div class="check"><input type="checkbox" checked><div>
+            <div class="t">去除 VAE 网格（Remove VAE grid）</div>
+            <div class="d">默认开，只清理重复纹理图案。</div></div></div>
+          <div class="note">txt2img 没有"用输入图作参考"勾选（那是 img2img 的）；要多参考就直接往图库加图并在提示词点名。</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>参考图库（最多 10 张，可纯图库出新图）</h3>
+        <div class="gallery">
+          <div class="thumb"><span class="tag">&lt;image1&gt;</span>人物照</div>
+          <div class="thumb"><span class="tag">&lt;image2&gt;</span>场景照</div>
+          <div class="thumb"><span class="tag">&lt;image3&gt;</span>产品照</div>
+          <div class="thumb" style="border-style:dashed">＋4</div>
+          <div class="thumb" style="border-style:dashed">＋5</div>
+        </div>
+        <div class="note">例："the woman from &lt;image1&gt; at a table in the room from &lt;image2&gt;, holding the can from &lt;image3&gt;"。每加一张约等于每步多算一张 1024²。</div>
+      </div>
+      <button class="gen">Generate（生成）</button>
+    </div>
+    <div class="stage">
+      <div class="card"><h3>输出预览</h3>
+        <div class="imgbox">txt2img 结果显示在这里。<br>勾透明背景时棋盘格显示。</div></div>
+      <div class="card" style="margin-top:10px"><h3>txt2img 能做什么</h3>
+        <div class="feat">
+          <div class="f"><b>纯文字出图</b><span>文字渲染锐利、场景连贯；负向词和 CFG 照常工作。</span></div>
+          <div class="f"><b>图库拼新图</b><span>人物+场景+产品分别给参考图，模型合成一张新图（虚拟试穿、室内搭配）。</span></div>
+          <div class="f"><b>透明贴纸/图标</b><span>勾透明背景，只写主体，出带 alpha 的 PNG。</span></div>
+          <div class="f"><b>姿势/版式引导</b><span>把 OpenPose 骨架或 Canny 线稿放进图库点名，无需 ControlNet 模型。</span></div>
+        </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ img2img ============ -->
+<div class="page show" id="p-i2i">
+  <div class="pagehead">img2img：勾「用输入图作参考」后变成指令式编辑——写"把T恤换成黑皮衣"，未提到的部分保持不变。</div>
+  <div class="layout">
+    <div class="side">
+      <div class="card">
+        <h3>提示词（编辑指令：动词开头，一句说清保留什么）</h3>
+        <textarea>Change her t-shirt to a black leather jacket. Keep the face, pose and lighting exactly the same.</textarea>
+        <div class="row"><label>负向提示词</label><input type="text" placeholder="blurry, lowres, watermark"></div>
+      </div>
+      <div class="card">
+        <h3>模型与组件</h3>
+        <div class="row"><label>Checkpoint</label><select><option>qwen_image_2.1_int8_convrot.safetensors</option></select></div>
+        <div class="row"><label>VAE</label><select><option>qwen_image_2.1_vae_bf16.safetensors</option></select></div>
+        <div class="row"><label>文本编码器</label><select><option>qwen3vl_8b_int8_convrot.safetensors</option></select></div>
+        <div class="row"><label>Diffusion in Low Bits</label><select><option>Automatic (fp16 LoRA)（int8+LoRA 必选）</option></select></div>
+      </div>
+      <div class="accordion">
+        <div class="head"><b>Qwen-Image 2.1（扩展面板）</b><span style="color:var(--muted)">▾ 展开</span></div>
+        <div class="body">
+          <div class="check"><input type="checkbox" checked><div>
+            <div class="t">用输入图作参考（Use the input image as reference）</div>
+            <div class="d">指令式编辑：换衣/换发/换背景/换天气/换时间；脸、姿势、光线、构图不变。Turbo 与 Base 都可用，CFG 1 即可，最大 2048×2048；输出尺寸可与输入不同；任意种子都行（噪声重排，编辑才发生）。</div></div></div>
+          <div class="check"><input type="checkbox" checked><div>
+            <div class="t">透明背景（Transparent background）</div>
+            <div class="d">自动补措辞、清杂点；输出真 alpha PNG。透明图也能继续编辑。</div></div></div>
+          <div class="row"><label>参考尺寸 Reference size</label><select><option>1024x1024（默认）</option><option>与输出相同（2K 细节更多、更慢）</option></select></div>
+          <div class="row"><label>调度 Schedule type</label><select><option>Viggle Turbo</option><option>Qwen Base</option></select></div>
+          <div class="check"><input type="checkbox" checked><div>
+            <div class="t">去除 VAE 网格（Remove VAE grid）</div>
+            <div class="d">默认开。</div></div></div>
+          <div class="note">无 bf16 的卡（RTX 20xx / GTX 16xx）：扩展自动 fp16，VAE 从每张几分钟降到几秒；分块 VAE 解码可用且保留透明。</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>参考图（ImageStitch Integrated 图库，最多 10 张）</h3>
+        <div class="gallery">
+          <div class="thumb"><span class="tag">&lt;image1&gt;</span>输入图</div>
+          <div class="thumb"><span class="tag">&lt;image2&gt;</span>参考</div>
+          <div class="thumb"><span class="tag">&lt;image3&gt;</span>OpenPose</div>
+          <div class="thumb" style="border-style:dashed">＋4</div>
+          <div class="thumb" style="border-style:dashed">＋5</div>
+        </div>
+        <div class="note">img2img 时输入图= image1，图库从 image2 起编号。</div>
+      </div>
+      <div class="card">
+        <h3>LoRA</h3>
+        <div class="row"><label>语法</label><input type="text" value="&lt;lora:qwen-image-2.1-consistency:1&gt;"></div>
+        <div class="note">Consistency LoRA 防风格化编辑后画面偏移。</div>
+      </div>
+      <button class="gen">Generate（生成）</button>
+    </div>
+    <div class="stage">
+      <div class="card"><h3>输入图（拖入或点击）</h3>
+        <div class="imgbox" style="aspect-ratio:4/3">输入图片放这里</div></div>
+      <div class="card" style="margin-top:10px"><h3>输出预览</h3>
+        <div class="imgbox">编辑结果显示在这里。</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Inpaint ============ -->
+<div class="page" id="p-inp">
+  <div class="pagehead">Inpaint：在图上涂要改的区域，勾「用输入图作参考」，只描述改动并加 "Keep everything else exactly as it is"。支持 Only masked。</div>
+  <div class="layout">
+    <div class="side">
+      <div class="card">
+        <h3>提示词（只描述改动）</h3>
+        <textarea>Replace the watched clock with a wristwatch. Keep everything else exactly as it is.</textarea>
+      </div>
+      <div class="accordion">
+        <div class="head"><b>Qwen-Image 2.1（扩展面板）</b><span style="color:var(--muted)">▾ 展开</span></div>
+        <div class="body">
+          <div class="check"><input type="checkbox" checked><div>
+            <div class="t">用输入图作参考</div>
+            <div class="d">Inpaint 标签页与参考同开可用，含 Only masked。</div></div></div>
+          <div class="check"><input type="checkbox"><div>
+            <div class="t">Only masked（只重绘蒙版区）</div>
+            <div class="d">勾上后只动涂过的区域。</div></div></div>
+          <div class="row"><label>调度 Schedule type</label><select><option>Viggle Turbo</option><option>Qwen Base</option></select></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>草记框选（可选，配 Regional Boxes 扩展）</h3>
+        <div class="note">在图上用彩框圈出要改的东西，逐个说明框里放什么，再要求去掉框线；Regional Boxes 扩展可直接拖框并自动写 "Inside the red box: ..."。</div>
+      </div>
+      <button class="gen">Generate（生成）</button>
+    </div>
+    <div class="stage">
+      <div class="card"><h3>蒙版画布（涂抹要改的区域）</h3>
+        <div class="maskbox"><div class="blob"></div>涂粉色区域＝要重绘的部分</div></div>
+      <div class="card" style="margin-top:10px"><h3>输出预览</h3>
+        <div class="imgbox">局部重绘结果。</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Extras ============ -->
+<div class="page" id="p-ext">
+  <div class="pagehead">Extras：放大 / 修脸 / 批处理。注意官方提示——放大器和修脸会去掉透明度，透明图别走这里。</div>
+  <div class="layout">
+    <div class="side">
+      <div class="card">
+        <h3>放大</h3>
+        <div class="row"><label>放大算法</label><select><option>ESRGAN / RealESRGAN</option></select></div>
+        <div class="row"><label>倍数</label><select><option>2x</option><option>4x</option></select></div>
+      </div>
+      <div class="card">
+        <h3>修脸（Face restoration）</h3>
+        <div class="check"><input type="checkbox"><div><div class="t">启用修脸</div><div class="d">会去掉透明度——透明 PNG 慎用。</div></div></div>
+      </div>
+      <div class="card">
+        <h3>批处理</h3>
+        <div class="note">批量放大/修脸；透明图需保持 PNG 输出。</div>
+      </div>
+      <button class="gen">Generate（生成）</button>
+    </div>
+    <div class="stage">
+      <div class="card"><h3>输出预览</h3>
+        <div class="imgbox">放大/修脸结果。</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Settings ============ -->
+<div class="page" id="p-set">
+  <div class="pagehead">Settings：装扩展、设预设、调优化项。</div>
+  <div class="cols">
+    <div class="card">
+      <h3>Extensions → Install from URL</h3>
+      <div class="row"><label>URL</label><input type="text" value="https://github.com/eduardoabreu81/qwen2.1-forge-neo"></div>
+      <button class="gen" style="margin-top:8px">Install → 重启 WebUI</button>
+      <div class="note">要求 Forge Neo neo 分支（2026-09-30 之后更新）；旧版会自动禁用并在控制台提示。reForge（Gradio 6）也支持。</div>
+    </div>
+    <div class="card">
+      <h3>模型文件夹对照</h3>
+      <table>
+        <tr><th>部件</th><th>放入文件夹</th></tr>
+        <tr><td>Qwen-Image 2.1 checkpoint</td><td>models/Stable-diffusion</td></tr>
+        <tr><td>Qwen3-VL 8B 文本编码器</td><td>models/text_encoder</td></tr>
+        <tr><td>Qwen-Image 2.1 VAE</td><td>models/VAE</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Preset Editor（预设）</h3>
+      <div class="note">选 qwen21 预设；要让 Viggle Turbo 在切预设后保留，在 Qwen-Image-2.1 预设上设好，或另存为 "Qwen-Image-2.1 Turbo"。旧版 Forge Neo 在 Settings→Presets→QWEN21。</div>
+    </div>
+    <div class="card">
+      <h3>Optimizations（提速）</h3>
+      <div class="note">CFG&gt;1 时：Settings→Optimizations→Skip Negative Prompt during Later Steps=0.5，并开 "For the above option, skip every step"——Base 权重约快 12%，画面几乎不变。</div>
+    </div>
+  </div>
+</div>
+
+<h2>推荐设置（官方表，三个界面通用）</h2>
+<div class="cols">
+  <div class="card">
+    <table>
+      <tr><th>权重</th><th>采样器</th><th>调度</th><th>步数</th><th>CFG</th></tr>
+      <tr><td>Turbo</td><td>Euler</td><td>Viggle Turbo</td><td>6–8</td><td>1</td></tr>
+      <tr><td>Base</td><td>Euler / Res Multistep</td><td>Qwen Base / Simple / Beta</td><td>16–25</td><td>2–3（配负向词）</td></tr>
+      <tr><td>Base + turbo LoRA(1)</td><td>Euler</td><td>Viggle Turbo</td><td>6</td><td>1</td></tr>
+    </table>
+    <div class="note">图像编辑：用该权重常规设置，Denoising strength=1；Base 权重 CFG 1 也够。</div>
+  </div>
+  <div class="card">
+    <h3>实用提示（官方 Tips 摘录）</h3>
+    <ul class="tip">
+      <li>Diffusion in Low Bits 保持 Automatic；int8+LoRA 用 Automatic (fp16 LoRA)。</li>
+      <li>Viggle Turbo 只配 turbo 权重；Base 权重用它会在头发等细节留颗粒。</li>
+      <li>透明图必须 PNG；放大器和修脸会去掉透明度。</li>
+      <li>编辑提示词以动词开头，一句说清保留什么；描述"保留的东西"会被重新画。</li>
+      <li>要出现在画面里的文字用引号包住。</li>
+      <li>参考图 ≥1000px、主体占满；网上很多"透明 PNG"把棋盘格画进去了，先裁到主体。</li>
+      <li>卸载前先把 UI 预设切到别的。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="src">
+  来源：<a href="https://github.com/eduardoabreu81/qwen2.1-forge-neo">qwen2.1-forge-neo README（完整）</a> ·
+  <a href="https://github.com/eduardoabreu81/qwen2.1-forge-neo/wiki">Wiki</a> ·
+  官方效果截图：<a href="https://github.com/eduardoabreu81/qwen2.1-forge-neo/blob/main/.github/images/edit-showcase.jpg">编辑</a> /
+  <a href="https://github.com/eduardoabreu81/qwen2.1-forge-neo/blob/main/.github/images/multi-reference.jpg">多参考</a> /
+  <a href="https://github.com/eduardoabreu81/qwen2.1-forge-neo/blob/main/.github/images/character-sheet.jpg">角色稿</a> /
+  <a href="https://github.com/eduardoabreu81/qwen2.1-forge-neo/blob/main/.github/images/more-edits.jpg">更多编辑</a>
+</div>
+
+<script>
+function show(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));
+  document.getElementById('p-'+name).classList.add('show');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.page===name));
+}
+</script>
+
+</body>
+</html>

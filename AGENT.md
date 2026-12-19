@@ -1,0 +1,83 @@
+# AGENT.md — 项目总览与 AI 开发指南（单一知识库）
+
+> 本文件是本项目的**单一知识入口**：项目身份、目录结构、改动生效规则、开发约定、常见坑、历史要点，以及文末的**每次 agent 改动记录**。
+> 后续 agent 接手前先通读本文件；每完成一次改动，在「七、Agent 变更记录」追加一条（日期＋改了什么＋涉及文件＋如何生效），方便后续 agent 接着开发。
+> 面向用户的使用说明见 `README.md`。本文件由 AI 维护，人类也可读。
+
+## 一、项目身份
+- 包名 `dsh-qwen-studio-custom`（DSH-Spicy 本地定制分支），当前版本 **3.1.4**（见 `package.json`）。
+- 功能：DSH 插件，集成 **Qwen-Image 2.1 图像生成/编辑 + MiniMax H3 有声视频 + 多镜头长片剪辑**；左侧「多模态创作」入口。
+- **两套目录，务必分清**：
+  - 源码真源：`D:\AI\deepseek\plugins\dsh-qwen-studio-dev`（`src/` 39 个 `.ts`、`tests/`、`tsconfig`、`tsdown` 配置、`node_modules` 已装；**无 .git，改前手动备份**）。
+  - 部署产物：`D:\AI\deepseek\plugins\dsh-qwen-studio-custom`（本目录，`lib/` 是构建产物；DSH 经软链接 `~\.dsh\profiles\desktop\node_modules\dsh-qwen-studio-custom` 加载）。
+  - 规则：**改源码去 dev，部署看 custom**。
+- 数据目录 `C:\Users\Administrator\.dsh\qwen-studio\`：`assets`（生成图）、`state`（任务/日志）、`studio-params`（预设）。
+- 本机硬件：RTX 2080 Ti（22GB 显存，语言模型常驻）；tela doctor 正常；4 个 H3 checkpoint 就位；ffmpeg 正常。
+
+## 二、目录结构与关键文件
+- `lib/index.js` 后端主文件（接口、配置读写、工具注册）；`lib/client.js` 客户端（创作页 iframe 入口，label 硬编码在 L5203 附近）；`lib/maintenance.js` 更新维护。
+- `ui/studio.html` 创作页界面（单文件含 HTML+CSS+JS，约 4000 行）。
+- `video/`：`tela.js`（本地引擎）、`index.js`（引擎调度，L22/241-244 区分 tela/remote）。
+- `film/`：`bridge.py`（长片桥接）、`film_win/win_bridge.py`（Windows 兼容垫片）。
+- `backend/`：Python 后端（qwen_gateway、qwen_workflow、voice_tts、comfy_bridge 等）。
+- `config/图像_t2i|i2i|edit|multi.json`、`视频.json`、`音乐.json`、`语音.json`：各模式参数配置（界面下拉框选择落盘于此）。
+- `skills/`、`locale/`、`scripts/`、`bin/`：技能、多语言、脚本、CLI。
+
+## 三、改动如何生效（关键）
+- **纯 UI 改动**（`ui/studio.html`）：刷新创作页即生效，**不用重载插件**（studio-ui 路由每次从磁盘实时读取，`cache-control: no-store`）。
+- **后端改动**（`lib/index.js` 等）：需**重载插件**（关→开）才生效；尽量合并多次改动后一次重载，避免频繁刷新工具注册表拖慢每次请求。
+- **`lib/client.js` 改动**：需**重启 DSH**。
+- **配置改动**（`config/*.json`）：落盘即生效。
+
+## 四、开发流水线与约定
+- 流水线：`dev 改源码 → 守门（备份/回植检查/自引用修正）→ 构建 → 部署到 custom → 验收 → 用户用`。每加一个功能都走这条线，避免"入口消失""改了不生效"。
+- **备份用 git 提交**，不要手搓 `.bak-*` 散文件；`lib/`、`ui/` 只放工作文件（`.gitignore` 已挡 `*.bak`、`*.bak-*`）。dev 无 .git，改前手动备份。
+- 界面偏好：**傻瓜式下拉选择**，不要"高级参数"折叠分组；技术参数用通俗语言解释，并说明调高/调低或开关的好处与坏处。
+- 工具调用最少化：独立调用合并一轮并行、批量检查写成一个脚本一次输出、同一事实只查一次、写操作前后必须验证。
+- 各创作模式（文生图/图生图/参考编辑/多图参考）配置独立，互不串。
+- **方向性取舍**（上游版本分歧、定制与源码冲突、恢复源码还是继续改产物）停下来把两三条路和后果摆给用户定，不自行决定。
+
+## 五、常见任务与坑
+- **字段持久化**：新增/改界面字段要同时改 `collectCfg()`、`cfgFromBackend()`、`applyCfg()` 及三个写回后端的 values 对象（`cfgValuesObj`、`schedulePendingSync`、`syncBackendConfig`）。曾漏 `imgModelPreset` 致下拉框不保存。后端 `studio-config-set` 的 keep 正则 `/^(img|vid|mus|voice)[A-Z]|.../` 已放行 img* 字段，通常无需改后端。
+- **字段显隐**：`#panel-image .field{display:flex}` 会压过 `hidden` 属性；隐藏字段要用行内 `style.display`，或加 `#id[hidden]{display:none!important}`。模式显隐走 `data-show` + `applyShow()`。
+- **模式联动**：`setImgMode()` → `applyShow()`（按 `data-show` 显隐）+ `syncRefModeUi()` 等；初始加载走 `setImgMode(localStorage 保存的模式)`。多图参考的"参考方式"固定为 edit（该字段已隐藏，内部仍 `sel.value='edit'`）。
+- **包自引用陷阱（最高优先级隐患）**：凡 `import ... from "dsh-qwen-studio/video-host"` / `"film-host"` 在改名 `-custom` 包里会解析到 profile 里另一个纯净插件 → 同名工具冲突 → fiber 加载失败（表现为**侧栏入口消失**）。必须用相对路径 `../video/index.js` / `../film/index.js`。**`dev\src\index.ts` L32-33 当前又是自引用，下次构建前必先改回。**
+- **插件整体加载失败**：排查第一步看 `plugin_manager` 的 `fiberPhase`（null=未加载），而非只盯 client.js。
+- **视频两条后端别混谈**：`tela`（本地 CLI，默认）与 `remote`（Windows ComfyUI worker，读 `~/.dsh/h3-video/connection.json`，该文件当前不存在 → remote 不可用，属缺配置非故障）。图像走 19488 Qwen 网关、视频走 tela、长片走 film 桥接，**三者独立**，排障先分清链路。
+- **DIMS 常量不符**：`film/bridge.py` 写 `DIMS["480"]=(864,480)`，但 tela 实际出 832×480；`film/film_win/win_bridge.py` 垫片已修 `_bridge.DIMS["480"]=(832,480)`。改长片分辨率别照抄 bridge.py。Windows Python stdin 默认 cp936 会破坏中文，垫片 `main()` 已 `sys.stdin/stdout.reconfigure(encoding="utf-8")`。
+- **改上限/边界要同步改测试断言**（如多图 8→10、透明通道互斥），否则旧断言把合法用例判红，长期飘红掩盖真问题。备份/临时文件不要放进测试扫描目录（曾造成"假红测试"）。
+- **杀进程**只杀 ComfyUI 的（命令行含 `main.py` 或 `comfy_bridge.py`），不动语言模型等其它 python 进程。
+- **测试生图**不把 image 模型加载进显存（显存不足、语言模型常驻），用桩服务/逻辑模拟做无生图验证。
+- **"API 不能用"先问清是哪个 API**：曾指对话大语言模型额度用完，非生图/生视频模型、也非 19488 网关。
+
+## 六、重要信息汇总（摘自已删除的 MD 文件）
+### 安装 / 配置 / 使用（摘自 AGENTS.md）
+- 要求 DSH `>=0.2.2-rc.1`，不设上限；版本号不拦截加载，实际兼容以新宿主上面板与工具实测为准。
+- 安装：DSH 自定义插件市场加 `https://kingcharleslzy-ai.github.io/DSH-Spicy/index.json`；或取 Release TGZ + SHA256 校验后 `dsh plugin --profile desktop add <tgz 绝对路径>`。桌面 Agent 用 `plugin_manager install_bundle`。
+- 后端选择：图像 Apple Silicon 走 MFLUX；NVIDIA 走 ComfyUI 网关（直连或 SSH）；H3 视频需 Windows NVIDIA + ComfyUI；长片剪辑需 POSIX + FFmpeg + Python。
+- 图库/收藏：`<图库>/state/gallery.json`，写前备份 `gallery.json.bak`，损坏/权限错误时停止写入并提示、不覆盖，可恢复；增量索引 + 最长 30 秒对账；切页/切会话不取消任务。
+- 开发测试发布：`npm run check`、`npm run check:privacy`、`npm run check:package`；隐私检查用 `QWEN_PRIVATE_MARKERS` 环境变量（不把真实标记写进源码/日志）；发布走 tag → 预编译包 + SHA256 → 市场索引；CI 不加载模型、不开 SSH、不跑 GPU 推理。
+
+### 版本历史摘要（摘自 CHANGELOG.md）
+- **3.1.4（当前，待定发布日）**：多图参考上限 8→10（`source_image_ids` 接受 2–10，网关 `source_shas` 同步）；元数据与技能文档中性化；远程 Turbo 文生图专用权重固定 8 步。
+- **3.1.0–3.1.3**：左侧「创作」入口；高级设置可调画幅/种子/质量档步数；Windows 首装按工作区与数据卷空间选部署目录、分阶段下载验收。
+- **3.0.0–3.0.2**：Qwen Image 2.1 + MiniMax H3 单镜 + 长片剪辑合为一个创作插件，保留任务 ID/连接/作品目录；更名 DSH-Spicy。
+- **2.x 系列**：逐步加入原生参考编辑、多图编辑、LoRA/ControlNet/蒙版重绘，以及 `qwen_image_batch/score/reroll/jobs/cancel/gallery/import/export/connection/presets/status` 等工具、远程网关、按需 SSH、自动更新与回滚。
+
+### 关键事故与教训（摘自 开发日志.md）
+- **侧栏入口消失（2026-12-14 晚）**：client.js 的定制（创作页 iframe 指向 `/api/qwen-studio/studio-ui`）当初直接改产物、无对应 TS 源码，rebuild 时被纯净 3.1.3 覆盖；叠加包自引用冲突 → fiber 加载失败。改回相对路径修复。教训：rebuild 前备份 `lib/` 三文件、确认 client 层定制是否已回植，否则不要覆盖 client.js；插件整体加载失败先看 `fiberPhase`。
+- **源码路线打通（2026-12-14）**：`lib/index.js` 未压缩可读，89 个 `//#region` 与 `src/*.ts` 一一对应；与纯净 3.1.3 逐 region 比对仅 6 个 region 不同、共 18,998 B，第三方依赖差异 0。`tsc`+`tsdown` 可构建出与官方字节级一致的产物。**结论：改 TS 源码 + 重建是可行且更优路线。**
+- **回归基线**：原版与本移植版跑同一套 vitest，102 测试 / 92 过 / 10 败（失败全部源于本机缺 `python3`），集合相同，**移植未引入回归**。
+- **侧栏标签改名（2026-12-14）**：`label` 由「创作」改「多模态创作」，产物 `lib/client.js` 与源码 `src/client/index.tsx`（L112）两处同改，保持一致避免构建回退。
+- **网关 404 澄清**：`/v1/images/edits` 404 属实但插件从不调用该端点；原生编辑走 `/qwen/assets` + `/qwen/jobs`，网关 capabilities 已支持 reference_edit/img2img/mask/multi_image。
+
+## 七、Agent 变更记录（每次改动后在此追加，最新在上）
+> 规则：**每次用 agent 改动本项目，在下方追加一条**：日期 ＋ 改了什么 ＋ 涉及文件 ＋ 如何生效（刷新页面 / 重载插件 / 重启 DSH）。方便后续 agent 接手时了解当前状态。
+
+- **2026-12-19** · package.json 仓库地址：repository/bugs/homepage 改为 `github.com/DSH/multimedia-creation`（用户给的 GitHub 用户名/仓库名）；`private` 保留 true（仅发 GitHub，npm 为可选进阶）。
+- **2026-12-19** · README 重写为「多媒体创作」+ package.json 调整：README.md 按现有插件情况重写（图像/视频/长片/音乐/语音）；package.json 更新 description 与 files 白名单（移除已删的 AGENTS.md/CHANGELOG.md/README.en.md，加入 AGENT.md）。repository/bugs/homepage 待用户给 GitHub 仓库名后补。
+- **2026-12-19** · 根目录 MD 整理：只保留 `README.md` + `AGENT.md`；`AGENTS.md`、`CHANGELOG.md`、`README.en.md`、`开发日志.md`、`开发主线.md` 的重要信息已汇总进本文件（第六节）后删除。
+- **2026-12-19** · 移除 Blueprint：删工作区 `.blueprint`/`系统文档`，清插件 `.gitignore` 相关条目；本项目以后**不用 Blueprint 开发，备份改用 git 提交**。
+- **2026-12-19** · 文件系统整理：删 `_archive` 备份（73 个）与 `docs\verification` 测试图（10 张）；`系统文档`/`.blueprint` 元数据合并回工作区。
+- **2026-12-19** · 多图参考隐藏"参考方式"：`ui/studio.html` 给字段加 `imgRefModeField` id，`syncRefModeUi` 在多图模式时 `display:none`（内部仍固定 `edit`）。纯 UI，刷新页面生效。
+- **2026-12-19** · 模型预设持久化修复：`ui/studio.html` 三处 values 对象补 `imgModelPreset`；各模式 `config/*.json` 补写 `imgModelPreset`。纯 UI，刷新页面生效。

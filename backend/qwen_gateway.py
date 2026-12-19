@@ -191,6 +191,8 @@ class Service:
         for lora in p['loras']:
             if not asset_path(lora['sha'],'lora').is_file():raise ValueError('Missing uploaded LoRA')
         if (p.get('mask_sha') or p.get('control_sha')) and not (ROOT/'ComfyUI/models/model_patches/qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors').is_file():raise ValueError('Qwen Image 2.1 Union weights are not ready')
+        if p.get('transparent') and (p.get('source_sha') or p.get('source_shas') or p.get('mask_sha') or p.get('control_sha')):
+            raise ValueError('transparent output supports plain text-to-image only')
         if id in self.jobs:
             if self.jobs[id]['request']!=p:raise ValueError('Job id parameter conflict')
             return self.jobs[id]
@@ -241,7 +243,7 @@ class Service:
                     pid=result['prompt_id'];job['prompt_id']=pid
                     self.patch(id,status='running',phase='编码与模型准备')
                     event_task=asyncio.create_task(self.events(ws,id))
-                    for _ in range(1800):
+                    for _ in range(7200):
                         if id in self.cancelled:await self.call('/interrupt',{})
                         entry=(await self.call('/history/'+pid)).get(pid)
                         if entry:
@@ -262,11 +264,11 @@ class Service:
                                         output=Image.composite(generated.convert('RGB'),source,mask);buffer=io.BytesIO();output.save(buffer,format='PNG');png=buffer.getvalue()
                                 destination=ROOT/'jobs'/id/'image.png';tmp=destination.with_suffix('.pending.png');tmp.write_bytes(png);tmp.replace(destination)
                                 seconds=round(time.monotonic()-started,2)
-                                self.patch(id,status='complete',step=job['sampling_steps'],elapsed_seconds=seconds,phase='已完成',guidance=p['guidance'],guidance_auto_raised=p.get('guidance_auto_raised',False))
+                                self.patch(id,status='complete',step=job['sampling_steps'],elapsed_seconds=seconds,phase='已完成',guidance=p['guidance'],guidance_auto_raised=p.get('guidance_auto_raised',False),transparent=p.get('transparent',False))
                                 logging.info('Complete %s in %ss, sources=%s, control=%s, mask=%s, LoRAs=%s',id,seconds,len(p.get('source_shas',[])),bool(p.get('control_sha')),bool(p.get('mask_sha')),len(p['loras']))
                                 return
                         await asyncio.sleep(.5)
-                    raise RuntimeError('Generation exceeded 30 minutes')
+                    raise RuntimeError('Generation exceeded 2 hours')
             except Exception as e:
                 logging.exception('Job %s failed',id)
                 self.patch(id,status='cancelled' if id in self.cancelled else 'failed',error=str(e))

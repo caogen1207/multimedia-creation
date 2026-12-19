@@ -1,0 +1,9 @@
+
+
+integrated_multimodal_description:
+[Shot 1] A cinematic shoreline at dawn, waves crashing on rocks, steady camera, warm sky
+(S1, off-screen) says: <d>[Chinese] 清晨的海岸，浪花轻轻拍打着礁石。</d>
+overall_soundscape:
+Gentle natural ambience matching the scene, no other speech.
+non_diegetic_music:
+N/A

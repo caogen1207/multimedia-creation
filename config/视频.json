@@ -1,0 +1,21 @@
+{
+  "vidPrompt": "integrated_multimodal_description:\\n\\n\\noverall_soundscape:\\n\\n\\nnon_diegetic_music:\\nN/A",
+  "vidPromptFree": "A slow dolly-in through a rain-soaked neon alley, reflections on wet asphalt, distant traffic hum",
+  "durRange": "5",
+  "vidRes": "turbo480",
+  "vidSteps": "6",
+  "vidSeed": "999999",
+  "vidPythonPath": "",
+  "vidModelPath": "",
+  "vidLoraDir": "",
+  "vidNeg": "",
+  "vidSampler": "lcm",
+  "vidCfg": "1",
+  "crf": "16",
+  "segN": "1",
+  "shiftVideo": "12.0",
+  "shiftAudio": "3.0",
+  "vidPromptMode": "struct",
+  "vidVramBudget": "自动",
+  "vidTextCache": "开 · 复用缓存（快）"
+}
