@@ -2414,8 +2414,8 @@ function setStudioBusy(busy, label){
 
 /* 停止按钮：生成中按钮变「停止」，点击停止 */
 window.__stopFns = {};
-function armStop(btn, fn, label){ if(!btn) return; btn.dataset.origLabel = label || btn.dataset.origLabel || btn.textContent; btn.dataset.stop='1'; btn.disabled=false; btn.textContent='停止'; if(fn) window.__stopFns[btn.id]=fn; }
-function disarmStop(btn){ if(!btn) return; btn.dataset.stop=''; if(btn.dataset.origLabel) btn.textContent=btn.dataset.origLabel; delete window.__stopFns[btn.id]; }
+function armStop(btn, fn, label){ if(!btn) return; btn.dataset.origLabel = label || btn.dataset.origLabel || btn.textContent; btn.dataset.stop='1'; btn.disabled=false; btn.textContent='停止'; btn.style.background='#c62828'; btn.style.color='#fff'; if(fn) window.__stopFns[btn.id]=fn; }
+function disarmStop(btn){ if(!btn) return; btn.dataset.stop=''; if(btn.dataset.origLabel) btn.textContent=btn.dataset.origLabel; btn.style.background=''; btn.style.color=''; delete window.__stopFns[btn.id]; }
 function stopClick(btn, fallback){ if(!btn) return; if(btn.dataset.stop==='1' && typeof window.__stopFns[btn.id]==='function'){ try{ window.__stopFns[btn.id](); }catch(e){} } else if(typeof fallback==='function') fallback(); }
 async function stopImage(ids){
   clearInterval(imgPoll);
