@@ -1578,6 +1578,7 @@ function applyModelPreset(val){
   setV($('#imgCfg'), p.cfg);
   setV($('#imgSched'), p.sched);
   setV($('#imgMode'), p.gen);
+  if (p.seg && typeof window.__switchImgMode === 'function') window.__switchImgMode(p.seg);
   recalc();
 }
 const imgModelPresetSel = $('#imgModelPreset');
@@ -2864,7 +2865,9 @@ async function renderImage(){
   const guidanceVal = +$('#imgCfg').value;
   if (!Number.isFinite(stepsVal) || stepsVal < 1 || stepsVal > 60) { alert('采样步数需为 1–60'); return; }
   if (!Number.isFinite(guidanceVal) || guidanceVal < 1 || guidanceVal > 10) { alert('引导强度 CFG 需为 1–10'); return; }
-  const modeVal = (($('#imgMode') && $('#imgMode').value) || '').trim();
+  // 隐藏下拉可能没有对应 option 写不进值：空值时按 checkpoint 路径推断 turbo/quality
+  const modeVal = (($('#imgMode') && $('#imgMode').value) || '').trim()
+    || (/turbo/i.test(($('#imgCheckpointPath') && $('#imgCheckpointPath').value) || '') ? 'turbo' : 'quality');
   if (!modeVal) { alert('配置缺少生成模式。请先在「模型预设」选一个模型，或手动填写 Checkpoint 后再生成。'); return; }
   if (!['turbo', 'quality'].includes(modeVal)) { alert('生成模式无效，只能为 turbo 或 quality'); return; }
   const schedVal = ($('#imgSched') && $('#imgSched').value) || '';
