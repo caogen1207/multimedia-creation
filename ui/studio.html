@@ -1709,10 +1709,15 @@ function updateImgDropCount(){
   el.dataset.count = String(imgRefList.length);
   syncImgTransparent();
 }
+function isLibRefId(id){ return typeof id === 'string' && id.indexOf('lib:') === 0; }
+function refImageUrl(id){
+  if (isLibRefId(id)) return API + 'studio-assets?kind=image&file=' + encodeURIComponent(id.slice(4));
+  return API + 'image?id=' + encodeURIComponent(id);
+}
 function refTileHtml(item, idx){
   return '<div class="ref-tile" data-idx="' + idx + '">'
     + '<span class="ref-idx">image' + (idx + 1) + '</span>'
-    + '<img src="' + API + 'image?id=' + encodeURIComponent(item.id) + '" alt="' + (item.name || '') + '">'
+    + '<img src="' + refImageUrl(item.id) + '" alt="' + (item.name || '') + '">'
     + '<button type="button" class="ref-replace" data-act="replace" data-idx="' + idx + '" title="替换这张图片">⟳</button>'
     + '<button type="button" class="ref-del" data-act="del" data-idx="' + idx + '" title="删除这张图片">−</button>'
     + '<span class="ref-name">' + (item.name || '') + '</span>'
@@ -3588,7 +3593,7 @@ async function showImage(job){
   }
   async function loadReference(){
     if (!imgRefId) { alert('请先在左侧选择一张参考图，再点「铺参考图」。'); return; }
-    base.src = await loadImgBlobUrl('/api/qwen-studio/image?id=' + imgRefId);
+    base.src = await loadImgBlobUrl(refImageUrl(imgRefId));
     clearPaint();
     toggle.classList.add('active');
   }
@@ -4309,12 +4314,38 @@ loadLoras();
       });
       return;
     }
+    const canRef = kind === 'image' && it && !it.pending && /\.(png|jpe?g|webp)$/i.test(String(name || ''));
     ctx.innerHTML='<button type="button" data-act="reveal">📂 打开文件夹并选中此文件</button>'
-      +(it&&it.pending?'<button type="button" data-act="regen">⚙ 用这些参数去生成</button><button type="button" data-act="directgen">⚡ 直接生成（后台）</button>':'');
+      +(it&&it.pending?'<button type="button" data-act="regen">⚙ 用这些参数去生成</button><button type="button" data-act="directgen">⚡ 直接生成（后台）</button>':'')
+      +(canRef?'<button type="button" data-act="ref-i2i">🖼 去图生图</button><button type="button" data-act="ref-edit">✏️ 去图像编辑</button><button type="button" data-act="ref-multi">🧩 去多图参考</button>':'');
     ctx.hidden=false;
     const r=ctx.getBoundingClientRect();
     ctx.style.left=Math.max(4,Math.min(x,innerWidth-r.width-8))+'px';
     ctx.style.top=Math.max(4,Math.min(y,innerHeight-r.height-8))+'px';
+    // 资产库图片直接作为参考图（引用资产库文件，不重新上传）：只追加，不清空；不改提示词
+    const goRef=async (mode)=>{
+      ctx.hidden=true;
+      try{
+        const token='lib:'+name;
+        const meta=(it&&it.meta)||{};
+        if(typeof window.__switchImgMode!=='function') throw new Error('无法切换图像模式');
+        await window.__switchImgMode(mode);
+        switchPanel('image');
+        ov.hidden=true; try{ localStorage.setItem('qwenStudioLibOpen','0'); }catch{}
+        const has=imgRefList.some(r=>r&&r.id===token);
+        if(!has && imgRefList.length>=10){ alert('参考素材最多 10 张'); return; }
+        if(!has) imgRefList.push({ id:token, name:name, w:Number(meta.imgW)||0, h:Number(meta.imgH)||0 });
+        renderImgDrop();
+        const pnl=document.getElementById('panel-image');
+        if(pnl) pnl.dispatchEvent(new Event('input',{bubbles:true}));
+        if(typeof syncSizeUi==='function') syncSizeUi();
+        if(typeof window.studioRefreshPathViews==='function') window.studioRefreshPathViews();
+      }catch(err){ alert('跳转失败：'+((err&&err.message)||err)); }
+    };
+    [['ref-i2i','i2i'],['ref-edit','edit'],['ref-multi','multi']].forEach(([act,mode])=>{
+      const b=ctx.querySelector('[data-act="'+act+'"]');
+      if(b) b.addEventListener('click',()=>goRef(mode));
+    });
     ctx.querySelector('[data-act="reveal"]').addEventListener('click',async()=>{
       ctx.hidden=true;
       try{

@@ -138,8 +138,47 @@ def start_phase_watcher(folder, job, comfy_url, stop_evt, graph=None, client_id=
     return t
 
 
+def _library_source(root, img_id):
+    """Resolve a direct asset-library reference token lib:<filename> to the output library file."""
+    name = str(img_id)[4:]
+    if not name or "/" in name or "\\" in name or ".." in name or Path(name).name != name:
+        raise ValueError("参考图文件名无效: " + name)
+    if Path(name).suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+        raise ValueError("参考图格式不支持: " + name)
+    out_root = Path.home() / "Pictures"
+    try:
+        cfg = json.loads((root / "state" / "output-config.json").read_text(encoding="utf-8"))
+        v = str(cfg.get("outputRoot") or "").strip()
+        if v:
+            out_root = Path(v)
+    except Exception:
+        pass
+    src = out_root / "图片" / name
+    if not src.is_file():
+        raise ValueError("资产库参考图不存在: " + name)
+    return src
+
+
 def stage_image(root, comfy_root, img_id, label):
-    """Find a gallery image by id, hash its bytes, and stage it as ComfyUI input/dsh/<sha>.png."""
+    """Find a gallery image by id (or asset-library filename), hash its bytes, and stage it as ComfyUI input/dsh/<sha>.png."""
+    if str(img_id).startswith("lib:"):
+        src = _library_source(root, img_id)
+        if src.suffix.lower() == ".png":
+            data = src.read_bytes()
+        else:
+            import io
+            from PIL import Image
+            with Image.open(src) as im:
+                buf = io.BytesIO()
+                im.convert("RGBA").save(buf, format="PNG")
+                data = buf.getvalue()
+        sha = hashlib.sha256(data).hexdigest()
+        dest = comfy_root / "input" / "dsh"
+        dest.mkdir(parents=True, exist_ok=True)
+        dst = dest / (sha + ".png")
+        if not dst.exists():
+            dst.write_bytes(data)
+        return sha
     src = None
     for base in (root / "images" / img_id, root / "assets" / "images" / img_id):
         if (base / "image.png").is_file():
