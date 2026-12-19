@@ -345,7 +345,7 @@ details.adv .field:last-child{margin-bottom:0}
 .tpl-icon{width:26px;height:26px;border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);border-radius:6px;cursor:pointer;font-size:13px;display:grid;place-items:center;padding:0}
 .tpl-icon:hover{color:var(--accent);border-color:var(--accent)}
 .tpl-menu{display:none;position:absolute;top:30px;right:0;width:320px;max-width:calc(100vw - 24px);background:var(--panel-2);border:1px solid var(--border-2);border-radius:10px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.45);z-index:50;flex-direction:column}
-.tpl-box:hover .tpl-menu,.tpl-box.open .tpl-menu{display:flex}
+.tpl-box.open .tpl-menu{display:flex}
 .tpl-head{display:flex;justify-content:space-between;gap:8px;padding:4px 8px 6px;font-size:11px;color:var(--text-3)}
 .tpl-list{overflow:auto;max-height:38vh;display:flex;flex-direction:column;gap:2px}
 .tpl-item{padding:7px 9px;border-radius:7px;cursor:pointer;outline:none}
@@ -403,7 +403,7 @@ details.adv .field:last-child{margin-bottom:0}
           <h3><span id="imgPromptLabel">提示词</span> <span class="hint warn">建议英文，案例可一键填入</span></h3>
           <div class="prompt-wrap">
             <textarea id="imgPrompt" placeholder="A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain">A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain</textarea>
-            <div class="tpl-box" id="promptCaseBox" title="提示词案例（悬停展开）">
+            <div class="tpl-box" id="promptCaseBox" title="提示词案例（点击展开）">
               <button type="button" class="tpl-icon" id="promptCaseBtn" aria-label="提示词案例">❖</button>
               <div class="tpl-menu" id="promptCaseMenu"></div>
             </div>
@@ -1988,11 +1988,6 @@ function showToast(msg){
     } else fallbackCopy(text, done);
   }
   function fill(item){
-    const val = (promptEl.value || '').trim();
-    const defVal = (promptEl.getAttribute('placeholder') || '').trim();
-    if(val && val !== defVal && val !== item.p.trim()){
-      if(!confirm('提示词框里已有内容，要用这个案例替换吗？')) return;
-    }
     promptEl.value = item.p;
     promptEl.dispatchEvent(new Event('input', { bubbles:true }));
     promptEl.dispatchEvent(new Event('change', { bubbles:true }));
@@ -2052,7 +2047,6 @@ function showToast(msg){
     render();
     box.classList.toggle('open');
   });
-  box.addEventListener('mouseenter', render);
   document.addEventListener('click', e => { if(!box.contains(e.target)) box.classList.remove('open'); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape') box.classList.remove('open'); });
   render();
