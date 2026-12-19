@@ -376,10 +376,19 @@ details.adv .field:last-child{margin-bottom:0}
       <div class="side-scroll">
 
         <div class="seg-mode" id="imgModes">
-          <button class="seg active" data-mode="t2i" data-tip="只用文字描述生成图片，不需要参考图。">文生图</button>
-          <button class="seg" data-mode="i2i" data-tip="给参考图＋描述，照它重新生成一张新图（变体/换风格）。变化幅度控制偏离程度：低≈贴近原图，高≈改动大。">图生图</button>
-          <button class="seg" data-mode="edit" data-tip="给图＋改动指令，只改指定处，其余保持不变。说清改什么、保留什么。">图像编辑</button>
-          <button class="seg" data-mode="multi" data-tip="给多张参考图综合生成/编辑。提示词里用 <image1> <image2> 指向各张图。">多图参考</button>
+          <button class="seg active" data-mode="t2i" data-tip="文生图
+· 只用文字描述生成图片
+· 不需要参考图">文生图</button>
+          <button class="seg" data-mode="i2i" data-tip="图生图
+· 给参考图＋描述，照它重新生成一张新图（变体/换风格）
+· 变化幅度控制偏离：低≈贴近原图，高≈改动大">图生图</button>
+          <button class="seg" data-mode="edit" data-tip="图像编辑
+· 给图＋改动指令
+· 只改指定处，其余保持原样
+· 说清改什么、保留什么效果最好">图像编辑</button>
+          <button class="seg" data-mode="multi" data-tip="多图参考
+· 多张参考图综合生成/编辑
+· 提示词里用 <image1> <image2> 指向各张图">多图参考</button>
         </div>
 
         <div class="fcard">
