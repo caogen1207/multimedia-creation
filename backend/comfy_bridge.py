@@ -37,9 +37,11 @@ def phase_for_class(ct):
     t = ct or ""
     if "CLIPLoader" in t: return "加载文本编码模型"
     if "TextEncode" in t: return "文本编码"
+    if "LoraLoader" in t: return "LoRA加载"
     if "UNETLoader" in t or "CheckpointLoader" in t: return "加载生图模型"
+    if "LoadImage" in t or "ImageScale" in t or "VAEEncode" in t: return "参考图准备"
     if "Sampler" in t: return "采样"
-    if "VAEDecode" in t or "VAEEncode" in t: return "VAE编码"
+    if "VAEDecode" in t: return "VAE编码"
     if "SaveImage" in t: return "保存图片"
     return ""
 

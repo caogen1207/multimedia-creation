@@ -3039,9 +3039,9 @@ function renderStepsBox(jobs, want){
   const stages=[{k:'check',n:'检查参数'},{k:'post',n:'POST提交'}];
   if(act.cold_start) stages.push({k:'boot',n:'ComfyUI启动'});
   if(act.needs_ref) stages.push({k:'ref',n:'参考图准备'});
-  if(act.needs_lora) stages.push({k:'lora',n:'LoRA准备'});
+  if(act.needs_lora) stages.push({k:'lora',n:'LoRA准备'},{k:'lorald',n:'LoRA加载'});
   stages.push({k:'te',n:'加载文本编码模型'},{k:'enc',n:'文本编码'},{k:'cm',n:'加载生图模型'},{k:'sample',n:'采样n步'},{k:'vae',n:'VAE编码'},{k:'save',n:'保存图片'},{k:'asset',n:'资产入库'});
-  const PH2K={'ComfyUI启动':'boot','参考图准备':'ref','LoRA准备':'lora','加载文本编码模型':'te','文本编码':'enc','加载生图模型':'cm','采样':'sample','VAE编码':'vae','保存图片':'save','资产入库':'asset'};
+  const PH2K={'ComfyUI启动':'boot','参考图准备':'ref','LoRA准备':'lora','LoRA加载':'lorald','加载文本编码模型':'te','文本编码':'enc','加载生图模型':'cm','采样':'sample','VAE编码':'vae','保存图片':'save','资产入库':'asset'};
   const ph=String(act.phase||'');
   const failed=(act.status==='failed'||act.status==='cancelled');
   let cur;
