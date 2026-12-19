@@ -2873,7 +2873,7 @@ async function renderImage(){
   const schedVal = ($('#imgSched') && $('#imgSched').value) || '';
   if (!schedVal) { alert('配置缺少调度器（imgSched），请选择后再生成'); return; }
   let negVal = (($('#imgNeg') && $('#imgNeg').value) || '').trim();
-  if ((($('#imgMode') && $('#imgMode').value) || '') === 'turbo') negVal = ''; // turbo 档校验拒收负向词（qwen_workflow），提交时不带
+  if (modeVal === 'turbo') negVal = ''; // turbo 档校验拒收负向词（qwen_workflow），提交时不带
   if (modeVal === 'turbo') {
     const terr = [];
     if (stepsVal !== 8 && stepsVal !== 9) terr.push('采样步数必须为 8（文生图）或 9（参考编辑）');
@@ -2881,7 +2881,7 @@ async function renderImage(){
     if (schedVal !== 'linear') terr.push('调度器必须为 linear');
     if (negVal) terr.push('负向提示词必须为空');
     if (loraPaths.length) terr.push('不能使用 LoRA');
-    if (terr.length) { alert('Turbo 模式要求：' + terr.join('、') + '。\n请修正参数，或把“生成模式”改为 Quality。'); return; }
+    if (terr.length) { const m = 'Turbo 模式要求：' + terr.join('、') + '。\n请修正参数，或把“生成模式”改为 Quality。'; $('#imgFoot').textContent = m.replace(/\n/g, ' '); alert(m); return; }
   }
   // 后端要求 id 为 32 位小写 hex（/v1/jobs 与 worker 都按此校验）
   const newJobId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)))
@@ -2917,7 +2917,7 @@ async function renderImage(){
   const refModeSel = $('#imgRefMode');
   const refMode = segMode === 'multi' ? 'edit' : ((refModeSel && refModeSel.value) || 'variation');
   const refIds = imgRefList.map(r => r.id).filter(Boolean);
-  if (segMode !== 't2i' && !refIds.length) { alert('请在「参考素材」里添加参考图（点 ＋ 或拖入图片）'); return; }
+  if (segMode !== 't2i' && !refIds.length) { $('#imgFoot').textContent = '请在「参考素材」里添加参考图（点 ＋ 或拖入图片）后再点生成'; alert('请在「参考素材」里添加参考图（点 ＋ 或拖入图片）'); return; }
   if (segMode === 'multi' && refIds.length < 2) { alert('多图参考至少需要 2 张图；只用 1 张请切到「图生图」或「图像编辑」。'); return; }
   if (refIds.length > 1) {
     // 多图：source_image_ids + reference_mode=edit（不与变化幅度、蒙版、结构控制同用）
@@ -2999,6 +2999,9 @@ async function renderImage(){
   setStudioBusy(true, '图像生成');
   btn.dataset.selfRunning = '1';
   armStop(btn, () => stopImage(ids), '生成图像');
+  // 点击即显示步骤框占位（所有模式一致），避免提交期间空白无提示
+  const bx0 = $('#imgStepsBox');
+  if (bx0) { bx0.hidden = false; bx0.innerHTML = '<div style="font-size:12px;">▶ POST提交</div><div style="margin-top:5px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#2e7d32" title="检查参数"></span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#1976d2" title="POST提交"></span></div>'; }
   try {
     for (let i = 0; i < batchN; i++) {
       const one = Object.assign({}, payload, { id: newJobId() });

@@ -74,6 +74,7 @@
 ## 七、Agent 变更记录（每次改动后在此追加，最新在上）
 > 规则：**每次用 agent 改动本项目，在下方追加一条**：日期 ＋ 改了什么 ＋ 涉及文件 ＋ 如何生效（刷新页面 / 重载插件 / 重启 DSH）。方便后续 agent 接手时了解当前状态。
 
+- **2026-12-20** · UI：其它模式过程展示修复：点击即显示步骤框占位（全模式一致）；校验拦截原因写入imgFoot可见；turbo负向词清空改用推断modeVal。纯 UI，刷新生效。
 - **2026-12-20** · UI：四个面板生成按钮点击后红底白字直到出图（成功/失败/停止复位原色）；步骤提示全模式共用（图生图/编辑/多图含参考图准备阶段）。纯 UI，刷新生效。
 - **2026-12-20** · 修复步骤框停在加载文本编码模型：bridge 阶段映射改按节点id查工作流图取类型名＋子串匹配（TextEncodeQwenImage21/SamplerCustomAdvanced等自定义名）。bridge每任务现取，不用重载。
 - **2026-12-20** · 修复完整版生图卡死：隐藏模式下拉无option写不进quality致空image_mode（bridge报Unknown image mode）；modeVal空值按checkpoint路径推断；预设切换同步切参考段；后端空image_mode默认quality；run.log加submit回执行。lib需重载，UI刷新。
