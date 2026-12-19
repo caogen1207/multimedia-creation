@@ -487,6 +487,27 @@ details.adv .field:last-child{margin-bottom:0}
               <input type="number" id="imgH" min="256" max="2048" step="16" value="1024"
                      style="flex:1;padding:4px 6px;text-align:center;font-size:12px">
             </div>
+            <div class="slider-row" id="imgRatioSizeRow" style="margin-top:8px;gap:6px">
+              <div style="flex:1">
+                <label style="display:block;font-size:11px;color:var(--text-2);margin-bottom:4px">比例</label>
+                <div class="wrap-select"><select id="imgRatioSel" style="font-size:12px;padding:5px 8px;width:100%">
+                  <option value="">不指定比例</option>
+                  <option value="1:1">1:1</option>
+                  <option value="16:9">16:9</option>
+                  <option value="9:16">9:16</option>
+                  <option value="4:3">4:3</option>
+                  <option value="3:4">3:4</option>
+                  <option value="3:2">3:2</option>
+                  <option value="2:3">2:3</option>
+                </select></div>
+              </div>
+              <div style="flex:1">
+                <label style="display:block;font-size:11px;color:var(--text-2);margin-bottom:4px">常用尺寸</label>
+                <div class="wrap-select"><select id="imgSizeSel" style="font-size:12px;padding:5px 8px;width:100%">
+                  <option value="">选择尺寸</option>
+                </select></div>
+              </div>
+            </div>
           </div>
           <div class="foot-note" id="imgResActual" style="margin-top:6px"></div>
 
@@ -1128,6 +1149,37 @@ if (customOn) {
     const row = $('#imgCustomRow'); if (row) { row.style.opacity = ''; row.style.pointerEvents = ''; }
     syncSizeUi(); recalc(); });
 });
+/* 自定义尺寸：比例 → 常用尺寸联动（左选比例过滤右尺寸；未选比例列全部尺寸） */
+const RATIO_SIZES = {
+  '1:1': ['1024×1024','1328×1328','1536×1536','2048×2048'],
+  '16:9': ['1664×928','1536×864','1280×720','1024×576'],
+  '9:16': ['928×1664','864×1536','720×1280','576×1024'],
+  '4:3': ['1472×1104','1536×1152','1024×768','768×576'],
+  '3:4': ['1104×1472','1152×1536','768×1024','576×768'],
+  '3:2': ['1584×1056','1536×1024','1152×768','768×512'],
+  '2:3': ['1056×1584','1024×1536','768×1152','512×768']
+};
+function rebuildSizeSel(){
+  const rs=$('#imgRatioSel'), ss=$('#imgSizeSel'); if(!rs||!ss) return;
+  const ratio=rs.value||'';
+  let items=[];
+  if(ratio && RATIO_SIZES[ratio]) items=RATIO_SIZES[ratio].slice();
+  else Object.keys(RATIO_SIZES).forEach(k=>{ items=items.concat(RATIO_SIZES[k]); });
+  ss.innerHTML='<option value="">选择尺寸</option>'+items.map(s=>'<option value="'+s+'">'+s+'</option>').join('');
+}
+const ratioSel=$('#imgRatioSel');
+if(ratioSel) ratioSel.addEventListener('change',()=>{ rebuildSizeSel(); const ss=$('#imgSizeSel'); if(ss) ss.value=''; });
+const sizeSel=$('#imgSizeSel');
+if(sizeSel) sizeSel.addEventListener('change',()=>{
+  const v=sizeSel.value||''; if(!v) return;
+  const parts=v.split('×'); if(parts.length!==2) return;
+  const wi=$('#imgW'), hi=$('#imgH');
+  if(wi) wi.value=parts[0]; if(hi) hi.value=parts[1];
+  imgCustom=true; const cb=$('#imgCustomOn'); if(cb) cb.checked=true;
+  const row=$('#imgCustomRow'); if(row){ row.style.opacity=''; row.style.pointerEvents=''; }
+  syncSizeUi(); recalc();
+});
+rebuildSizeSel();
 
 syncSizeUi();
 
@@ -1932,6 +1984,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
     const cb=$('#imgCustomOn'); if(cb) cb.checked=imgCustom;
     const crow=$('#imgCustomRow'); if(crow){ crow.style.opacity=imgCustom?'':'.35'; crow.style.pointerEvents=imgCustom?'':'none'; }
     setV('#imgW', c.w); setV('#imgH', c.h);
+    setV('#imgRatioSel', c.ratio); rebuildSizeSel(); setV('#imgSizeSel', c.size);
     setV('#imgSteps', c.steps); setV('#imgCfg', c.cfg); setV('#imgSched', c.sched);
     setV('#imgMode', c.mode);
     setV('#imgSeed', c.seed); setV('#imgBatch', c.batch);
@@ -1955,7 +2008,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
     const loraFiles=Array.from(document.querySelectorAll('#imgLoraRows .lora-path')).map(e=>e.value.trim()).filter(Boolean);
     const g=s=>{ const el=$(s); return el?el.value:undefined; };
     const gc=s=>{ const el=$(s); return el?!!el.checked:undefined; };
-    return { prompt:g('#imgPrompt'), neg:g('#imgNeg'), comfyRoot:g('#imgComfyRoot'), pythonPath:g('#imgPythonPath'), checkpointPath:g('#imgCheckpointPath'), vaePath:g('#imgVaePath'), clipPath:g('#imgClipPath'), loraFiles, orient:g('#imgOrientSel'), mp:g('#imgMpSel'), customOn:gc('#imgCustomOn'), w:g('#imgW'), h:g('#imgH'), steps:g('#imgSteps'), cfg:g('#imgCfg'), sched:g('#imgSched'), seed:g('#imgSeed'), batch:g('#imgBatch'), transparent:gc('#imgTransparent'), format:g('#imgFormat'), mode:g('#imgMode'), refMode:g('#imgRefMode'), changeStrength:g('#imgChangeStrength'), modelPreset:g('#imgModelPreset'), canvasSrc:g('#imgCanvasSrc'), cnId:imgCnId||'', cnName:imgCnName||'', cnStrength:g('#imgCnStrength'), refIds: imgRefList.map(r=>({id:r.id,name:r.name||'',w:r.w||0,h:r.h||0})) };
+    return { prompt:g('#imgPrompt'), neg:g('#imgNeg'), comfyRoot:g('#imgComfyRoot'), pythonPath:g('#imgPythonPath'), checkpointPath:g('#imgCheckpointPath'), vaePath:g('#imgVaePath'), clipPath:g('#imgClipPath'), loraFiles, orient:g('#imgOrientSel'), mp:g('#imgMpSel'), customOn:gc('#imgCustomOn'), w:g('#imgW'), h:g('#imgH'), steps:g('#imgSteps'), cfg:g('#imgCfg'), sched:g('#imgSched'), seed:g('#imgSeed'), batch:g('#imgBatch'), transparent:gc('#imgTransparent'), format:g('#imgFormat'), mode:g('#imgMode'), refMode:g('#imgRefMode'), changeStrength:g('#imgChangeStrength'), modelPreset:g('#imgModelPreset'), canvasSrc:g('#imgCanvasSrc'), ratio:g('#imgRatioSel'), size:g('#imgSizeSel'), cnId:imgCnId||'', cnName:imgCnName||'', cnStrength:g('#imgCnStrength'), refIds: imgRefList.map(r=>({id:r.id,name:r.name||'',w:r.w||0,h:r.h||0})) };
   }
   function saveCfg(){ try{ localStorage.setItem(KEY, JSON.stringify(collectCfg())); }catch(e){} }
   // 配置唯一来源 = 后端 config/图像_<模式>.json：启动时读取并套用到生图界面参数区；界面改动由自动保存写回对应模式文件
@@ -1971,7 +2024,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
       w: img.imgW ?? '', h: img.imgH ?? '', steps: img.imgSteps ?? '', cfg: img.imgCfg ?? '',
       sched: img.imgSched ?? '', seed: img.imgSeed ?? '', batch: img.imgBatch ?? '',
       transparent: tf(img.imgTransparent), format: img.imgFormat ?? '', mode: img.imgMode ?? '',
-      refMode: img.imgRefMode ?? '', changeStrength: img.imgChangeStrength ?? '', modelPreset: img.imgModelPreset ?? '', canvasSrc: img.imgCanvasSrc ?? '', cnId: img.imgCnId ?? '', cnName: img.imgCnName ?? '', cnStrength: img.imgCnStrength ?? '', refIds: rf
+      refMode: img.imgRefMode ?? '', changeStrength: img.imgChangeStrength ?? '', modelPreset: img.imgModelPreset ?? '', canvasSrc: img.imgCanvasSrc ?? '', ratio: img.imgRatioSel ?? '', size: img.imgSizeSel ?? '', cnId: img.imgCnId ?? '', cnName: img.imgCnName ?? '', cnStrength: img.imgCnStrength ?? '', refIds: rf
     };
   }
   async function loadConfigFromBackend(){
@@ -1989,7 +2042,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
   }
   function activeImgMode(){ return ($('#imgModes .seg.active')?.dataset.mode) || 't2i'; }
   function cfgValuesObj(c){
-    return { imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
+    return { imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgRatioSel:c.ratio||'', imgSizeSel:c.size||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
   }
   function flushCfgSave(mode){
     try{ fetch(API+'studio-config-set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({values:cfgValuesObj(collectCfg()),mode})}).catch(()=>{}); }catch(e){}
@@ -2038,6 +2091,8 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
       const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', ') };
       values.imgComfyRoot=c.comfyRoot||'';
       values.imgCanvasSrc=c.canvasSrc||'';
+      values.imgRatioSel=c.ratio||'';
+      values.imgSizeSel=c.size||'';
       values.imgCnId=c.cnId||'';
       values.imgCnName=c.cnName||'';
       values.imgCnStrength=c.cnStrength||'';
@@ -2053,7 +2108,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
     cfgTimer=setTimeout(()=>{
       if(cfgSwitching) return; // 切换模式期间不保存，等新配置加载完再恢复
       const c=collectCfg();
-      const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
+      const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgRatioSel:c.ratio||'', imgSizeSel:c.size||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
       const mode=($('#imgModes .seg.active')?.dataset.mode)||'t2i';
       fetch(API+'studio-config-set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({values,mode})}).catch(()=>{});
     },400);
@@ -3844,6 +3899,7 @@ loadLoras();
     const setChk=(id,v)=>{ const el=document.getElementById(id); if(el) el.checked=(v===true||v==='true'||v===1); };
     set('imgPrompt',m.imgPrompt); set('imgNeg',m.imgNeg); set('imgOrientSel',m.imgOrientSel); set('imgMpSel',m.imgMpSel);
     setChk('imgCustomOn',m.imgCustomOn); set('imgW',m.imgW); set('imgH',m.imgH);
+    set('imgRatioSel',m.imgRatioSel); rebuildSizeSel(); set('imgSizeSel',m.imgSizeSel);
     // 同步自定义尺寸状态（imgCustom 变量），否则尺寸分支会沿用上一模式
     imgCustom = (m.imgCustomOn===true||m.imgCustomOn==='true'||m.imgCustomOn===1);
     { const cb=document.getElementById('imgCustomOn'); if(cb) cb.checked=imgCustom; const crow=document.getElementById('imgCustomRow'); if(crow){ crow.style.opacity=imgCustom?'':'.35'; crow.style.pointerEvents=imgCustom?'':'none'; } }
@@ -3957,7 +4013,7 @@ loadLoras();
     imgSteps:'步数',imgCfg:'CFG 强度',imgSched:'调度器',imgSeed:'种子',imgBatch:'批量数',imgFormat:'格式',
     imgComfyRoot:'ComfyUI 路径',
     imgPythonPath:'Python 路径',imgCheckpointPath:'模型路径',imgVaePath:'VAE 路径',imgClipPath:'文本编码器路径',
-    imgCustomOn:'自定义尺寸',imgTransparent:'透明背景',loraFiles:'lora',
+    imgCustomOn:'自定义尺寸',imgRatioSel:'比例',imgSizeSel:'常用尺寸',imgTransparent:'透明背景',loraFiles:'lora',
     vidPrompt:'提示词',vidPromptFree:'自由描述',vidPromptMode:'提示词模式',durRange:'时长',vidRes:'分辨率',
     vidSteps:'步数',vidSeed:'种子',vidPythonPath:'Python 路径',vidModelPath:'模型路径',vidLoraDir:'LoRA 目录',
     vidNeg:'负向提示词',vidSampler:'采样器',vidCfg:'CFG 强度',crf:'CRF 质量',segN:'分段数',

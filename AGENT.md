@@ -74,6 +74,7 @@
 ## 七、Agent 变更记录（每次改动后在此追加，最新在上）
 > 规则：**每次用 agent 改动本项目，在下方追加一条**：日期 ＋ 改了什么 ＋ 涉及文件 ＋ 如何生效（刷新页面 / 重载插件 / 重启 DSH）。方便后续 agent 接手时了解当前状态。
 
+- **2026-12-19** · 画布块新增「比例 + 常用尺寸」联动下拉：`ui/studio.html` 自定义尺寸下加 `#imgRatioSel`（比例 7 档）与 `#imgSizeSel`（常用尺寸）；未选比例时右侧列全部尺寸，选比例后只显示该比例尺寸；选尺寸自动填入宽高（宽高仍可手改）；尺寸表 7 比例 × 每比例 4 尺寸，全为 16 倍数且在 512–2048 内；持久化按模式落盘，挂钩 collectCfg / cfgFromBackend / applyCfg / cfgValuesObj / schedulePendingSync / syncBackendConfig / 模式切换同步 / 中文标签表（新字段 `imgRatioSel`、`imgSizeSel`）。纯 UI，刷新创作页生效。
 - **2026-12-19** · 提交进 awesome-dsh-plugin 插件列表：仓库加 `dsh-plugin` topic；fork `awesome-dsh-plugin/awesome-dsh-plugin` 后建分支 `add-multimedia-creation`、写入 `data/plugins/caogen1207__multimedia-creation.yml`（category `vision`）、开 PR [#24641](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24641)。仓库未满 1 天，CI 年龄检查稍后自动重跑达标。
 - **2026-12-19** · 发布配套：① files 白名单补入运行时必需文件 ui/studio.html、ui/studio-config.json、backend/comfy_bridge.py、backend/voice_tts.py（`956e5ec`）；② 建 GitHub Release `v3.1.4`（TGZ + SHA256SUMS）；③ 新增市场索引 `index.json`（git 源指向 `956e5ec`，commit `3ec8ab0`），DSH 索引源地址 `https://raw.githubusercontent.com/caogen1207/multimedia-creation/master/index.json`。
 - **2026-12-19** · 发布到 GitHub：装 gh CLI 并登录 **caogen1207**；建**公开**仓库 `caogen1207/multimedia-creation`，提交并推送全部代码（commit `78bb260`，branch `master`）。git 身份 = caogen1207 + noreply 邮箱；.gitignore 加 `__pycache__/`。仓库用户名最终为 caogen1207（非 DSH）。
