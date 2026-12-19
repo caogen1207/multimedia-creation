@@ -8,6 +8,7 @@ import hashlib
 import json
 import shutil
 import sys
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -28,6 +29,65 @@ def http_json(url, data=None, timeout=900):
 
 def write_job(folder, job):
     (folder / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+# 节点类型 → 界面阶段名（供步骤框精确分阶段显示）
+PHASE_MAP = {
+    "CLIPLoader": "加载文本编码模型",
+    "CLIPTextEncode": "文本编码",
+    "UNETLoader": "加载生图模型",
+    "CheckpointLoaderSimple": "加载生图模型",
+    "KSampler": "采样",
+    "KSamplerCustom": "采样",
+    "KSamplerAdvanced": "采样",
+    "VAEDecode": "VAE编码",
+    "VAEDecodeTiled": "VAE编码",
+    "SaveImage": "保存图片",
+}
+
+
+def start_phase_watcher(folder, job, comfy_url, stop_evt):
+    """后台线程监听 ComfyUI /ws，把节点执行事件写成 job.json 的 phase/step。"""
+    def run():
+        try:
+            import asyncio
+            import websockets
+        except Exception:
+            return
+
+        async def listen():
+            ws_url = comfy_url.replace("http://", "ws://") + "/ws?client_id=dsh-studio-phase"
+            async with websockets.connect(ws_url, max_size=None) as ws:
+                while not stop_evt.is_set():
+                    try:
+                        msg = await asyncio.wait_for(ws.recv(), timeout=1)
+                    except asyncio.TimeoutError:
+                        continue
+                    except Exception:
+                        break
+                    try:
+                        m = json.loads(msg)
+                    except Exception:
+                        continue
+                    if m.get("type") == "executing":
+                        nt = (m.get("data") or {}).get("node_type") or ""
+                        ph = PHASE_MAP.get(nt)
+                        if ph:
+                            job.update(phase=ph)
+                            write_job(folder, job)
+                    elif m.get("type") == "progress":
+                        d = m.get("data") or {}
+                        job.update(phase="采样", step=d.get("value"), sampling_steps=d.get("max"))
+                        write_job(folder, job)
+
+        try:
+            asyncio.run(listen())
+        except Exception:
+            pass
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
 
 
 def stage_image(root, comfy_root, img_id, label):
@@ -106,6 +166,8 @@ def main():
         g = qw.graph(p)
         res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": "dsh-studio"})
         pid = res["prompt_id"]
+        stop_evt = threading.Event()
+        start_phase_watcher(folder, job, a.comfy, stop_evt)
         deadline = time.time() + 1200
         entry = None
         while time.time() < deadline:
@@ -115,6 +177,7 @@ def main():
                 if st.get("completed") or st.get("status_str") == "error":
                     break
             time.sleep(1.5)
+        stop_evt.set()
         if not entry:
             raise ValueError("等待 ComfyUI 超时")
         st = entry.get("status") or {}

@@ -3031,12 +3031,17 @@ function renderStepsBox(jobs, want){
   // 单行横向滚动展示 8 个阶段；后端只回报 queued/running/saving，
   // 文本编码与加载生图模型在采样开始时一并点亮（近似）
   box.style.whiteSpace='nowrap'; box.style.overflowX='auto';
-  const sampling = !!(act.sampling_steps || act.step);
+  // bridge 经 ComfyUI /ws 上报子阶段 phase，这里精确映射到对应步骤
+  const ph = String(act.phase || '');
   let cur;
   if (act.status === 'queued') cur = 1;
-  else if (act.status === 'running' && !sampling) cur = 2;
-  else if (act.status === 'running' && sampling) cur = 5;
-  else if (act.status === 'saving') cur = 6;
+  else if (ph.includes('文本编码模型')) cur = 2;
+  else if (ph.includes('文本编码')) cur = 3;
+  else if (ph.includes('生图模型')) cur = 4;
+  else if (ph.includes('采样')) cur = 5;
+  else if (ph.includes('VAE')) cur = 6;
+  else if (ph.includes('保存图片')) cur = 7;
+  else if (act.status === 'running') cur = 2;
   else cur = 8;
   const names = ['检查参数','POST提交','加载文本编码模型','文本编码','加载生图模型','采样 '+((act.step||0)+'/'+(act.sampling_steps||'?'))+'步','VAE编码','保存图片'];
   let html='';
