@@ -2427,8 +2427,9 @@ async function stopImage(ids){
   if(btn){ btn.dataset.selfRunning=''; disarmStop(btn); btn.disabled=false; btn.textContent='生成图像'; }
   const bx=$('#imgStepsBox'); if(bx){ bx.hidden=true; bx.innerHTML=''; }
 }
-function stopVideo(){
+async function stopVideo(){
   clearInterval(pollTimer);
+  try { if(window.__curVid) await api('action', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'cancel', id: window.__curVid }) }); } catch {}
   const btn=$('#vidGo');
   setStudioBusy(false);
   if(btn){ btn.dataset.selfRunning=''; disarmStop(btn); btn.disabled=false; btn.textContent='生成视频'; }
@@ -3791,6 +3792,7 @@ async function renderVoice(){
     setStudioBusy(false);
     btn.disabled = false;
     btn.textContent = '生成语音';
+    disarmStop(btn);
   }
 }
 $('#voiceGo') && $('#voiceGo').addEventListener('click', () => stopClick($('#voiceGo'), renderVoice));
