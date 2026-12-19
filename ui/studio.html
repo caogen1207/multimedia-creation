@@ -630,6 +630,7 @@ details.adv .field:last-child{margin-bottom:0}
       </div>
       <div class="side-foot">
         <button class="btn-primary" id="imgGo">生成图像</button>
+        <div id="imgStepsBox" hidden style="margin-top:8px;font-size:11px;line-height:1.8;color:var(--text-2);text-align:left"></div>
         <div class="foot-note" id="imgFoot"></div>
       </div>
     </aside>
@@ -2973,6 +2974,30 @@ async function renderImage(){
 let jobsCache = [], revision = null;
 
 function pollImage(ids){
+/* 生成步骤显示：排队→加载模型→采样第n/m步→保存图片→完成 */
+function renderStepsBox(jobs, want){
+  const box=$('#imgStepsBox'); if(!box) return;
+  const act = jobs.find(j => j && want.includes(j.id) && !['complete','failed','cancelled'].includes(j.status));
+  if(!act){ box.hidden=true; box.innerHTML=''; return; }
+  box.hidden=false;
+  const order=[['queued','排队等待'],['loading','加载模型'],['running','采样生成'],['saving','保存图片'],['complete','完成']];
+  let cur=0;
+  for(let i=0;i<order.length;i++){ if(act.status===order[i][0]){ cur=i; break; } }
+  if(act.status==='failed'||act.status==='cancelled') cur=-1;
+  let html='';
+  order.forEach((o,i)=>{
+    if(cur<0){ html += (i===0?'✗ ':'○ ') + o[1] + ((i===0&&act.error)?'：'+act.error:'') + '<br>'; return; }
+    if(i<cur) html += '✓ ' + o[1] + '<br>';
+    else if(i===cur){
+      let extra='';
+      if(o[0]==='running'){ const st=act.sampling_steps?((act.step||0)+'/'+act.sampling_steps):''; extra = st ? ' 第 '+st+' 步' : (act.phase ? '（'+act.phase+'）' : ''); }
+      html += '▶ ' + o[1] + extra + '<br>';
+    } else html += '○ ' + o[1] + '<br>';
+  });
+  if(act.elapsed_seconds) html += '<span style="color:var(--text-3)">已用时 '+act.elapsed_seconds+'s</span>';
+  box.innerHTML=html;
+}
+function pollImage(ids){
   clearInterval(imgPoll);
   const btn = $('#imgGo');
   const want = Array.isArray(ids) ? ids : [ids];
@@ -2983,6 +3008,7 @@ function pollImage(ids){
     setStudioBusy(false);
     if(btn) btn.dataset.selfRunning = '';
     if (btn) { btn.disabled = false; btn.textContent = '生成图像'; }
+    const bx=$('#imgStepsBox'); if(bx){ bx.hidden=true; bx.innerHTML=''; }
   }
   imgPoll = setInterval(async () => {
     ticks++;
@@ -3014,6 +3040,7 @@ function pollImage(ids){
           btn.textContent = '生成中 ' + done.size + '/' + want.length;
         }
       }
+      renderStepsBox(jobs, want);
       if (done.size >= want.length) {
         settle();
         const okJobs = want.map(id => done.get(id)).filter(j => j && j.status === 'complete');
