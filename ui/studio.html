@@ -2867,13 +2867,13 @@ async function renderImage(){
     checkpoint_path: ckP,
     vae_path: vaeP,
     text_encoder_path: clipP,
-    model: 'qwen-image-2.1',
-    imgSegMode: segMode
+    model: 'qwen-image-2.1'
   };
   if ($('#imgTransparent') && $('#imgTransparent').checked) payload.transparent = true;
   // 参考方式：变体=variation（配变化幅度）；编辑=edit（指令编辑，denoise 1.0）。
   // 多图参考固定 edit + source_image_ids（2–10 张），本机 ComfyUI 与远程网关均支持。
   const segMode = ($('#imgModes .seg.active')?.dataset.mode) || 't2i';
+  payload.imgSegMode = segMode;
   if (modeVal === 'turbo' && segMode !== 't2i' && segMode !== 'edit') { payload.image_mode = 'quality'; }
   const refModeSel = $('#imgRefMode');
   const refMode = segMode === 'multi' ? 'edit' : ((refModeSel && refModeSel.value) || 'variation');
@@ -3963,7 +3963,7 @@ loadLoras();
     // 先切到该素材所属的模式段，再回填素材参数，避免把参数写进错误的模式配置
     try{
       const curMode=($('#imgModes .seg.active')?.dataset.mode)||'t2i';
-      const wantMode=m.imgSegMode;
+      const wantMode='t2i'; // 资产库跳转统一进文生图界面
       if(wantMode && ['t2i','i2i','edit','multi'].includes(wantMode) && wantMode!==curMode && typeof window.__switchImgMode==='function'){
         await window.__switchImgMode(wantMode);
       }
