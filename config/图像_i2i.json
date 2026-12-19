@@ -5,7 +5,7 @@
   "imgOrientSel": "landscape",
   "imgMpSel": "1",
   "imgW": "768",
-  "imgH": "1344",
+  "imgH": "576",
   "imgSteps": "9",
   "imgCfg": "1",
   "imgSched": "linear",
@@ -27,5 +27,7 @@
   "imgCnId": "",
   "imgCnName": "",
   "imgCnStrength": "0.5",
-  "imgModelPreset": "turbo-edit"
+  "imgModelPreset": "turbo-edit",
+  "imgRatioSel": "",
+  "imgSizeSel": ""
 }

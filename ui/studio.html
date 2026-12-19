@@ -393,6 +393,7 @@ details.adv .field:last-child{margin-bottom:0}
                 <div class="tpl-item" data-tpl="product">产品图</div>
                 <div class="tpl-item" data-tpl="sticker">透明贴纸</div>
                 <div class="tpl-item" data-tpl="scene">通用场景</div>
+                <div class="tpl-item" data-tpl="hd">追加高清提示词</div>
               </div>
             </div>
           </div>
@@ -1850,7 +1851,10 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
     sticker:'一个可爱的贴纸，粗净轮廓，平涂颜色，纯色背景，居中，高对比。',
     scene:'温暖的午后阳光照在木质窗台上，窗外是城市天际线，柔和的胶片颗粒感。'
   };
-  document.querySelectorAll('.tpl-item').forEach(it=>it.addEventListener('click',()=>{ const t=TPL[it.dataset.tpl]; if(t) $('#imgPrompt').value=t; }));
+  document.querySelectorAll('.tpl-item').forEach(it=>it.addEventListener('click',()=>{ const el=$('#imgPrompt'); if(!el) return;
+    if(it.dataset.tpl==='hd'){ el.value = (el.value ? el.value + '\n' : '') + '超清，4K，电影级构图'; }
+    else { const t=TPL[it.dataset.tpl]; if(t) el.value=t; }
+    el.dispatchEvent(new Event('input',{bubbles:true})); }));
 })();
 
 /* ===== 图像页 LoRA 文件多行（➕ 添加 / ➖ 删除 / 📁 浏览） ===== */
@@ -1902,6 +1906,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
   async function loadPaths(){
     try{
       const r=await api('settings'); if(!r.ok) return;
+const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，画面过饱和，蜡像感，人脸无细节，过度光滑，画面具有AI感。构图混乱。文字模糊，扭曲。';
       const j=await r.json();
       const eff=j.effective||{};
       // effective 里是解析后的默认值；用户显式配置的字段优先显示（与设置页一致）
@@ -2017,7 +2022,7 @@ if(imgCnDelBtn) imgCnDelBtn.addEventListener('click', () => { imgCnId = null; im
     const lf = Array.isArray(img.loraFiles) ? img.loraFiles : String(img.loraFiles||'').split(',').map(s=>s.trim()).filter(Boolean);
     const rf = (()=>{ if(img.imgRefIds===undefined||img.imgRefIds===null||img.imgRefIds==='') return null; try{ const a=JSON.parse(img.imgRefIds); return Array.isArray(a)?a:null; }catch{ return null; } })();
     return {
-      prompt: img.imgPrompt ?? '', neg: img.imgNeg ?? '', comfyRoot: img.imgComfyRoot ?? '',
+      prompt: img.imgPrompt ?? '', neg: img.imgNeg ?? DEFAULT_NEG, comfyRoot: img.imgComfyRoot ?? '',
       pythonPath: img.imgPythonPath ?? '', checkpointPath: img.imgCheckpointPath ?? '',
       vaePath: img.imgVaePath ?? '', clipPath: img.imgClipPath ?? '', loraFiles: lf,
       orient: img.imgOrientSel ?? '', mp: img.imgMpSel ?? '', customOn: tf(img.imgCustomOn),
@@ -2787,7 +2792,8 @@ async function renderImage(){
   if (!['turbo', 'quality'].includes(modeVal)) { alert('生成模式无效，只能为 turbo 或 quality'); return; }
   const schedVal = ($('#imgSched') && $('#imgSched').value) || '';
   if (!schedVal) { alert('配置缺少调度器（imgSched），请选择后再生成'); return; }
-  const negVal = (($('#imgNeg') && $('#imgNeg').value) || '').trim();
+  let negVal = (($('#imgNeg') && $('#imgNeg').value) || '').trim();
+  if ((($('#imgMode') && $('#imgMode').value) || '') === 'turbo') negVal = ''; // turbo 档校验拒收负向词（qwen_workflow），提交时不带
   if (modeVal === 'turbo') {
     const terr = [];
     if (stepsVal !== 8 && stepsVal !== 9) terr.push('采样步数必须为 8（文生图）或 9（参考编辑）');
