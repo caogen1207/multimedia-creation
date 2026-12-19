@@ -4019,10 +4019,10 @@ loadLoras();
       if(rows){ rows.innerHTML=''; for(const p of m.loraFiles.split(',').map(s=>s.trim()).filter(Boolean)){ const row=document.createElement('div'); row.className='row'; row.innerHTML='<label>lora</label><button type="button" class="icon-btn lora-add" title="添加一个 LoRA">➕</button><button type="button" class="icon-btn lora-del" title="删除这个 LoRA">−</button><input class="lora-path" value="'+escapeHtml(p)+'"><button type="button" class="icon-btn lora-pick" title="浏览选择 LoRA 文件">📁</button>'; rows.appendChild(row); } }
     }
     window.pendingSyncFile=it.name;
-    // 转界面模式：等用户手动改参数后才开始生图（改完自动提交，原地覆盖）
+    // 转界面模式：不自动生图，等用户手动点生成按钮（原地覆盖）
     window.transferChanged=false;
     const goBtn=document.getElementById('imgGo');
-    if(goBtn){ goBtn.disabled=true; goBtn.title='手动修改任意参数后自动开始生图'; }
+    if(goBtn){ goBtn.disabled=false; goBtn.title=''; }
     switchPanel('image');
     ov.hidden=true; try{ localStorage.setItem('qwenStudioLibOpen','0'); }catch{} // 关掉资产库覆盖层，直接落在生成界面
     if(typeof syncSizeUi==='function') syncSizeUi();
