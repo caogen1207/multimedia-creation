@@ -74,6 +74,7 @@
 ## 七、Agent 变更记录（每次改动后在此追加，最新在上）
 > 规则：**每次用 agent 改动本项目，在下方追加一条**：日期 ＋ 改了什么 ＋ 涉及文件 ＋ 如何生效（刷新页面 / 重载插件 / 重启 DSH）。方便后续 agent 接手时了解当前状态。
 
+- **2026-12-19** · 提交进 awesome-dsh-plugin 插件列表：仓库加 `dsh-plugin` topic；fork `awesome-dsh-plugin/awesome-dsh-plugin` 后建分支 `add-multimedia-creation`、写入 `data/plugins/caogen1207__multimedia-creation.yml`（category `vision`）、开 PR [#24641](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24641)。仓库未满 1 天，CI 年龄检查稍后自动重跑达标。
 - **2026-12-19** · 发布配套：① files 白名单补入运行时必需文件 ui/studio.html、ui/studio-config.json、backend/comfy_bridge.py、backend/voice_tts.py（`956e5ec`）；② 建 GitHub Release `v3.1.4`（TGZ + SHA256SUMS）；③ 新增市场索引 `index.json`（git 源指向 `956e5ec`，commit `3ec8ab0`），DSH 索引源地址 `https://raw.githubusercontent.com/caogen1207/multimedia-creation/master/index.json`。
 - **2026-12-19** · 发布到 GitHub：装 gh CLI 并登录 **caogen1207**；建**公开**仓库 `caogen1207/multimedia-creation`，提交并推送全部代码（commit `78bb260`，branch `master`）。git 身份 = caogen1207 + noreply 邮箱；.gitignore 加 `__pycache__/`。仓库用户名最终为 caogen1207（非 DSH）。
 - **2026-12-19** · package.json 仓库地址：repository/bugs/homepage 改为 `github.com/caogen1207/multimedia-creation`；`private` 保留 true（仅发 GitHub，npm 为可选进阶）。
