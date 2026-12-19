@@ -31,22 +31,19 @@ def write_job(folder, job):
     (folder / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-# 节点类型 → 界面阶段名（供步骤框精确分阶段显示）
-PHASE_MAP = {
-    "CLIPLoader": "加载文本编码模型",
-    "CLIPTextEncode": "文本编码",
-    "UNETLoader": "加载生图模型",
-    "CheckpointLoaderSimple": "加载生图模型",
-    "KSampler": "采样",
-    "KSamplerCustom": "采样",
-    "KSamplerAdvanced": "采样",
-    "VAEDecode": "VAE编码",
-    "VAEDecodeTiled": "VAE编码",
-    "SaveImage": "保存图片",
-}
+# 节点类型 → 界面阶段名（子串匹配，覆盖自定义节点名如 TextEncodeQwenImage21/SamplerCustomAdvanced）
+def phase_for_class(ct):
+    t = ct or ""
+    if "CLIPLoader" in t: return "加载文本编码模型"
+    if "TextEncode" in t: return "文本编码"
+    if "UNETLoader" in t or "CheckpointLoader" in t: return "加载生图模型"
+    if "Sampler" in t: return "采样"
+    if "VAEDecode" in t or "VAEEncode" in t: return "VAE编码"
+    if "SaveImage" in t: return "保存图片"
+    return ""
 
 
-def start_phase_watcher(folder, job, comfy_url, stop_evt):
+def start_phase_watcher(folder, job, comfy_url, stop_evt, graph=None):
     """后台线程监听 ComfyUI /ws，把节点执行事件写成 job.json 的 phase/step。"""
     def run():
         try:
@@ -70,8 +67,13 @@ def start_phase_watcher(folder, job, comfy_url, stop_evt):
                     except Exception:
                         continue
                     if m.get("type") == "executing":
-                        nt = (m.get("data") or {}).get("node_type") or ""
-                        ph = PHASE_MAP.get(nt)
+                        d = m.get("data") or {}
+                        # 优先按节点 id 查工作流图拿类型名，事件自带 node_type 作兜底
+                        ct = ""
+                        if graph:
+                            ct = (graph.get(str(d.get("node"))) or {}).get("class_type", "")
+                        ct = ct or d.get("node_type") or ""
+                        ph = phase_for_class(ct)
                         if ph:
                             job.update(phase=ph)
                             write_job(folder, job)
@@ -175,7 +177,7 @@ def main():
         res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": "dsh-studio"})
         pid = res["prompt_id"]
         stop_evt = threading.Event()
-        start_phase_watcher(folder, job, a.comfy, stop_evt)
+        start_phase_watcher(folder, job, a.comfy, stop_evt, g)
         deadline = time.time() + 1200
         entry = None
         while time.time() < deadline:
