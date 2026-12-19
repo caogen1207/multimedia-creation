@@ -3759,6 +3759,8 @@ async function renderVoice(){
 
   btn.disabled = false;
   btn.textContent = '生成中…';
+  setStudioBusy(true, '语音合成');
+  armStop(btn, () => stopVoice(), '生成语音');
   try {
     const d = await api('studio-voice', {
       method: 'POST',
