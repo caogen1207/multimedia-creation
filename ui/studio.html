@@ -2991,12 +2991,12 @@ async function renderImage(){
     loraFiles: (payload.lora_paths || []).join(', ')
   };
 
-  btn.disabled = true;
-  btn.textContent = '提交中…';
+  // 点按钮立即变「停止」且任意时刻可点；直到生图成功（或失败/停止）才变回「生成图像」
+  const ids = [];
   setStudioBusy(true, '图像生成');
   btn.dataset.selfRunning = '1';
+  armStop(btn, () => stopImage(ids), '生成图像');
   try {
-    const ids = [];
     for (let i = 0; i < batchN; i++) {
       const one = Object.assign({}, payload, { id: newJobId() });
       if (window.pendingSyncFile) one.overwrite_asset = window.pendingSyncFile;
@@ -3009,12 +3009,11 @@ async function renderImage(){
       });
       ids.push(one.id);
     }
-    btn.textContent = '生成中…';
-    armStop(btn, () => stopImage(ids), '生成图像');
     pollImage(ids);
   } catch (e) {
     setStudioBusy(false);
     btn.dataset.selfRunning = '';
+    disarmStop(btn);
     btn.disabled = false;
     btn.textContent = '生成图像';
     alert('提交失败：' + e.message);
