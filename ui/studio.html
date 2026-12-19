@@ -376,7 +376,64 @@ details.adv .field:last-child{margin-bottom:0}
       <div class="side-scroll">
 
         <div class="seg-mode" id="imgModes">
-          <button class="seg active" data-mode="t2i" data-tip="编辑 · 按指令修改
+          <button class="seg active" data-mode="t2i" data-tip="文生图
+· 只用文字描述生成图片
+· 不需要参考图">文生图</button>
+          <button class="seg" data-mode="i2i" data-tip="图生图
+· 给参考图＋描述，照它重新生成一张新图（变体/换风格）
+· 变化幅度控制偏离：低≈贴近原图，高≈改动大">图生图</button>
+          <button class="seg" data-mode="edit" data-tip="图像编辑
+· 给图＋改动指令
+· 只改指定处，其余保持原样
+· 说清改什么、保留什么效果最好">图像编辑</button>
+          <button class="seg" data-mode="multi" data-tip="多图参考
+· 多张参考图综合生成/编辑
+· 提示词里用 <image1> <image2> 指向各张图">多图参考</button>
+        </div>
+
+        <div class="fcard">
+          <h3><span id="imgPromptLabel">提示词</span> <span class="hint warn">建议英文，模板为中文</span></h3>
+          <div class="prompt-wrap">
+            <textarea id="imgPrompt" placeholder="A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain">A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain</textarea>
+            <div class="tpl-box" title="提示词模板（悬停展开）">
+              <button type="button" class="tpl-icon" aria-label="提示词模板">❖</button>
+              <div class="tpl-menu">
+                <div class="tpl-item" data-tpl="character">角色三视图</div>
+                <div class="tpl-item" data-tpl="product">产品图</div>
+                <div class="tpl-item" data-tpl="sticker">透明贴纸</div>
+                <div class="tpl-item" data-tpl="scene">通用场景</div>
+                <div class="tpl-item" data-tpl="hd">追加高清提示词</div>
+              </div>
+            </div>
+          </div>
+          <div class="neg-collapse">
+            <button type="button" id="imgNegToggle" class="neg-toggle" aria-expanded="false"><span class="neg-arrow">▸</span> 负向提示词 <span class="hint">默认折叠 · 点开展开</span></button>
+            <div id="imgNegWrap" hidden style="margin-top:8px">
+              <textarea id="imgNeg" style="min-height:52px" placeholder="负向提示词：blurry, lowres, watermark, text, deformed"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="fcard" data-show="i2i edit multi">
+          <h3>参考素材 <span class="hint">可多张 · 点＋添加</span></h3>
+          <div class="ref-grid" id="imgRefGrid"></div>
+          <input type="file" id="imgRefFile" accept="image/*" multiple hidden>
+          <div class="foot-note" id="imgDropSub">最多 10 张；点 ＋ 添加，每张可 − 删除或 ⟳ 替换</div>
+          <div class="field" id="imgRefModeField" style="margin-top:10px">
+            <label>参考方式</label>
+            <div class="refmode" id="imgRefModeWidget">
+              <button type="button" class="refmode-btn" id="imgRefModeBtn"><span id="imgRefModeText">变体 · 保留原图构图</span><span class="refmode-arrow">▾</span></button>
+              <div class="refmode-menu" id="imgRefModeMenu" hidden>
+                <div class="refmode-item" data-value="variation" data-tip="变体 · 保留原图构图
+把参考图当构图底子，保留布局重新渲染一张新图（换风格/出变体）。
+构图与主体位置基本不动。
+
+推荐参数（B站实测）
+· 变化幅度 0.3–0.5：贴近原图、保构图
+· 变化幅度 0.6–0.7：中等改动；大幅改动作易穿模，建议不超过 0.7
+· 变化幅度 0.8–0.9：≈重画
+· CFG：turbo 档 1.0 / quality 档 2.5（2.5 耗时约为 1.0 的 2.4 倍）">变体 · 保留原图构图</div>
+                <div class="refmode-item" data-value="edit" data-tip="编辑 · 按指令修改
 按你写的改动指令修改原图。
 只动指定处，其余尽量保持原样。
 
