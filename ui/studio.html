@@ -1564,7 +1564,7 @@ $('#imgModes').addEventListener('click', e => {
   else setImgMode(b.dataset.mode);
 });
 
-/* 模型预设：选模型自动配好 checkpoint + 步数 + CFG + 调度器 + 参考模式 + 生成模式 */
+/* 模型预设：选模型自动配好 checkpoint + 步数 + CFG + 调度器 + 生成模式（不自动切模式页） */
 const IMG_MODEL_PRESETS = {
   'turbo-t2i':     { ck:'D:/AI/ComfyUI-aki-v3/ComfyUI/models/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors', steps:8,  cfg:1,   sched:'linear', seg:'t2i',  gen:'turbo' },
   'turbo-edit':    { ck:'D:/AI/ComfyUI-aki-v3/ComfyUI/models/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors', steps:9,  cfg:1,   sched:'linear', seg:'edit', gen:'turbo' },
@@ -1578,7 +1578,6 @@ function applyModelPreset(val){
   setV($('#imgCfg'), p.cfg);
   setV($('#imgSched'), p.sched);
   setV($('#imgMode'), p.gen);
-  if (p.seg && typeof window.__switchImgMode === 'function') window.__switchImgMode(p.seg);
   recalc();
 }
 const imgModelPresetSel = $('#imgModelPreset');
