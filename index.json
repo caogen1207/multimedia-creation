@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "title": "多媒体创作",
+  "description": {
+    "en": "Multimedia creation plugin for DSH: Qwen-Image 2.1 image generation/editing, MiniMax H3 voiced video, multi-shot film editing, YuE2 music, and speech synthesis.",
+    "zh": "DSH 多媒体创作插件：集成 Qwen-Image 2.1 图像生成/编辑、MiniMax H3 有声视频、多镜头长片剪辑、YuE2 音乐创作与语音合成。"
+  },
+  "metadata": {
+    "categories": {
+      "vision": { "title": { "en": "Image and video", "zh": "图像与视频" } }
+    },
+    "labels": {
+      "video": { "title": "MiniMax H3" },
+      "film": { "title": { "en": "Multi-shot film", "zh": "多镜头成片" } },
+      "skills": { "title": { "en": "Agent skills", "zh": "Agent 技能" } },
+      "cuda": { "title": { "en": "Self-hosted CUDA", "zh": "自部署 CUDA" } },
+      "presets": { "title": { "en": "Presets", "zh": "整套预设" } },
+      "editing": { "title": { "en": "Reference editing", "zh": "原生参考编辑" } },
+      "music": { "title": { "en": "Music", "zh": "音乐创作" } },
+      "voice": { "title": { "en": "Speech synthesis", "zh": "语音合成" } }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-qwen-studio-custom",
+      "title": "多媒体创作",
+      "description": {
+        "en": "Multimedia creation plugin for DSH: Qwen-Image 2.1 image generation/editing, MiniMax H3 voiced video, multi-shot film editing, YuE2 music, and speech synthesis.",
+        "zh": "DSH 多媒体创作插件：集成 Qwen-Image 2.1 图像生成/编辑、MiniMax H3 有声视频、多镜头长片剪辑、YuE2 音乐创作与语音合成。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMyMzI3MzMiLz48cmVjdCB4PSIxMiIgeT0iMTYiIHdpZHRoPSI0MCIgaGVpZ2h0PSIyNCIgcng9IjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzhhYjRmZiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTI4IDIybDExIDYtMTEgNnoiIGZpbGw9IiM4YWI0ZmYiLz48Y2lyY2xlIGN4PSIyMSIgY3k9IjQ4IiByPSI0IiBmaWxsPSIjOGFiNGZmIi8+PHBhdGggZD0iTTI5IDQ4aDE2IiBzdHJva2U9IiM4YWI0ZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "caogen1207",
+      "homepage": "https://github.com/caogen1207/multimedia-creation#readme",
+      "repository": { "url": "https://github.com/caogen1207/multimedia-creation" },
+      "metadata": {
+        "category": "vision",
+        "labels": ["video", "film", "skills", "cuda", "presets", "editing", "music", "voice"]
+      },
+      "versions": [
+        {
+          "version": "3.1.4",
+          "publishTimestamp": 1797673709,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/caogen1207/multimedia-creation",
+            "commit": "956e5ec6d4603e2283ead7b77dbd64411d32d5cb"
+          },
+          "engines": { "dsh": ">=0.2.2-rc.1" }
+        }
+      ]
+    }
+  ]
+}
