@@ -464,6 +464,10 @@ details.adv .field:last-child{margin-bottom:0}
                 <option value="landscape">横屏 16:9</option>
                 <option value="square" selected>方形 1:1</option>
                 <option value="portrait">竖屏 9:16</option>
+                <option value="r43">横屏 4:3</option>
+                <option value="r34">竖屏 3:4</option>
+                <option value="r23">竖屏 2:3</option>
+                <option value="r32">横屏 3:2</option>
               </select></div>
             </div>
             <div>
@@ -1070,7 +1074,7 @@ $$('input[type=range]').forEach(el => { paint(el); el.addEventListener('input', 
 
 /* ========== 图像页：比例 ↔ 分辨率联动 ========== */
 /* ========== 图像页：方向 + 百万像素 + 自定义尺寸 ========== */
-const ORIENT_RATIO = { landscape: 16/9, square: 1, portrait: 9/16 };
+const ORIENT_RATIO = { landscape: 16/9, square: 1, portrait: 9/16, r43: 4/3, r34: 3/4, r23: 2/3, r32: 3/2 };
 
 let imgOrient = 'square';
 let imgMp = 1;
