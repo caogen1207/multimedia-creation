@@ -348,8 +348,13 @@ details.adv .field:last-child{margin-bottom:0}
 .tpl-box.open .tpl-menu{display:flex}
 .tpl-head{display:flex;justify-content:space-between;gap:8px;padding:4px 8px 6px;font-size:11px;color:var(--text-3)}
 .tpl-list{overflow:auto;max-height:38vh;display:flex;flex-direction:column;gap:2px}
-.tpl-item{padding:7px 9px;border-radius:7px;cursor:pointer;outline:none}
+.tpl-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;outline:none}
 .tpl-item:hover,.tpl-item:focus,.tpl-item.active{background:var(--accent-soft)}
+.tpl-thumb{flex:none;width:56px;height:56px;border-radius:6px;overflow:hidden;border:1px solid var(--border);display:grid;place-items:center;background:repeating-conic-gradient(#2a2d33 0% 25%, #353941 0% 50%) 50% / 12px 12px}
+.tpl-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.tpl-thumb.ph{background:var(--panel-3);border-style:dashed}
+.tpl-thumb-ph{font-size:10px;line-height:1.2;color:var(--text-3);text-align:center}
+.tpl-meta{flex:1;min-width:0}
 .tpl-title{font-size:12px;color:var(--text-2)}
 .tpl-desc{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .tpl-note{padding:5px 8px;font-size:10.5px;line-height:1.45;color:var(--text-3);border-top:1px solid var(--border);margin-top:4px}
@@ -403,6 +408,7 @@ details.adv .field:last-child{margin-bottom:0}
           <h3><span id="imgPromptLabel">提示词</span> <span class="hint warn">建议英文，案例可一键填入</span></h3>
           <div class="prompt-wrap">
             <textarea id="imgPrompt" placeholder="A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain">A wooden windowsill in warm afternoon sunlight, city skyline outside the window, soft film grain</textarea>
+            <input type="hidden" id="imgTitle" value="">
             <div class="tpl-box" id="promptCaseBox" title="提示词案例（点击展开）">
               <button type="button" class="tpl-icon" id="promptCaseBtn" aria-label="提示词案例">❖</button>
               <div class="tpl-menu" id="promptCaseMenu"></div>
@@ -1564,6 +1570,8 @@ function setImgMode(mode){
   syncImgTransparent();
   recalc();
   try{ localStorage.setItem('studioImgSegMode', mode); }catch(e){}
+  // 切模式时清掉上一个模式的模板短标题，由该模式配置加载后重新填入
+  { const tEl=$('#imgTitle'); if(tEl) tEl.value=''; }
   try{ if(window.__renderPromptCases) window.__renderPromptCases(); }catch(e){}
 }
 $('#imgModes').addEventListener('click', e => {
@@ -1915,7 +1923,7 @@ function showToast(msg){
         p:'商业产品摄影：一只哑光黑色陶瓷咖啡杯放在浅灰色石纹台面上，杯口有细腻的釉面反光，杯把朝右，背景是干净的米白色墙面。柔和侧逆光从左后方打来，在台面上留下长长的柔和阴影，画面右侧留白，极简风格，居中构图，清晰细节。' },
       { t:'电影感·雨夜小巷', s:'雨后青石板巷子与暖黄灯火，冷蓝暖橙对比',
         p:'雨后的老城区小巷，青石板路面上有积水倒影，两侧是暖黄色灯光的店铺和褪色的招牌，远处可见一座石桥，薄雾弥漫。冷蓝与暖橙对比色调，电影感广角构图，低机位拍摄，写实质感，画面安静而有故事感。' },
-      { t:'透明·猫咪贴纸（需开透明开关）', s:'RGBA 透明贴纸，固定英文句式',
+      { t:'透明·猫咪贴纸', s:'RGBA 透明贴纸，固定英文句式（需先开透明开关）',
         p:'This is an RGBA image with transparency. A cute cartoon cat sticker, chubby white-and-orange cat sitting and waving one paw, bold dark outline, flat colors, centered. The image has alpha channel and the background is transparent.' }
     ],
     i2i: [
@@ -1987,18 +1995,64 @@ function showToast(msg){
       navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
     } else fallbackCopy(text, done);
   }
+  let filling = false;
+  // 手动改提示词：清掉模板短标题，之后生成的图不再按模板短标题命名（按时间戳）
+  promptEl.addEventListener('input', () => {
+    if(filling) return;
+    const tEl = $('#imgTitle');
+    if(tEl && tEl.value) tEl.value = '';
+  });
   function fill(item){
+    const tEl = $('#imgTitle');
+    if(tEl) tEl.value = item.t || '';
+    filling = true;
     promptEl.value = item.p;
     promptEl.dispatchEvent(new Event('input', { bubbles:true }));
     promptEl.dispatchEvent(new Event('change', { bubbles:true }));
+    filling = false;
     box.classList.remove('open');
     if(curMode() === 't2i' && item.t.indexOf('透明') >= 0) showToast('已填入透明案例，请打开「透明」开关再生成');
     else if(curMode() === 'multi') showToast('已填入，记得按顺序添加参考图');
     else showToast('已填入提示词，可继续修改');
   }
+  const coverUrls = new Map();
+  let renderToken = 0;
+  function showCover(row, file){
+    const ph = row.querySelector('.tpl-thumb'); if(!ph) return;
+    const apply = (u) => {
+      if(!row.isConnected) return;
+      ph.classList.remove('ph'); ph.innerHTML = '';
+      const img = document.createElement('img');
+      img.alt = ''; img.loading = 'lazy'; img.src = u;
+      ph.appendChild(img);
+    };
+    if(coverUrls.has(file)){ apply(coverUrls.get(file)); return; }
+    fetch(API + 'studio-assets?kind=image&file=' + encodeURIComponent(file), { credentials:'same-origin' })
+      .then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(b => { const u = URL.createObjectURL(b); coverUrls.set(file, u); apply(u); })
+      .catch(() => {});
+  }
+  async function loadCovers(cases, token){
+    if(!cases.length) return;
+    try {
+      const titles = cases.map(c => c.t);
+      const r = await fetch(API + 'studio-case-cover?titles=' + encodeURIComponent(JSON.stringify(titles)), { credentials:'same-origin' });
+      if(!r.ok) return;
+      const data = await r.json();
+      if(token !== renderToken) return;
+      const covers = (data && data.covers) || {};
+      cases.forEach((c, idx) => {
+        const cov = covers[c.t];
+        if(!cov || !cov.file) return;
+        const row = menu.querySelector('.tpl-item[data-idx="' + idx + '"]');
+        if(row) showCover(row, cov.file);
+      });
+    } catch(e) {}
+  }
   function render(){
     const mode = curMode();
     const cases = PROMPT_CASES[mode] || [];
+    const token = ++renderToken;
     menu.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'tpl-head';
@@ -2007,15 +2061,22 @@ function showToast(msg){
     menu.appendChild(head);
     const wrap = document.createElement('div');
     wrap.className = 'tpl-list';
-    cases.forEach(item => {
+    cases.forEach((item, idx) => {
       const row = document.createElement('div');
       row.className = 'tpl-item';
       row.tabIndex = 0;
+      row.dataset.idx = String(idx);
+      const thumb = document.createElement('div');
+      thumb.className = 'tpl-thumb ph';
+      thumb.innerHTML = '<span class="tpl-thumb-ph">待生成</span>';
+      const meta = document.createElement('div');
+      meta.className = 'tpl-meta';
       const title = document.createElement('div');
       title.className = 'tpl-title'; title.textContent = item.t;
       const desc = document.createElement('div');
       desc.className = 'tpl-desc'; desc.textContent = item.s || item.p;
-      row.appendChild(title); row.appendChild(desc);
+      meta.appendChild(title); meta.appendChild(desc);
+      row.appendChild(thumb); row.appendChild(meta);
       row.addEventListener('mouseenter', () => showPreview(item));
       row.addEventListener('focus', () => showPreview(item));
       row.addEventListener('click', () => fill(item));
@@ -2040,6 +2101,7 @@ function showToast(msg){
     });
     menu.appendChild(prev);
     showPreview(null);
+    loadCovers(cases, token);
   }
   window.__renderPromptCases = render;
   btn.addEventListener('click', e => {
@@ -2165,6 +2227,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
     imgRefList = Array.isArray(c.refIds) ? c.refIds.map(r=>({id:r.id, name:r.name||'', w:r.w||0, h:r.h||0})) : [];
     if(typeof renderImgDrop==='function') renderImgDrop();
     setV('#imgPrompt', c.prompt); setV('#imgNeg', c.neg);
+    { const tEl=$('#imgTitle'); if(tEl) tEl.value = c.title || ''; }
     setV('#imgComfyRoot', c.comfyRoot);
     setV('#imgPythonPath', c.pythonPath); setV('#imgCheckpointPath', c.checkpointPath);
     setV('#imgVaePath', c.vaePath); setV('#imgClipPath', c.clipPath);
@@ -2208,7 +2271,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
     const loraFiles=Array.from(document.querySelectorAll('#imgLoraRows .lora-path')).map(e=>e.value.trim()).filter(Boolean);
     const g=s=>{ const el=$(s); return el?el.value:undefined; };
     const gc=s=>{ const el=$(s); return el?!!el.checked:undefined; };
-    return { prompt:g('#imgPrompt'), neg:g('#imgNeg'), comfyRoot:g('#imgComfyRoot'), pythonPath:g('#imgPythonPath'), checkpointPath:g('#imgCheckpointPath'), vaePath:g('#imgVaePath'), clipPath:g('#imgClipPath'), loraFiles, orient:g('#imgOrientSel'), mp:g('#imgMpSel'), customOn:gc('#imgCustomOn'), w:g('#imgW'), h:g('#imgH'), steps:g('#imgSteps'), cfg:g('#imgCfg'), sched:g('#imgSched'), seed:g('#imgSeed'), batch:g('#imgBatch'), transparent:gc('#imgTransparent'), format:g('#imgFormat'), mode:g('#imgMode'), refMode:g('#imgRefMode'), changeStrength:g('#imgChangeStrength'), modelPreset:g('#imgModelPreset'), canvasSrc:g('#imgCanvasSrc'), ratio:g('#imgRatioSel'), size:g('#imgSizeSel'), cnId:imgCnId||'', cnName:imgCnName||'', cnStrength:g('#imgCnStrength'), refIds: imgRefList.map(r=>({id:r.id,name:r.name||'',w:r.w||0,h:r.h||0})) };
+    return { prompt:g('#imgPrompt'), neg:g('#imgNeg'), title:g('#imgTitle')||'', comfyRoot:g('#imgComfyRoot'), pythonPath:g('#imgPythonPath'), checkpointPath:g('#imgCheckpointPath'), vaePath:g('#imgVaePath'), clipPath:g('#imgClipPath'), loraFiles, orient:g('#imgOrientSel'), mp:g('#imgMpSel'), customOn:gc('#imgCustomOn'), w:g('#imgW'), h:g('#imgH'), steps:g('#imgSteps'), cfg:g('#imgCfg'), sched:g('#imgSched'), seed:g('#imgSeed'), batch:g('#imgBatch'), transparent:gc('#imgTransparent'), format:g('#imgFormat'), mode:g('#imgMode'), refMode:g('#imgRefMode'), changeStrength:g('#imgChangeStrength'), modelPreset:g('#imgModelPreset'), canvasSrc:g('#imgCanvasSrc'), ratio:g('#imgRatioSel'), size:g('#imgSizeSel'), cnId:imgCnId||'', cnName:imgCnName||'', cnStrength:g('#imgCnStrength'), refIds: imgRefList.map(r=>({id:r.id,name:r.name||'',w:r.w||0,h:r.h||0})) };
   }
   function saveCfg(){ try{ localStorage.setItem(KEY, JSON.stringify(collectCfg())); }catch(e){} }
   // 配置唯一来源 = 后端 config/图像_<模式>.json：启动时读取并套用到生图界面参数区；界面改动由自动保存写回对应模式文件
@@ -2217,7 +2280,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
     const lf = Array.isArray(img.loraFiles) ? img.loraFiles : String(img.loraFiles||'').split(',').map(s=>s.trim()).filter(Boolean);
     const rf = (()=>{ if(img.imgRefIds===undefined||img.imgRefIds===null||img.imgRefIds==='') return null; try{ const a=JSON.parse(img.imgRefIds); return Array.isArray(a)?a:null; }catch{ return null; } })();
     return {
-      prompt: img.imgPrompt ?? '', neg: img.imgNeg ?? DEFAULT_NEG, comfyRoot: img.imgComfyRoot ?? '',
+      prompt: img.imgPrompt ?? '', neg: img.imgNeg ?? DEFAULT_NEG, title: img.imgTitle ?? '', comfyRoot: img.imgComfyRoot ?? '',
       pythonPath: img.imgPythonPath ?? '', checkpointPath: img.imgCheckpointPath ?? '',
       vaePath: img.imgVaePath ?? '', clipPath: img.imgClipPath ?? '', loraFiles: lf,
       orient: img.imgOrientSel ?? '', mp: img.imgMpSel ?? '', customOn: tf(img.imgCustomOn),
@@ -2242,7 +2305,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
   }
   function activeImgMode(){ return ($('#imgModes .seg.active')?.dataset.mode) || 't2i'; }
   function cfgValuesObj(c){
-    return { imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgRatioSel:c.ratio||'', imgSizeSel:c.size||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
+    return { imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgTitle:c.title||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgRatioSel:c.ratio||'', imgSizeSel:c.size||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
   }
   function flushCfgSave(mode){
     try{ fetch(API+'studio-config-set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({values:cfgValuesObj(collectCfg()),mode})}).catch(()=>{}); }catch(e){}
@@ -2288,7 +2351,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
     clearTimeout(pendingSyncTimer);
     pendingSyncTimer=setTimeout(()=>{
       const c=collectCfg();
-      const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', ') };
+      const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgTitle:c.title||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', ') };
       values.imgComfyRoot=c.comfyRoot||'';
       values.imgCanvasSrc=c.canvasSrc||'';
       values.imgRatioSel=c.ratio||'';
@@ -2308,7 +2371,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
     cfgTimer=setTimeout(()=>{
       if(cfgSwitching) return; // 切换模式期间不保存，等新配置加载完再恢复
       const c=collectCfg();
-      const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgRatioSel:c.ratio||'', imgSizeSel:c.size||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
+      const values={ imgPrompt:c.prompt||'', imgNeg:c.neg||'', imgTitle:c.title||'', imgOrientSel:c.orient||'', imgMpSel:c.mp||'', imgCustomOn:c.customOn?'true':'false', imgW:c.w||'', imgH:c.h||'', imgSteps:c.steps||'', imgCfg:c.cfg||'', imgSched:c.sched||'', imgSeed:c.seed||'', imgBatch:c.batch||'', imgFormat:c.format||'', imgTransparent:c.transparent?'true':'false', imgMode:c.mode||'', imgRefMode:c.refMode||'', imgChangeStrength:c.changeStrength||'', imgModelPreset:c.modelPreset||'', imgPythonPath:c.pythonPath||'', imgCheckpointPath:c.checkpointPath||'', imgVaePath:c.vaePath||'', imgClipPath:c.clipPath||'', loraFiles:(c.loraFiles||[]).join(', '), imgComfyRoot:c.comfyRoot||'', imgCanvasSrc:c.canvasSrc||'', imgRatioSel:c.ratio||'', imgSizeSel:c.size||'', imgCnId:c.cnId||'', imgCnName:c.cnName||'', imgCnStrength:c.cnStrength||'', imgRefIds: JSON.stringify(c.refIds||[]) };
       const mode=($('#imgModes .seg.active')?.dataset.mode)||'t2i';
       fetch(API+'studio-config-set',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({values,mode})}).catch(()=>{});
     },400);
@@ -2373,7 +2436,7 @@ const DEFAULT_NEG = '低分辨率，低画质，肢体畸形，手指畸形，�
 (function(){
   // 每页要采集的控件 id（只列有值的输入类控件，跳过按钮/展示控件）
   const FIELDS={
-    image:['imgComfyRoot','imgPrompt','imgNeg','imgOrientSel','imgMpSel','imgW','imgH','imgSteps','imgCfg','imgSched','imgSeed','imgBatch','imgFormat',
+    image:['imgComfyRoot','imgPrompt','imgTitle','imgNeg','imgOrientSel','imgMpSel','imgW','imgH','imgSteps','imgCfg','imgSched','imgSeed','imgBatch','imgFormat',
            'imgMode','imgPythonPath','imgCheckpointPath','imgVaePath','imgClipPath'],
     video:['vidPromptMode','vidPrompt','vidPromptFree','durRange','vidRes','vidSteps','vidSeed','vidPythonPath','vidModelPath',
            'vidLoraDir','vidNeg','vidSampler','vidCfg','crf','segN','shiftVideo','shiftAudio'],
@@ -3134,7 +3197,7 @@ async function renderImage(){
 
   // 随任务携带完整参数快照：完成后写入资产库侧车 JSON（缺一不可）
   payload.meta = {
-    imgComfyRoot: comfyRoot, imgSegMode: segMode, imgPrompt: prompt, imgNeg: payload.negative_prompt || '',
+    imgComfyRoot: comfyRoot, imgSegMode: segMode, imgTitle: ($('#imgTitle') && $('#imgTitle').value) || '', imgPrompt: prompt, imgNeg: payload.negative_prompt || '',
     imgOrientSel: ($('#imgOrientSel') && $('#imgOrientSel').value) || '',
     imgMpSel: ($('#imgMpSel') && $('#imgMpSel').value) || '',
     imgCustomOn: ($('#imgCustomOn') && $('#imgCustomOn').checked) ? 'true' : 'false',
