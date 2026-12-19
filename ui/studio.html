@@ -3028,21 +3028,29 @@ function renderStepsBox(jobs, want){
   const act = jobs.find(j => j && want.includes(j.id) && !['complete','failed','cancelled'].includes(j.status));
   if(!act){ box.hidden=true; box.innerHTML=''; return; }
   box.hidden=false;
-  const order=[['queued','排队等待'],['loading','加载模型'],['running','采样生成'],['saving','保存图片'],['complete','完成']];
-  let cur=0;
-  for(let i=0;i<order.length;i++){ if(act.status===order[i][0]){ cur=i; break; } }
-  if(act.status==='failed'||act.status==='cancelled') cur=-1;
+  // 单行横向滚动展示 8 个阶段；后端只回报 queued/running/saving，
+  // 文本编码与加载生图模型在采样开始时一并点亮（近似）
+  box.style.whiteSpace='nowrap'; box.style.overflowX='auto';
+  const sampling = !!(act.sampling_steps || act.step);
+  let cur;
+  if (act.status === 'queued') cur = 1;
+  else if (act.status === 'running' && !sampling) cur = 2;
+  else if (act.status === 'running' && sampling) cur = 5;
+  else if (act.status === 'saving') cur = 6;
+  else cur = 8;
+  const names = ['检查参数','POST提交','加载文本编码模型','文本编码','加载生图模型','采样 '+((act.step||0)+'/'+(act.sampling_steps||'?'))+'步','VAE编码','保存图片'];
   let html='';
-  order.forEach((o,i)=>{
-    if(cur<0){ html += (i===0?'✗ ':'○ ') + o[1] + ((i===0&&act.error)?'：'+act.error:'') + '<br>'; return; }
-    if(i<cur) html += '✓ ' + o[1] + '<br>';
-    else if(i===cur){
-      let extra='';
-      if(o[0]==='running'){ const st=act.sampling_steps?((act.step||0)+'/'+act.sampling_steps):''; extra = st ? ' 第 '+st+' 步' : (act.phase ? '（'+act.phase+'）' : ''); }
-      html += '▶ ' + o[1] + extra + '<br>';
-    } else html += '○ ' + o[1] + '<br>';
-  });
-  if(act.elapsed_seconds) html += '<span style="color:var(--text-3)">已用时 '+act.elapsed_seconds+'s</span>';
+  if (act.status === 'failed' || act.status === 'cancelled') {
+    html = '✗ 生成失败：' + (act.error || act.status);
+  } else {
+    for (let i = 0; i < 8; i++) {
+      if (i < cur) html += '✓ ' + names[i];
+      else if (i === cur) html += '▶ ' + names[i];
+      else html += '○ ' + names[i];
+      if (i < 7) html += ' → ';
+    }
+  }
+  if (act.elapsed_seconds) html += ' <span style="color:var(--text-3)">已用时 '+act.elapsed_seconds+'s</span>';
   box.innerHTML=html;
 }
 function pollImage(ids){
@@ -3079,14 +3087,9 @@ function pollImage(ids){
         return;
       }
       if (btn) {
-        const ph = jobs.find(j => j && want.includes(j.id) && (j.phase || j.step)) ;
-        if (ph) {
-          const p = ph.phase ? ph.phase + ' ' : '';
-          const st = ph.sampling_steps ? (ph.step || 0) + '/' + ph.sampling_steps : '';
-          btn.textContent = '生成中 ' + done.size + '/' + want.length + ' · ' + p + st;
-        } else {
-          btn.textContent = '生成中 ' + done.size + '/' + want.length;
-        }
+        // 停止按钮实时带张数：停止（正在生图 1/3）
+        if (btn.dataset.stop === '1') btn.textContent = '停止（正在生图 ' + done.size + '/' + want.length + '）';
+        else btn.textContent = '生成中 ' + done.size + '/' + want.length;
       }
       renderStepsBox(jobs, want);
       if (done.size >= want.length) {
