@@ -2416,33 +2416,34 @@ window.__stopFns = {};
 function armStop(btn, fn, label){ if(!btn) return; btn.dataset.origLabel = label || btn.dataset.origLabel || btn.textContent; btn.dataset.stop='1'; btn.disabled=false; btn.textContent='停止'; if(fn) window.__stopFns[btn.id]=fn; }
 function disarmStop(btn){ if(!btn) return; btn.dataset.stop=''; if(btn.dataset.origLabel) btn.textContent=btn.dataset.origLabel; delete window.__stopFns[btn.id]; }
 function stopClick(btn, fallback){ if(!btn) return; if(btn.dataset.stop==='1' && typeof window.__stopFns[btn.id]==='function'){ try{ window.__stopFns[btn.id](); }catch(e){} } else if(typeof fallback==='function') fallback(); }
-function stopImage(ids){
+async function stopImage(ids){
   clearInterval(imgPoll);
-  for (const id of (ids||[])) { try { api('action', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'cancel', id }) }); } catch {} }
-  const btn='#imgGo';
+  // 停止程序：先等后端取消回执，回执结束后才复位按钮
+  try { await Promise.all((ids||[]).map(id => api('action', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ action:'cancel', id }) }))); } catch {}
+  const btn=$('#imgGo');
   setStudioBusy(false);
   if(btn){ btn.dataset.selfRunning=''; disarmStop(btn); btn.disabled=false; btn.textContent='生成图像'; }
-  const bx='#imgStepsBox'; if(bx){ bx.hidden=true; bx.innerHTML=''; }
+  const bx=$('#imgStepsBox'); if(bx){ bx.hidden=true; bx.innerHTML=''; }
 }
 function stopVideo(){
   clearInterval(pollTimer);
-  const btn='#vidGo';
+  const btn=$('#vidGo');
   setStudioBusy(false);
   if(btn){ btn.dataset.selfRunning=''; disarmStop(btn); btn.disabled=false; btn.textContent='生成视频'; }
 }
 function stopMusic(){
   clearInterval(musPoll);
-  const btn='#musGo';
+  const btn=$('#musGo');
   setStudioBusy(false);
   if(btn){ disarmStop(btn); btn.disabled=false; btn.textContent='生成音乐'; }
-  const ph='#musPlaceholder'; if(ph) ph.textContent='已停止';
+  const ph=$('#musPlaceholder'); if(ph) ph.textContent='已停止';
 }
 function stopVoice(){
   window.__voiceStopped = true;
-  const btn='#voiceGo';
+  const btn=$('#voiceGo');
   setStudioBusy(false);
   if(btn){ disarmStop(btn); btn.disabled=false; btn.textContent='生成语音'; }
-  const ph='#voicePlaceholder'; if(ph) ph.textContent='已停止';
+  const ph=$('#voicePlaceholder'); if(ph) ph.textContent='已停止';
 }
 function switchPanel(name){
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.panel === name));
