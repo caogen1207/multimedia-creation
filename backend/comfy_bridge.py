@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.request
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -174,10 +175,17 @@ def main():
                 loras.append({"sha": h, "scale": scale})
             p["loras"] = loras
         g = qw.graph(p)
-        res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": "dsh-studio"})
-        pid = res["prompt_id"]
+        # 等 ComfyUI 端口就绪再提交（冷启动/空闲卸载竞态），最多 60 秒
+        for _ in range(30):
+            try:
+                http_json(a.comfy + "/system_stats", timeout=3)
+                break
+            except Exception:
+                time.sleep(2)
         stop_evt = threading.Event()
         start_phase_watcher(folder, job, a.comfy, stop_evt, g)
+        res = http_json(a.comfy + "/prompt", {"prompt": g, "client_id": "dsh-studio"})
+        pid = res["prompt_id"]
         deadline = time.time() + 1200
         entry = None
         while time.time() < deadline:
