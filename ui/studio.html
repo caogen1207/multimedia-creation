@@ -2973,7 +2973,6 @@ async function renderImage(){
 
 let jobsCache = [], revision = null;
 
-function pollImage(ids){
 /* 生成步骤显示：排队→加载模型→采样第n/m步→保存图片→完成 */
 function renderStepsBox(jobs, want){
   const box=$('#imgStepsBox'); if(!box) return;
