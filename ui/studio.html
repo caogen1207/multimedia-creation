@@ -2867,7 +2867,8 @@ async function renderImage(){
     checkpoint_path: ckP,
     vae_path: vaeP,
     text_encoder_path: clipP,
-    model: 'qwen-image-2.1'
+    model: 'qwen-image-2.1',
+    imgSegMode: segMode
   };
   if ($('#imgTransparent') && $('#imgTransparent').checked) payload.transparent = true;
   // 参考方式：变体=variation（配变化幅度）；编辑=edit（指令编辑，denoise 1.0）。
