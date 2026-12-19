@@ -156,7 +156,7 @@ details.adv .field:last-child{margin-bottom:0}
 .mock{border-radius:12px;border:1px solid rgba(255,255,255,.07);box-shadow:0 28px 70px rgba(0,0,0,.55);position:relative;overflow:hidden;transition:aspect-ratio .2s}
 .mock-img{width:100%;height:100%;max-width:none;background:linear-gradient(155deg,#1e2a44,#3b3462 38%,#6b4155 66%,#9a7345)}
 /* 图像预览：缩放平移只作用在内部 <img>，不碰容器/badge */
-.mock-img > img{transform-origin:center center;will-change:transform}
+.mock-img > img{transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 .mock-img.zoomable{cursor:grab}
 .mock-img.zoomable:active{cursor:grabbing}
 .mock-video{width:100%;height:100%;max-width:none;background:linear-gradient(150deg,#16243a,#2d2f5e 42%,#553060 70%,#7a4a3c)}
@@ -3472,8 +3472,10 @@ async function showImage(job){
   if (old) old.remove();
   const img = document.createElement('img');
   img.src = src;
-  img.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000';
+  img.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000;user-select:none;-webkit-user-select:none;-webkit-user-drag:none';
   img.alt = '';
+  img.draggable = false;
+  img.title = '滚轮缩放 · 按住左键拖动平移';
   stage.appendChild(img);
   if (window.imgStageView && window.imgStageView.reset) window.imgStageView.reset();
 }
@@ -3484,6 +3486,7 @@ async function showImage(job){
   if (!stage) return;
   const MIN = 0.5, MAX = 5, STEP = 1.12;
   let scale = 1, tx = 0, ty = 0, drag = null;
+  let ctxMoved = false, ctxSuppress = false;
   function target(){ return stage.querySelector(':scope > img'); }
   function clamp(){
     const im = target();
@@ -3520,24 +3523,36 @@ async function showImage(job){
     scale = next;
     apply();
   }, { passive: false });
+  // 鼠标左键/中键/右键按住都能平移（放大后有效；未放大时图像完整可见无需平移）
+  stage.addEventListener('dragstart', e => { if (target()) e.preventDefault(); });
+  stage.addEventListener('contextmenu', e => {
+    if (ctxSuppress) { e.preventDefault(); ctxSuppress = false; }
+  });
   stage.addEventListener('pointerdown', e => {
-    if (scale <= 1 || !target() || e.button !== 0) return;
-    drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+    if (!target()) return;
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+    if (e.button === 1) e.preventDefault();
+    if (e.button === 2) { ctxMoved = false; ctxSuppress = false; }
+    drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, btn: e.button };
     try { stage.setPointerCapture(e.pointerId); } catch (_) {}
   });
   stage.addEventListener('pointermove', e => {
     if (!drag) return;
-    tx = drag.tx + (e.clientX - drag.x);
-    ty = drag.ty + (e.clientY - drag.y);
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (drag.btn === 2 && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) { ctxMoved = true; ctxSuppress = true; }
+    tx = drag.tx + dx;
+    ty = drag.ty + dy;
     apply();
   });
   function endDrag(){
     if (!drag) return;
+    if (drag.btn === 2 && !ctxMoved) ctxSuppress = false;
     drag = null;
     apply();
   }
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
   stage.addEventListener('dblclick', reset);
   const resetBtn = document.getElementById('imgZoomReset');
   if (resetBtn) resetBtn.addEventListener('click', reset);
@@ -5013,7 +5028,8 @@ loadLoras();
   }
   stageEl.addEventListener('pointerdown', function(e){
     if (!ready) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+    if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2)) e.preventDefault();
     try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) {
@@ -5081,6 +5097,7 @@ loadLoras();
   stageEl.addEventListener('pointercancel', endPointer);
 
   /* ---------- 双击切换 适应窗口 / 原始比例 ---------- */
+  stageEl.addEventListener('contextmenu', function(e){ if (ready) e.preventDefault(); });
   stageEl.addEventListener('dblclick', function(e){
     e.preventDefault();
     if (!ready) return;
