@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频生成页 · 重设计原型（照抄生图页风格）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0e;--panel:#121218;--panel-2:#17171f;--panel-3:#1d1d27;
+  --border:#25252f;--border-2:#30303d;
+  --text:#e8e8ef;--text-2:#9a9aa8;--text-3:#5e5e6d;
+  --accent:#4f7cff;--accent-soft:rgba(79,124,255,.14);
+  --ok:#3ddc97;--warn:#ffb340;--danger:#ff6b6b;
+  --side-w:384px;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#2c2c38;border-radius:5px;border:2px solid var(--panel)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- 顶栏（与生图页一致） ---------- */
+.topbar{display:flex;align-items:center;gap:24px;height:56px;padding:0 18px;border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);display:grid;place-items:center;font-size:13px;color:#fff}
+.brand-name{font-size:13px;font-weight:600;letter-spacing:.2px}
+.brand-sub{font-size:11px;color:var(--text-3)}
+.tabs{display:flex;gap:2px;background:var(--panel-3);padding:3px;border-radius:9px}
+.tab{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12.5px;padding:6px 16px;border-radius:7px;cursor:pointer;transition:.15s}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.topbar-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);background:var(--panel-3);border:1px solid var(--border);padding:5px 10px;border-radius:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex-shrink:0}
+.dot.ok{background:var(--ok);box-shadow:0 0 6px rgba(61,220,151,.6)}
+.proto-note{display:flex;align-items:center;gap:10px;padding:6px 18px;font-size:11.5px;color:var(--text-3);background:var(--panel-2);border-bottom:1px solid var(--border)}
+.proto-note b{color:#a8bdff}
+
+/* ---------- 布局（与生图页一致） ---------- */
+.app{flex:1;display:flex;min-height:0}
+.workspace{flex:1;display:flex;min-height:0}
+.sidebar{width:var(--side-w);flex-shrink:0;border-right:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.side-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 16px 20px}
+.side-foot{padding:12px 16px 14px;border-top:1px solid var(--border);background:var(--panel);flex-shrink:0;position:relative}
+.side-foot::before{content:"";position:absolute;left:0;right:0;top:-28px;height:28px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none}
+.stage{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+
+/* ---------- 控件（与生图页一致） ---------- */
+.seg-mode{display:flex;flex-wrap:nowrap;gap:2px;background:var(--panel-3);padding:3px;border-radius:9px;margin-bottom:16px;min-height:32px;align-items:stretch}
+.seg-mode>.seg{flex:1 1 0;min-width:0;min-height:26px;display:inline-flex;align-items:center;justify-content:center}
+.seg{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12px;padding:7px 4px;line-height:1.2;border-radius:7px;cursor:pointer;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg:hover{color:var(--text)}
+.seg.active{background:var(--accent);color:#fff;font-weight:500}
+
+.field{margin-bottom:14px}
+.field>label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:6px;min-height:17px}
+.hint{display:none}
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--panel-3);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;font-size:12.5px;padding:9px 10px;outline:0;transition:.15s}
+textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{resize:vertical;line-height:1.55;min-height:76px}
+input[type=number]{font-variant-numeric:tabular-nums}
+.wrap-select{position:relative}
+.wrap-select select{appearance:none;padding-right:28px;cursor:pointer}
+.wrap-select::after{content:"";position:absolute;right:11px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--text-3);border-bottom:1.5px solid var(--text-3);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.slider-row{display:flex;align-items:center;gap:10px}
+.slider-row input[type=range]{flex:1;min-width:0}
+.slider-row .val{min-width:64px;height:28px;line-height:26px;text-align:center;font-variant-numeric:tabular-nums;font-size:12px;color:var(--text);background:var(--panel-3);border:1px solid var(--border);border-radius:6px;flex-shrink:0;padding:0 4px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;outline:0;cursor:pointer;padding:0;
+  background:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--p,50%),#2a2a34 var(--p,50%),#2a2a34 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(79,124,255,.28);cursor:pointer}
+input[type=range]:disabled{opacity:.4;cursor:default}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2>*{min-width:0}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.row3>*{min-width:0}
+.seed-row{display:grid;grid-template-columns:1fr 68px;gap:8px;align-items:stretch}
+.seed-row input{height:36px}
+.btn-mini{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);font:inherit;font-size:12px;border-radius:8px;cursor:pointer;transition:.15s;height:36px}
+.btn-mini:hover{border-color:var(--accent);color:#a8bdff;background:var(--accent-soft)}
+.btn-mini:disabled{opacity:.4;cursor:default}
+.switch{position:relative;display:inline-block;width:40px;height:22px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0;position:absolute;margin:0}
+.switch-slider{position:absolute;cursor:pointer;inset:0;background:#3a3f4b;border-radius:22px;transition:background .2s}
+.switch-slider:before{content:"";position:absolute;height:16px;width:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s}
+.switch input:checked+.switch-slider{background:var(--accent)}
+.switch input:checked+.switch-slider:before{transform:translateX(18px)}
+.lbl-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+
+.btn-primary{width:100%;border:0;border-radius:9px;padding:11px;font:inherit;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#4f7cff,#6d5cf6);cursor:pointer;transition:.15s;letter-spacing:.3px}
+.btn-primary:hover{filter:brightness(1.12)}
+.btn-primary.stop{background:linear-gradient(135deg,#8a3b3b,#b04a44)}
+.icon-btn{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:12px;display:grid;place-items:center;transition:.15s}
+.icon-btn:hover{color:var(--text);border-color:var(--border-2)}
+.icon-btn.wide{width:auto;padding:0 10px}
+
+/* ---------- 卡片（与生图页一致） ---------- */
+.fcard{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px}
+.fcard>h3{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;font-weight:600;color:var(--text-2)}
+.fcard.accent{border-color:var(--border-2)}
+.fcard.accent>h3{color:#a8bdff;background:var(--accent-soft);margin:-12px -12px 10px;padding:9px 12px;border-bottom:1px solid var(--border);border-radius:10px 10px 0 0}
+.fcard .row{display:flex;gap:6px;align-items:center;margin-top:8px}
+.fcard .row>label{flex:none;width:80px;font-size:11.5px;color:var(--text-2)}
+.fcard .row>input[type=text]{flex:1;min-width:0}
+.fcard[hidden]{display:none}
+.submode{font-size:11px;color:#a8bdff;background:var(--accent-soft);border:1px solid rgba(79,124,255,.28);border-radius:6px;padding:1px 7px;font-weight:500}
+/* 路径框（与生图页一致：只显示文件名，悬停看全路径） */
+.pathcell{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.pathcell>input[type=text]{flex:1;min-width:0;color:transparent;caret-color:var(--text);background:transparent}
+.pathcell>.pathview{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--panel-3);border:1px solid var(--border);border-radius:6px;z-index:2}
+.pathcell>.pathview:hover{border-color:var(--border-2);background:var(--panel-2)}
+.pathcell>.pathview .pathpopup{display:none;position:absolute;top:calc(100% + 4px);left:0;min-width:240px;max-width:min(560px,80vw);padding:7px 9px;background:var(--panel);border:1px solid var(--border-2);border-radius:7px;box-shadow:0 8px 22px rgba(0,0,0,.5);color:var(--text);font-size:11px;line-height:1.5;white-space:normal;word-break:break-all;z-index:60}
+.pathcell>.pathview:hover .pathpopup{display:block}
+/* 视频页也照抄生图页：参数名与值同一行、隐藏小标签与脚注 */
+#panel-video .field{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+#panel-video .field>label{flex:0 0 92px;margin-bottom:0;font-size:11.5px}
+#panel-video .field>.slider-row,#panel-video .field>.wrap-select,#panel-video .field>.seed-row,#panel-video .field>.lbl-row{flex:1;min-width:0}
+#panel-video .row2>div,#panel-video .row3>div{display:flex;align-items:center;gap:8px}
+#panel-video .row2>div>label,#panel-video .row3>div>label{margin-bottom:0;flex:none;font-size:11.5px}
+#panel-video .row2 .wrap-select,#panel-video .row3 .wrap-select{flex:1;min-width:0}
+#panel-video .foot-note{display:none!important}
+#panel-video #vidResActual{display:block!important}
+
+/* ---------- 素材（照抄 ref-grid / ref-tile / ref-add） ---------- */
+.ref-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.ref-tile{position:relative;aspect-ratio:1;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#000}
+.ref-tile .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;color:#4b5566}
+.ref-tile .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);color:#fff;font-size:10px;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ref-tile .ref-idx{position:absolute;top:3px;left:3px;background:rgba(0,0,0,.72);color:#fff;font-size:10px;padding:1px 5px;border-radius:5px;z-index:2}
+.ref-tile .ref-del,.ref-tile .ref-replace{position:absolute;top:3px;width:20px;height:20px;border:0;border-radius:5px;background:rgba(0,0,0,.62);color:#fff;font-size:13px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.ref-tile .ref-del{right:3px}
+.ref-tile .ref-replace{right:27px}
+.ref-tile.dragging{opacity:.45;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),0 8px 20px rgba(0,0,0,.5);z-index:4}
+.ref-tile.drop-before{box-shadow:inset 4px 0 0 var(--accent),inset 0 0 0 1px var(--accent)}
+.ref-tile.drop-after{box-shadow:inset -4px 0 0 var(--accent),inset 0 0 0 1px var(--accent)}
+.ref-tile.set{border-color:rgba(61,220,151,.5)}
+.ref-tile .kind{position:absolute;bottom:18px;left:3px;font-size:10px;color:#cfd4e6;background:rgba(0,0,0,.6);border-radius:5px;padding:1px 5px}
+.ref-add{aspect-ratio:1;border:1px dashed var(--border-2);border-radius:8px;background:rgba(255,255,255,.02);color:var(--text-2);font-size:30px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;position:relative}
+.ref-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ref-add small{position:absolute;bottom:6px;left:0;right:0;font-size:10px;color:var(--text-3);text-align:center}
+.usage{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.usage button{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);font:inherit;font-size:11px;border-radius:14px;padding:3px 10px;cursor:pointer}
+.usage button:hover{border-color:var(--accent);color:#a8bdff;background:var(--accent-soft)}
+.bindline{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:11.5px;color:var(--text-2)}
+.bindline .wrap-select{flex:1;min-width:0}
+
+/* ---------- 提示词案例（照抄 tpl-* ） ---------- */
+.prompt-wrap{position:relative}
+.tpl-box{position:absolute;top:6px;right:6px;z-index:5}
+.tpl-icon{width:26px;height:26px;border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);border-radius:6px;cursor:pointer;font-size:13px;display:grid;place-items:center;padding:0}
+.tpl-icon:hover{color:var(--accent);border-color:var(--accent)}
+.tpl-menu{display:none;position:absolute;top:30px;right:0;width:330px;max-width:calc(100vw - 24px);background:var(--panel-2);border:1px solid var(--border-2);border-radius:10px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.45);z-index:50;flex-direction:column}
+.tpl-box.open .tpl-menu{display:flex}
+.tpl-head{display:flex;justify-content:space-between;gap:8px;padding:4px 8px 6px;font-size:11px;color:var(--text-3)}
+.tpl-list{overflow:auto;max-height:40vh;display:flex;flex-direction:column;gap:2px}
+.tpl-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer}
+.tpl-item:hover{background:var(--accent-soft)}
+.tpl-thumb{flex:none;width:52px;height:52px;border-radius:6px;overflow:hidden;border:1px solid var(--border);display:grid;place-items:center;background:var(--panel-3);font-size:18px}
+.tpl-meta{flex:1;min-width:0}
+.tpl-title{font-size:12px;color:var(--text-2)}
+.tpl-desc{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tpl-note{padding:5px 8px;font-size:10.5px;line-height:1.45;color:var(--text-3);border-top:1px solid var(--border);margin-top:4px}
+.sf-head{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2);margin-bottom:4px}
+.sf-key{font-family:ui-monospace,monospace;color:var(--text-3);font-size:10px}
+.sf-box{border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02);padding:9px;margin-bottom:8px}
+.sf-box textarea{min-height:46px;font-size:12px}
+
+/* ---------- 舞台（与生图页一致） ---------- */
+.stage-toolbar{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-2);flex-shrink:0}
+.spacer{flex:1}
+.tag{font-size:11px;padding:3px 8px;border-radius:6px;background:var(--accent-soft);color:#a8bdff;border:1px solid rgba(79,124,255,.28);white-space:nowrap}
+.stage-canvas{flex:1;position:relative;display:block;overflow:hidden;padding:16px;min-height:0;
+  background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);
+  background-size:34px 34px}
+.mock{border-radius:12px;border:1px solid rgba(255,255,255,.07);box-shadow:0 28px 70px rgba(0,0,0,.55);position:relative;overflow:hidden;width:100%;height:100%}
+.mock-video{background:linear-gradient(150deg,#16243a,#2d2f5e 42%,#553060 70%,#7a4a3c)}
+.mock::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.12),transparent 55%)}
+.mock .badge{position:absolute;left:10px;top:10px;z-index:2;font-size:10.5px;padding:3px 7px;border-radius:5px;background:rgba(0,0,0,.45);color:#cfd4e6;font-variant-numeric:tabular-nums}
+.mock .play{position:absolute;inset:0;display:grid;place-items:center;z-index:2}
+.mock .play span{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;color:#fff;font-size:16px;padding-left:3px}
+.mock .runbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:none;flex-direction:column;gap:6px}
+.mock .runbar.on{display:flex}
+.runbar .rl{font-size:11.5px;color:#cfd4e6;text-shadow:0 1px 2px #000}
+.runbar .rtrack{display:flex;gap:4px;flex-wrap:wrap;line-height:1}
+.runbar .rpill{display:flex;align-items:center;gap:5px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:2px 7px;font-size:10.5px;color:#cfd4e6}
+.runbar .rdot{width:7px;height:7px;border-radius:50%;background:#4b5566}
+.runbar .rdot.done{background:var(--ok)}
+.runbar .rdot.run{background:var(--warn);box-shadow:0 0 0 3px rgba(255,179,64,.22)}
+.runbar .rdot.fail{background:var(--danger)}
+.runbar .rprog{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.runbar .rprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f7cff,#8b5cf6)}
+.stage-info{height:36px;display:flex;align-items:center;gap:18px;padding:0 16px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums;flex-shrink:0;overflow:hidden;white-space:nowrap}
+.stage-info b{color:var(--text-2);font-weight:500}
+.ops{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--border);background:var(--panel);flex-shrink:0}
+.ops[hidden]{display:none}
+.ops button{border:1px solid var(--border);background:var(--panel-3);color:var(--text-2);font:inherit;font-size:11.5px;border-radius:7px;padding:5px 10px;cursor:pointer}
+.ops button:hover{border-color:var(--accent);color:#a8bdff;background:var(--accent-soft)}
+
+/* ---------- 分镜时间线（照抄 timeline） ---------- */
+.timeline{border-top:1px solid var(--border);background:var(--panel);padding:10px 16px 14px;flex-shrink:0}
+.tl-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tl-track{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tl-shot{flex-shrink:0;width:112px;height:62px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel-3);position:relative;display:grid;place-items:center;font-size:10.5px;color:var(--text-3);cursor:pointer;transition:.15s}
+.tl-shot:hover{border-color:var(--accent)}
+.tl-shot.done{border-color:rgba(61,220,151,.4);background:linear-gradient(150deg,rgba(61,220,151,.12),rgba(61,220,151,.02))}
+.tl-shot.done .lbl{color:#8fe8c4}
+.tl-shot.running{border-color:rgba(255,179,64,.45);background:rgba(255,179,64,.07)}
+.tl-shot.running .lbl{color:var(--warn)}
+.tl-shot.stopped{border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.06)}
+.tl-shot.stopped .lbl{color:#ff9a9a}
+.tl-shot .idx{position:absolute;top:4px;left:7px;font-size:10px;color:var(--text-2)}
+.tl-shot .dur{position:absolute;bottom:4px;right:7px;font-size:10px;color:var(--text-3)}
+.tl-add{flex-shrink:0;width:46px;height:62px;border-radius:8px;border:1px dashed var(--border-2);background:transparent;color:var(--text-3);cursor:pointer;font-size:17px}
+.tl-add:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ---------- 侧栏实时步骤（照抄 #imgStepsBox 位置） ---------- */
+#vidStepsBox{font-size:11px;line-height:1.8;color:var(--text-2);text-align:left}
+#vidStepsBox[hidden]{display:none}
+#vidStepsBox .st-main{color:var(--text)}
+#vidStepsBox .st-dots{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px}
+#vidStepsBox .st-pill{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--text-3);background:var(--panel-3);border:1px solid var(--border);border-radius:10px;padding:1px 6px}
+#vidStepsBox .st-pill i{width:6px;height:6px;border-radius:50%;background:#4b5566}
+#vidStepsBox .st-pill.done i{background:var(--ok)}
+#vidStepsBox .st-pill.run i{background:var(--warn)}
+#vidStepsBox .st-pill.fail i{background:var(--danger)}
+
+/* ---------- 悬停说明（照抄 hover-tip） ---------- */
+.hover-tip{position:fixed;z-index:500;max-width:420px;max-height:320px;overflow:auto;background:rgba(10,12,18,.95);border:1px solid var(--border-2);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;color:#e6edf3;pointer-events:none;white-space:pre-wrap;word-break:break-word;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.hover-tip[hidden]{display:none}
+.hover-tip .tt-h{font-weight:700;color:#fff;margin:2px 0 4px}
+.studio-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);background:rgba(20,22,28,.92);color:#fff;font-size:12px;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:9999;max-width:calc(100vw - 32px);text-align:center}
+.studio-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◆</div>
+    <div>
+      <div class="brand-name">多模态创作</div>
+      <div class="brand-sub">视频生成页 · 重设计原型</div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab" data-panel="image">图像生成</button>
+    <button class="tab active" data-panel="video">视频生成</button>
+    <button class="tab" data-panel="music">音乐生成</button>
+    <button class="tab" data-panel="voice">语音合成</button>
+  </nav>
+  <div class="topbar-right">
+    <span class="pill"><span class="dot ok"></span>tela v0.4.27</span>
+    <span class="pill">RTX 2080 Ti · 显存 20.6GB 可用</span>
+    <button type="button" class="icon-btn wide" id="doctorBtn" title="引擎体检">🩺</button>
+    <button type="button" class="icon-btn" id="assetLibBtn" title="资产库">📁</button>
+    <button type="button" class="icon-btn" id="unloadModelBtn" title="卸载模型（释放显存）">⏏</button>
+  </div>
+</header>
+
+<div class="proto-note"><b>原型预览</b>：界面与交互是真实可点的；「生成视频」是模拟过程，不调用 tela、不占显存。样式照抄生图页（同配色、同卡片、同行式）。</div>
+
+<main class="app">
+
+  <!-- ================= 视频页 ================= -->
+  <section class="workspace" id="panel-video">
+    <aside class="sidebar">
+      <div class="side-scroll">
+
+        <div class="seg-mode" id="vidModes">
+          <button class="seg active" data-mode="t2v" data-tip="**文生视频**&#10;- 只用文字描述生成，不用素材&#10;- 引擎走 FL2VA，最快，适合先试创意">文生视频</button>
+          <button class="seg" data-mode="frame" data-tip="**首尾帧**&#10;- 放首帧 = 首帧模式（让这张图动起来）&#10;- 只放尾帧 = 尾帧模式（结尾收到这张画面）&#10;- 两个都放 = 首尾帧模式（补中间过程，做 A→B 转场）&#10;- 系统自动判断你放的是哪种，不用另选模式">首尾帧</button>
+          <button class="seg" data-mode="ref" data-tip="**多图参考**&#10;- 人物图／物体图／场景图 ＋ 动作参考视频 ＋ 音色参考&#10;- 人物替换、照着一段视频的动作、换背景、多人对话都走这里&#10;- 引擎走 Ref2VA，必须用质量档">多图参考</button>
+        </div>
+
+        <!-- 提示词 -->
+        <div class="fcard">
+          <h3><span id="vidPromptLabel">提示词</span> <span class="hint">H3 官方格式</span></h3>
+          <div class="prompt-wrap">
+            <div class="tpl-box" id="promptCaseBox" title="提示词案例（点击展开）">
+              <button type="button" class="tpl-icon" id="promptCaseBtn">❖</button>
+              <div class="tpl-menu" id="promptCaseMenu">
+                <div class="tpl-head"><span id="tplModeName">文生视频</span><span>点一条直接填入</span></div>
+                <div class="tpl-list" id="tplList"></div>
+                <div class="tpl-note">提示词要写英文（模型只认英文）。三段是 H3 官方要求的固定格式，缺一段就容易出乱子。</div>
+              </div>
+            </div>
+            <div class="sf-box">
+              <div class="sf-head"><span>画面整合描述</span><span class="sf-key">integrated_multimodal_description</span></div>
+              <textarea id="vidVisual" placeholder="The woman from <Picture 1> lifts an espresso cup at a sunlit cafe, a slow subtle dolly-in."></textarea>
+            </div>
+            <div class="sf-box">
+              <div class="sf-head"><span>环境声音</span><span class="sf-key">overall_soundscape</span></div>
+              <textarea id="vidSound" style="min-height:40px" placeholder="soft street chatter, porcelain clink, distant traffic hum"></textarea>
+            </div>
+            <div class="sf-box">
+              <div class="sf-head"><span>配乐</span><span class="sf-key">non_diegetic_music</span></div>
+              <textarea id="vidMusic" style="min-height:36px" placeholder="N/A"></textarea>
+            </div>
+            <div class="sf-box">
+              <div class="sf-head"><span>台词（谁说什么、用哪条音色）</span><span class="sf-key">dialogue</span></div>
+              <textarea id="vidDialog" style="min-height:40px" placeholder='Speaker 1 (voice from <Audio 1>): "再来一杯。"'></textarea>
+            </div>
+            <div class="sf-box" style="margin-bottom:0">
+              <div class="sf-head"><span>画面内文字（要出现在画面里的字）</span><span class="sf-key">on_screen_text</span></div>
+              <input type="text" id="vidOnScreen" placeholder='ON SCREEN: "OPEN 24H"'>
+            </div>
+          </div>
+          <div class="row3" style="margin-top:10px">
+            <div><label>镜头</label><div class="wrap-select"><select id="vidCamMove">
+              <option value="">不指定</option><option value="dolly-in">推近</option><option value="dolly-out">拉远</option>
+              <option value="truck">横移</option><option value="orbit">环绕</option><option value="pan">摇镜</option>
+              <option value="tilt">俯仰</option><option value="follow">跟拍</option><option value="handheld">手持</option><option value="locked">固定</option>
+            </select></div></div>
+            <div><label>幅度</label><div class="wrap-select"><select id="vidCamAmp"><option value="subtle">轻微</option><option value="gentle">中等</option><option value="strong">强烈</option></select></div></div>
+            <div><label>速度</label><div class="wrap-select"><select id="vidCamSpeed"><option value="slow">慢</option><option value="steady">常</option><option value="fast">快</option></select></div></div>
+          </div>
+          <button class="btn-mini" id="vidCamApply" style="margin-top:8px;height:30px;font-size:11.5px">把镜头词加进画面描述</button>
+        </div>
+
+        <!-- 关键帧（首尾帧模式） -->
+        <div class="fcard" id="frameCard" hidden>
+          <h3>关键帧 <span class="submode" id="frameSubmode">还没选帧</span></h3>
+          <div class="ref-grid">
+            <div class="ref-tile" id="slotFirst" data-tip="**首帧**&#10;视频的第 1 帧就是这张图：让它动起来。&#10;只放首帧＝首帧模式。">
+              <div class="ph">＋</div><div class="cap">首帧</div>
+            </div>
+            <div class="ref-tile" id="slotLast" data-tip="**尾帧**&#10;视频最后一帧收到这张图。&#10;只放尾帧＝尾帧模式；和首帧同时放＝首尾帧模式。">
+              <div class="ph">＋</div><div class="cap">尾帧</div>
+            </div>
+          </div>
+          <div class="bindline"><span style="flex:1;font-size:11px;color:var(--text-3)">放哪一格就是哪种模式，系统自动认，不用另选。</span></div>
+        </div>
+
+        <!-- 参考素材（多图参考） -->
+        <div class="fcard" id="refCard" hidden>
+          <h3>参考素材 <span class="submode" id="refCount">0 张</span></h3>
+          <div class="ref-grid" id="refGrid"></div>
+          <div class="bindline">
+            <span>继承程度</span>
+            <div class="wrap-select"><select id="refBind">
+              <option value="强">强 · 尽量贴原图</option>
+              <option value="中" selected>中 · 平衡</option>
+              <option value="弱">弱 · 更自由</option>
+            </select></div>
+          </div>
+          <div class="usage" id="usageChips"></div>
+        </div>
+
+        <!-- 时长与画幅 -->
+        <div class="fcard">
+          <h3>画布</h3>
+          <div class="field">
+            <label>时长</label>
+            <div class="slider-row"><input type="range" id="vidDur" min="1" max="15" value="5"><span class="val" id="vidDurVal">5 秒</span></div>
+          </div>
+          <div class="row2">
+            <div><label>方向</label><div class="wrap-select"><select id="vidOrient">
+              <option value="landscape">横屏</option><option value="portrait">竖屏</option><option value="square">方形</option>
+            </select></div></div>
+            <div><label>清晰度</label><div class="wrap-select"><select id="vidSize">
+              <option value="480">480 · 640×384</option>
+              <option value="768">768 · 1312×736</option>
+            </select></div></div>
+          </div>
+          <div class="foot-note" id="vidResActual" style="margin-top:8px;font-size:11px;color:var(--text-3);text-align:left"></div>
+        </div>
+
+        <!-- 采样与输出 -->
+        <div class="fcard accent">
+          <div style="display:flex;align-items:center;gap:10px;margin:-12px -12px 10px;padding:9px 12px;border-bottom:1px solid var(--border)">
+            <h3 style="margin:0;color:#a8bdff">采样与输出</h3>
+            <span style="flex:1"></span>
+            <div class="wrap-select" style="width:auto;min-width:172px">
+              <select id="vidPreset">
+                <option value="fast480">极速 480 · 6步最省时间</option>
+                <option value="fast768">极速 768 · 6步</option>
+                <option value="quality480">均衡 480 · 12步</option>
+                <option value="quality768">高质量 768 · 20步</option>
+                <option value="custom">自定义 · 手选参数</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>速度模式</label>
+            <div class="wrap-select"><select id="vidSpeed" data-tip="**引擎加速**&#10;调高（最快）：省约 40% 时间，极细纹理可能略糊。&#10;最稳：全关，用来比对画质、调参。">
+              <option value="max">最快（稀疏注意力＋步缓存）</option>
+              <option value="balanced" selected>均衡（只开稀疏注意力）</option>
+              <option value="safe">最稳（全关，比画质）</option>
+            </select></div>
+          </div>
+          <div class="field">
+            <label>精度显存</label>
+            <div class="wrap-select"><select id="vidQuant" data-tip="**精度／显存**&#10;INT8：最快，但显存吃得多（480 约 14GB、768 约 19GB）。&#10;INT4：省一半显存（480 约 8GB、768 约 12GB），稍慢。&#10;内存流：显卡被别的东西占满时的救命档，最慢。">
+              <option value="auto" selected>自动（按你显存挑）</option>
+              <option value="int8">INT8 · 最快</option>
+              <option value="int4">INT4 · 省显存</option>
+              <option value="stream">INT4＋内存流 · 显卡紧张</option>
+            </select></div>
+          </div>
+          <div class="field">
+            <label>采样步数</label>
+            <div class="slider-row"><input type="range" id="vidSteps" min="6" max="30" value="6" disabled><span class="val" id="vidStepsVal">6 步</span></div>
+          </div>
+          <div class="field" id="vidSamplerField">
+            <label>采样器</label>
+            <div class="wrap-select"><select id="vidSampler"><option value="euler">euler · 通用</option><option value="lcm">lcm · 步数少</option><option value="piflow">piflow</option></select></div>
+          </div>
+          <div class="row2" id="vidShiftRow">
+            <div><label>画面</label><div class="wrap-select"><select id="vidShiftV"><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div></div>
+            <div><label>声音</label><div class="wrap-select"><select id="vidShiftA"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div></div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label>引导强度</label>
+            <div class="slider-row"><input type="range" id="vidCfg" min="1" max="10" step="0.1" value="1"><span class="val" id="vidCfgVal">1.0</span></div>
+          </div>
+          <div class="field">
+            <label>种子</label>
+            <div class="seed-row"><input type="number" id="vidSeed" value="-1"><button class="btn-mini" id="vidSeedBtn">随机</button></div>
+          </div>
+          <div class="field">
+            <label>批量数量</label>
+            <div class="slider-row"><input type="range" id="vidBatch" min="1" max="8" value="1"><span class="val" id="vidBatchVal">1 条</span></div>
+          </div>
+          <div class="field">
+            <label>音轨</label>
+            <div class="wrap-select"><select id="vidAudio" data-tip="**音轨**&#10;AI 生成：模型自己出环境声与配音。&#10;沿用原声：用了动作参考视频时，保留它原来的声音。&#10;锁对白：指定音色文件，并把某几秒的台词锁死口型。">
+              <option value="generate">AI 生成环境声与配音</option>
+              <option value="forced">沿用参考视频原声</option>
+              <option value="lock">锁对白（指定音色＋秒数）</option>
+              <option value="none">静音</option>
+            </select></div>
+          </div>
+          <div class="field" id="vidLockField" hidden>
+            <label>对白秒数</label>
+            <div class="row2" style="flex:1">
+              <div><label>从</label><input type="number" id="vidLockFrom" value="0.4" step="0.1" min="0"></div>
+              <div><label>到</label><input type="number" id="vidLockTo" value="2.8" step="0.1" min="0"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>导出</label>
+            <div class="wrap-select"><select id="vidCodec"><option value="quality">默认画质编码（最稳）</option><option value="nvenc">显卡快速编码（省时间）</option></select></div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <div class="lbl-row">
+              <span style="font-size:11.5px;color:var(--text-2)">常驻引擎（连续生成不重载模型）</span>
+              <label class="switch"><input type="checkbox" id="vidWarm"><span class="switch-slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 模型与组件 -->
+        <div class="fcard">
+          <h3>模型与组件</h3>
+          <div class="row"><label>引擎</label><div class="pathcell"><input type="text" id="vidBinary" value="D:\tela\bin\tela.exe"><div class="pathview"><span class="pathname">tela.exe</span><span class="pathpopup">D:\tela\bin\tela.exe · v0.4.27 (abi v2) · 官方已发到 0.5.x，本机是社区 sm_75 构建</span></div></div><button type="button" class="icon-btn" title="选择 tela 可执行文件">📁</button></div>
+          <div class="row"><label>权重目录</label><div class="pathcell"><input type="text" id="vidModels" value="D:\AI\ComfyUI-aki-v3\ComfyUI\models"><div class="pathview"><span class="pathname">ComfyUI\models</span><span class="pathpopup">FL2VA／Ref2VA 各两个：INT4 11.0GB（在用）与 INT8 19.5GB（闲置）</span></div></div><button type="button" class="icon-btn" title="选择模型目录">📁</button></div>
+          <div class="row"><label>Python</label><div class="pathcell"><input type="text" id="vidPython" placeholder="python.exe 路径"><div class="pathview"><span class="pathname"></span><span class="pathpopup">tela 本体零 Python；这里只在需要外部工具时用</span></div></div><button type="button" class="icon-btn" title="选择 Python">📁</button></div>
+          <div class="row"><label>LoRA 目录</label><div class="pathcell"><input type="text" id="vidLoraDir" placeholder="可选"><div class="pathview"><span class="pathname"></span><span class="pathpopup">放加速／风格 LoRA（引擎自动识别 fold／branch 方式）</span></div></div><button type="button" class="icon-btn" title="选择 LoRA 目录">📁</button></div>
+          <div class="row"><label>输出目录</label><div class="pathcell"><input type="text" id="vidOut" value="D:\tela\out"><div class="pathview"><span class="pathname">tela\out</span><span class="pathpopup">D:\tela\out · 生成完自动进资产库</span></div></div><button type="button" class="icon-btn" title="选择输出目录">📁</button></div>
+        </div>
+
+      </div>
+
+      <div class="side-foot">
+        <button class="btn-primary" id="vidGo">生成视频</button>
+        <div id="vidStepsBox" hidden></div>
+        <div class="foot-note" id="vidFoot"></div>
+      </div>
+    </aside>
+
+    <div class="stage">
+      <div class="stage-toolbar">
+        <span>预览</span>
+        <span class="tag" id="vidTag">MiniMax H3 · FL2VA</span>
+        <span class="tag" id="vidModeTag">文生视频</span>
+        <span class="spacer"></span>
+        <select id="vidHistory" title="回看已生成的视频，不重新渲染" style="width:auto;background:var(--panel-3);border:1px solid var(--border);color:var(--text-2);border-radius:7px;padding:4px 8px;font-size:11.5px;max-width:250px">
+          <option value="">已有视频…</option>
+        </select>
+        <button class="icon-btn" id="vidLibBtn" title="视频库">🎬</button>
+        <button class="icon-btn" id="vidReload" title="重新渲染">⟲</button>
+        <button class="icon-btn" id="vidFull" title="全屏">⤢</button>
+      </div>
+
+      <div class="stage-canvas">
+        <div class="mock mock-video" id="vidMock">
+          <div class="badge" id="vidBadge">00:05 · 124 帧</div>
+          <div class="play" id="vidPlay"><span>▶</span></div>
+          <div class="runbar" id="vidRunbar">
+            <div class="rl" id="vidRunLine">准备中…</div>
+            <div class="rprog"><i id="vidRunProg"></i></div>
+            <div class="rtrack" id="vidRunTrack"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ops" id="vidOps" hidden>
+        <button data-o="again">🎲 同参数再抽一条</button>
+        <button data-o="copy">📋 复制提示词</button>
+        <button data-o="extend">⏭ 续接下一段</button>
+        <button data-o="frame">🖼 取当前帧去生图</button>
+        <button data-o="upscale">🔍 高清放大</button>
+        <button data-o="dl">⤓ 下载</button>
+      </div>
+
+      <div class="stage-info" id="vidInfo"></div>
+
+      <div class="timeline">
+        <div class="tl-head"><span>分镜时间线</span><span class="spacer"></span><span id="tlTotal"></span></div>
+        <div class="tl-track" id="tlTrack">
+          <button class="tl-add" id="tlAdd" title="续接下一段（引擎用 --extend 接在上一段后面）">＋</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="hover-tip" id="uiTip" hidden></div>
+<div class="studio-toast" id="studioToast"></div>
+
+<script>
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+/* ===== 小提示（同生图页 showToast） ===== */
+let __toastTimer = null;
+function showToast(msg){
+  const el = $('#studioToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(__toastTimer);
+  __toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+/* ===== 悬停说明（同生图页 hover-tip） ===== */
+(function(){
+  const tip = $('#uiTip');
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) return;
+    tip.textContent = t.dataset.tip.replace(/\\n/g, '\n').replace(/\*\*/g, '');
+    tip.hidden = false;
+    const r = t.getBoundingClientRect();
+    let left = r.left + r.width / 2 - 160;
+    left = Math.max(10, Math.min(left, window.innerWidth - 380));
+    tip.style.left = left + 'px';
+    tip.style.top = (r.bottom + 8) + 'px';
+  });
+  document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) tip.hidden = true; });
+})();
+
+function framesFor(sec){ return 5 + 17 * Math.ceil((sec * 24 - 5) / 17); }
+function fmtTime(sec){ const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); }
+
+/* ===== 模式（只有 3 个 tab） ===== */
+const MODES = {
+  t2v:   { tag:'文生视频', ckpt:'FL2VA', fmt:'T2VA',
+           tips:'只用文字，不用素材。出片最快。' },
+  frame: { tag:'首尾帧', ckpt:'FL2VA', fmt:'', /* 由首帧/尾帧自动决定 */
+           tips:'放首帧＝首帧模式；只放尾帧＝尾帧模式；两个都放＝首尾帧模式。' },
+  ref:   { tag:'多图参考', ckpt:'Ref2VA', fmt:'Ref2VA',
+           tips:'人物／物体／场景图 ＋ 动作视频 ＋ 音色。必须质量档。' }
+};
+let mode = 't2v';
+let frameSlot = { first: null, last: null };
+let refs = [
+  { id:1, kind:'image', name:'女主角·雨夜小巷.png' },
+  { id:2, kind:'image', name:'咖啡馆场景.png' },
+  { id:3, kind:'video', name:'动作参考·走位.mp4' },
+  { id:4, kind:'audio', name:'音色·女声.wav' }
+];
+let nextRefId = 5;
+
+function submode(){
+  if (frameSlot.first && frameSlot.last) return { key:'both', label:'首尾帧模式', fmt:'FL2VA' };
+  if (frameSlot.first) return { key:'first', label:'首帧模式', fmt:'I2VA' };
+  if (frameSlot.last) return { key:'last', label:'尾帧模式', fmt:'L2VA' };
+  return { key:'none', label:'还没选帧', fmt:'FL2VA' };
+}
+function activeFmt(){ return mode === 'frame' ? submode().fmt : MODES[mode].fmt; }
+
+function renderMode(){
+  $$('#vidModes .seg').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  $('#frameCard').hidden = mode !== 'frame';
+  $('#refCard').hidden = mode !== 'ref';
+  $('#vidModeTag').textContent = MODES[mode].tag;
+  if (mode === 'frame') {
+    const s = submode();
+    $('#frameSubmode').textContent = s.label;
+    $('#vidTag').textContent = 'MiniMax H3 · ' + s.fmt;
+  } else {
+    $('#vidTag').textContent = 'MiniMax H3 · ' + MODES[mode].ckpt;
+  }
+  renderUsage();
+  applyPresetLock();
+  recalc();
+}
+$$('#vidModes .seg').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; renderMode(); }));
+
+/* ===== 关键帧槽（首尾帧 tab） ===== */
+function renderSlots(){
+  [['first', '#slotFirst', '首帧'], ['last', '#slotLast', '尾帧']].forEach(([key, sel, label]) => {
+    const tile = $(sel);
+    const val = frameSlot[key];
+    tile.classList.toggle('set', Boolean(val));
+    tile.innerHTML = val
+      ? '<div class="ph" style="font-size:20px">🖼</div><span class="ref-idx">' + label + '</span><button class="ref-del" title="移除">−</button><div class="cap">' + val + '</div>'
+      : '<div class="ph">＋</div><div class="cap">' + label + '</div>';
+    tile.onclick = e => {
+      if (e.target.classList.contains('ref-del')) { frameSlot[key] = null; afterSlotChange('已移除' + label); return; }
+      frameSlot[key] = (key === 'first' ? '我选的首帧.png' : '我选的尾帧.png');
+      afterSlotChange(label + '已放上');
+    };
+  });
+  const s = submode();
+  $('#frameSubmode').textContent = s.label;
+  $('#vidTag').textContent = mode === 'frame' ? 'MiniMax H3 · ' + s.fmt : 'MiniMax H3 · ' + MODES[mode].ckpt;
+}
+function afterSlotChange(msg){ renderSlots(); recalc(); showToast(msg + ' · 现在是' + submode().label); }
+
+/* ===== 参考素材（多图参考 tab） ===== */
+function refNumber(ref, i){
+  const kindName = ref.kind === 'image' ? 'Picture' : ref.kind === 'video' ? 'Video' : 'Audio';
+  let n = 0;
+  for (let k = 0; k <= i; k++) if (refs[k].kind === ref.kind) n++;
+  return '<' + kindName + ' ' + n + '>';
+}
+function renderRefs(){
+  const grid = $('#refGrid');
+  grid.innerHTML = '';
+  refs.forEach((ref, i) => {
+    const tile = document.createElement('div');
+    tile.className = 'ref-tile set';
+    tile.draggable = true;
+    tile.dataset.id = String(ref.id);
+    const icon = ref.kind === 'image' ? '🖼' : ref.kind === 'video' ? '🎞' : '🎧';
+    tile.innerHTML = '<div class="ph" style="font-size:22px">' + icon + '</div>' +
+      '<span class="ref-idx">' + (i + 1) + '</span>' +
+      '<span class="kind">' + refNumber(ref, i) + '</span>' +
+      '<button class="ref-replace" title="替换">⟳</button><button class="ref-del" title="删除">−</button>' +
+      '<div class="cap">' + ref.name + '</div>';
+    tile.querySelector('.ref-del').onclick = e => { e.stopPropagation(); refs = refs.filter(r => r.id !== ref.id); renderRefs(); showToast('已删除，其它素材保留'); };
+    tile.querySelector('.ref-replace').onclick = e => { e.stopPropagation(); ref.name = '替换后的素材-' + ref.id + (ref.kind === 'video' ? '.mp4' : ref.kind === 'audio' ? '.wav' : '.png'); renderRefs(); showToast('已替换'); };
+    grid.appendChild(tile);
+  });
+  [['image', '＋', '加图'], ['video', '🎞', '加视频'], ['audio', '🎧', '加音频']].forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'ref-add';
+    btn.innerHTML = item[1] + '<small>' + item[2] + '</small>';
+    btn.onclick = () => {
+      const kind = item[0];
+      refs.push({ id: nextRefId++, kind, name: kind === 'image' ? '新参考图.png' : kind === 'video' ? '动作参考.mp4' : '音色参考.wav' });
+      renderRefs();
+      showToast('已追加（不清空已有素材）');
+    };
+    grid.appendChild(btn);
+  });
+  $('#refCount').textContent = refs.length + ' 张';
+}
+/* 长按 0.4 秒才能拖动排序（同生图页手感） */
+let refArmed = null, refArmTimer = null, refDragging = null;
+(function(){
+  const grid = $('#refGrid');
+  grid.addEventListener('pointerdown', e => {
+    const tile = e.target.closest('.ref-tile'); if (!tile) return;
+    refArmed = tile.dataset.id;
+    refArmTimer = setTimeout(() => { if (tile) tile.setAttribute('draggable', 'true'); }, 400);
+  });
+  grid.addEventListener('pointerup', () => clearTimeout(refArmTimer));
+  grid.addEventListener('dragstart', e => {
+    const tile = e.target.closest('.ref-tile'); if (!tile) return;
+    if (tile.dataset.id !== refArmed) { e.preventDefault(); return; }
+    refDragging = tile.dataset.id; tile.classList.add('dragging');
+  });
+  grid.addEventListener('dragover', e => {
+    e.preventDefault();
+    const tile = e.target.closest('.ref-tile'); if (!tile || tile.dataset.id === refDragging) return;
+    const from = refs.findIndex(r => String(r.id) === refDragging);
+    const to = refs.findIndex(r => String(r.id) === tile.dataset.id);
+    if (from < 0 || to < 0) return;
+    refs.splice(to, 0, refs.splice(from, 1)[0]);
+    renderRefs();
+    const again = grid.querySelector('.ref-tile[data-id="' + refDragging + '"]');
+    if (again) { again.setAttribute('draggable', 'true'); again.classList.add('dragging'); refArmed = refDragging; }
+  });
+  grid.addEventListener('dragend', () => { clearTimeout(refArmTimer); refDragging = null; refArmed = null; renderRefs(); });
+})();
+
+const USAGES = [
+  { label:'人物替换', text:'Replace the person in <Video 1> with the woman from <Picture 1>, matching exact camera motion, lighting, and lip-sync.' },
+  { label:'照它的动作', text:'Animate <Picture 1> following the motion and camera of <Video 1>, keeping the face consistent.' },
+  { label:'换背景', text:'Keep the woman from <Picture 1> exactly as she is, place her into the room from <Picture 2>, same lighting as <Picture 2>.' },
+  { label:'两人各有音色', text:'Speaker 1 (voice from <Audio 1>) talks to Speaker 2 (voice from <Audio 2>); faces from <Picture 1> and <Picture 2>.' }
+];
+function renderUsage(){
+  const box = $('#usageChips');
+  box.innerHTML = '';
+  if (mode !== 'ref') return;
+  USAGES.forEach(u => {
+    const b = document.createElement('button');
+    b.textContent = u.label;
+    b.onclick = () => { $('#vidVisual').value = u.text; showToast('已插入「' + u.label + '」写法'); };
+    box.appendChild(b);
+  });
+}
+
+/* ===== 提示词案例 ===== */
+const CASES = {
+  t2v: [
+    { t:'巨花列车 · 电影感', d:'黄昏、复古火车驶出巨型白花田野', v:'A retro train pulling out of a field of giant white flowers at dusk, petals rising from the locomotive instead of smoke, warm lit windows with no passengers, soft haze, cinematic', s:'low engine hum, wind through petals, distant birds', m:'slow orchestral, warm strings' },
+    { t:'产品展示 · 咖啡机', d:'干净棚拍、蒸汽特写', v:'A matte black espresso machine on a concrete counter, steam curling upward, a slow subtle dolly-in, clean studio light', s:'steam hiss, ceramic clink, quiet room tone', m:'N/A' }
+  ],
+  frame: [
+    { t:'让照片动起来', d:'首帧模式：微风吹头发、眨眼微笑', v:'Animate the first frame: a gentle breeze moves her hair, she blinks then smiles softly, camera locked', s:'soft street ambience, fabric rustle', m:'N/A' },
+    { t:'室内 → 海边转场', d:'首尾帧模式：画面溶解到海滩', v:'Transition from the first frame to the last frame: the room dissolves into a windy beach, held objects morph naturally', s:'room tone cross-fading into waves and gulls', m:'gentle piano fade-in' }
+  ],
+  ref: [
+    { t:'人物替换（含口型）', d:'换人、保留原镜头运动与光', v:'Replace the person in <Video 1> with the woman from <Picture 1>, matching exact camera motion, lighting, and lip-sync; the room comes from <Picture 2>', s:'keep the ambience of <Video 1>, add porcelain clink', m:'N/A' },
+    { t:'两人对话 · 各有音色', d:'两张脸 ＋ 两条音色', v:'Speaker 1 from <Picture 1> and Speaker 2 from <Picture 2> talk at a small cafe table; faces stay consistent; a slow subtle truck left to right', s:'cafe murmur, cup on saucer', m:'N/A' }
+  ]
+};
+(function(){
+  const box = $('#promptCaseBox');
+  $('#promptCaseBtn').onclick = e => { e.stopPropagation(); box.classList.toggle('open'); fillCases(); };
+  document.addEventListener('click', e => { if (!box.contains(e.target)) box.classList.remove('open'); });
+  function fillCases(){
+    const list = CASES[mode] || [];
+    $('#tplModeName').textContent = MODES[mode].tag + ' · 案例';
+    const ul = $('#tplList');
+    ul.innerHTML = '';
+    list.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'tpl-item';
+      row.innerHTML = '<div class="tpl-thumb">🎬</div><div class="tpl-meta"><div class="tpl-title">' + c.t + '</div><div class="tpl-desc">' + c.d + '</div></div>';
+      row.onclick = () => {
+        $('#vidVisual').value = c.v; $('#vidSound').value = c.s; $('#vidMusic').value = c.m;
+        box.classList.remove('open');
+        showToast('已填入案例「' + c.t + '」');
+      };
+      ul.appendChild(row);
+    });
+  }
+})();
+
+$('#vidCamApply').onclick = () => {
+  const mv = $('#vidCamMove').value;
+  if (!mv) { showToast('先选一个镜头运动'); return; }
+  const phrase = 'a ' + $('#vidCamSpeed').value + ' ' + $('#vidCamAmp').value + ' ' + mv;
+  const ta = $('#vidVisual');
+  ta.value = ta.value.trim().replace(/[.,]\s*$/, '') + ', ' + phrase + '.';
+  showToast('已加入镜头词：' + phrase);
+};
+
+/* ===== 预设（傻瓜下拉自动配好参数） ===== */
+const PRESETS = {
+  fast480:    { size:'480', steps:6,  fast:true,  speed:'balanced' },
+  fast768:    { size:'768', steps:6,  fast:true,  speed:'balanced' },
+  quality480: { size:'480', steps:12, fast:false, speed:'max' },
+  quality768: { size:'768', steps:20, fast:false, speed:'max' },
+  custom:     { fast:null }
+};
+function isFast(){ const p = PRESETS[$('#vidPreset').value]; return p.fast !== false; }
+function applyPresetLock(){
+  const v = $('#vidPreset').value;
+  const p = PRESETS[v];
+  if (p.fast !== null) { $('#vidSize').value = p.size; $('#vidSpeed').value = p.speed; $('#vidSteps').value = p.steps; }
+  const fast = isFast();
+  $('#vidSteps').disabled = fast;
+  $('#vidSamplerField').hidden = fast;
+  $('#vidShiftRow').hidden = fast;
+  $('#vidStepsVal').textContent = fast ? '引擎固定' : $('#vidSteps').value + ' 步';
+  /* 多图参考必须质量档 */
+  if (mode === 'ref' && fast) { $('#vidPreset').value = 'quality480'; applyPresetLock(); showToast('多图参考需要质量档，已切到 均衡 480'); }
+}
+$('#vidPreset').onchange = () => { applyPresetLock(); recalc(); };
+$('#vidSize').onchange = () => { $('#vidPreset').value = 'custom'; applyPresetLock(); recalc(); };
+$('#vidSpeed').onchange = () => { $('#vidPreset').value = 'custom'; recalc(); };
+$('#vidQuant').onchange = recalc;
+$('#vidWarm').onchange = recalc;
+$('#vidSteps').oninput = () => { $('#vidStepsVal').textContent = $('#vidSteps').value + ' 步'; recalc(); };
+$('#vidCfg').oninput = () => { const v = Number($('#vidCfg').value); $('#vidCfgVal').textContent = v.toFixed(1); recalc(); };
+$('#vidBatch').oninput = () => { $('#vidBatchVal').textContent = $('#vidBatch').value + ' 条'; recalc(); };
+$('#vidSeedBtn').onclick = () => { $('#vidSeed').value = String(Math.floor(Math.random() * 2147483647)); };
+$('#vidAudio').onchange = e => { $('#vidLockField').hidden = e.target.value !== 'lock'; };
+$$('#vidOrient, #vidSampler, #vidShiftV, #vidShiftA, #vidCodec').forEach(el => el.onchange = recalc);
+
+/* 滑条填充色（同生图页 --p） */
+function paintRanges(){
+  $$('input[type=range]').forEach(el => {
+    const min = Number(el.min) || 0, max = Number(el.max) || 100, v = Number(el.value);
+    el.style.setProperty('--p', ((v - min) / (max - min) * 100).toFixed(1) + '%');
+  });
+}
+$$('input[type=range]').forEach(el => el.addEventListener('input', paintRanges));
+
+/* ===== 预估与真实输出 ===== */
+const SIZE = { '480':{ base:46.6, land:'640×384', port:'384×640', sq:'640×640', vram8:8, vramInt8:14 },
+               '768':{ base:268,  land:'1312×736', port:'736×1312', sq:'992×992', vram8:12, vramInt8:19 } };
+const SPEEDF = { max:0.62, balanced:0.85, safe:1.0 };
+const QUANTF = { auto:1.25, int8:1.0, int4:1.25, stream:1.6 };
+const QUANTN = { auto:'INT4（自动）', int8:'INT8', int4:'INT4', stream:'INT4＋内存流' };
+
+function estimate(){
+  const s = SIZE[$('#vidSize').value];
+  const sec = +$('#vidDur').value;
+  const frames = framesFor(sec);
+  const fast = isFast();
+  const steps = fast ? 6 : +$('#vidSteps').value;
+  const t = s.base * (frames / 124) * (fast ? 1 : (steps / 6) * 1.15) * SPEEDF[$('#vidSpeed').value] * QUANTF[$('#vidQuant').value];
+  return { per: t, load: $('#vidWarm').checked ? 0.4 : 4.7, frames, real: frames / 24, steps, size: s, n: +$('#vidBatch').value };
+}
+function sizeText(){
+  const s = SIZE[$('#vidSize').value];
+  const o = $('#vidOrient').value;
+  return o === 'portrait' ? s.port : o === 'square' ? s.sq : s.land;
+}
+function recalc(){
+  const sec = +$('#vidDur').value;
+  const e = estimate();
+  const st = sizeText();
+  $('#vidDurVal').textContent = sec + ' 秒';
+  $('#vidResActual').innerHTML = '实际输出 <b style="color:var(--text-2)">' + st + '</b> · ' + e.frames + ' 帧 · <b style="color:var(--text-2)">' + e.real.toFixed(2) + ' 秒</b>' +
+    (Math.abs(e.real - sec) > 0.05 ? ' <span style="color:var(--warn)">（引擎按 24 帧/秒、帧数 5+17 对齐，所以不是正好 ' + sec + ' 秒）</span>' : '') +
+    ' · 预计 <b style="color:#a8bdff">' + fmtTime((e.per + e.load) * e.n) + '</b>' +
+    ' · 显存约 ' + ($('#vidQuant').value === 'int8' ? e.size.vramInt8 : e.size.vram8 + 2) + 'GB';
+  $('#vidBadge').textContent = fmtTime(e.real) + ' · ' + e.frames + ' 帧';
+  paintRanges();
+  infoIdle(e);
+}
+function infoIdle(e){
+  const bits = [
+    '<span><b>' + sizeText() + '</b></span>',
+    '<span>' + e.frames + ' 帧</span>',
+    '<span>步数 <b>' + (isFast() ? '6（引擎固定）' : e.steps) + '</b></span>',
+    '<span>音轨 <b>' + $('#vidAudio').value + '</b></span>',
+    '<span style="margin-left:auto">' + activeFmt() + ' · ' + QUANTN[$('#vidQuant').value] + '</span>'
+  ];
+  $('#vidInfo').innerHTML = bits.join('');
+}
+
+/* ===== 分镜时间线 ===== */
+let shots = [];
+function renderTimeline(){
+  const track = $('#tlTrack');
+  track.innerHTML = '';
+  shots.forEach((sh, i) => {
+    const d = document.createElement('div');
+    d.className = 'tl-shot ' + (sh.st === 'done' ? 'done' : sh.st === 'run' ? 'running' : sh.st === 'stop' ? 'stopped' : '');
+    d.innerHTML = '<span class="idx">' + String(i + 1).padStart(2, '0') + '</span><span class="lbl">' +
+      (sh.st === 'done' ? '已生成' : sh.st === 'run' ? '生成中…' : sh.st === 'stop' ? '已停止' : '排队') + '</span><span class="dur">' + sh.sec.toFixed(1) + 's</span>';
+    track.appendChild(d);
+  });
+  const add = document.createElement('button');
+  add.className = 'tl-add'; add.id = 'tlAdd'; add.title = '续接下一段（引擎用 --extend 接在上一段后面）';
+  add.textContent = '＋';
+  add.onclick = () => {
+    const last = shots[shots.length - 1];
+    shots.push({ st:'wait', sec: last ? last.sec : 5, ext: true });
+    renderTimeline();
+    showToast('已加一段续接：引擎接在上一段后面，不是硬拼');
+  };
+  track.appendChild(add);
+  const total = shots.reduce((a, b) => a + b.sec, 0);
+  $('#tlTotal').textContent = shots.length ? ('共 ' + shots.length + ' 段 · ' + total.toFixed(1) + ' 秒') : '';
+}
+
+/* ===== 生成（模拟引擎过程） ===== */
+const STAGES = ['启动引擎','载入权重','编码文本','采样','解码帧','合成音轨','编码 MP4','入库'];
+const SHARE = [0.03, 0.10, 0.07, 0.60, 0.10, 0.05, 0.03, 0.02];
+let timer = null, elapsed = 0, job = null;
+
+function stageOf(frac){ let a = 0; for (let i = 0; i < SHARE.length; i++) { a += SHARE[i]; if (frac < a) return i; } return SHARE.length - 1; }
+function stageLine(idx, frac){
+  if (idx === 3) {
+    const start = SHARE.slice(0, 3).reduce((a, b) => a + b, 0);
+    const step = Math.max(1, Math.min(job.e.steps, Math.round((frac - start) / SHARE[3] * job.e.steps)));
+    return '采样 ' + step + '/' + job.e.steps + ' 步';
+  }
+  return STAGES[idx];
+}
+function paintStages(idx, failed){
+  const box = $('#vidRunTrack');
+  box.innerHTML = '';
+  STAGES.forEach((s, i) => {
+    const p = document.createElement('span'); p.className = 'rpill';
+    const d = document.createElement('i');
+    d.className = failed && i === idx ? 'rdot fail' : i < idx ? 'rdot done' : i === idx ? 'rdot run' : 'rdot';
+    p.appendChild(d); p.appendChild(document.createTextNode(s));
+    box.appendChild(p);
+  });
+  const side = $('#vidStepsBox');
+  side.hidden = false;
+  let dots = '';
+  STAGES.forEach((s, i) => {
+    const cls = failed && i === idx ? 'fail' : i < idx ? 'done' : i === idx ? 'run' : '';
+    dots += '<span class="st-pill ' + cls + '"><i></i>' + s + '</span>';
+  });
+  side.innerHTML = '<div class="st-main">' + $('#vidRunLine').textContent + '</div><div class="st-dots">' + dots + '</div>';
+}
+function validate(){
+  if (!$('#vidVisual').value.trim()) { showToast('先写画面描述（或点 ❖ 案例）'); return false; }
+  if (mode === 'frame' && !frameSlot.first && !frameSlot.last) { showToast('首尾帧页至少要放首帧或尾帧其中一张'); return false; }
+  if (mode === 'ref' && !refs.length) { showToast('多图参考至少要一张素材'); return false; }
+  return true;
+}
+function startJob(){
+  if (timer) { stopJob(); return; }
+  if (!validate()) return;
+  const e = estimate();
+  const seed = +$('#vidSeed').value === -1 ? Math.floor(Math.random() * 2147483647) : +$('#vidSeed').value;
+  const shot = { st:'run', sec:e.real };
+  shots.push(shot); renderTimeline();
+  job = { e, seed, shot };
+  elapsed = 0;
+  $('#vidGo').textContent = '停止生成'; $('#vidGo').classList.add('stop');
+  $('#vidOps').hidden = true;
+  $('#vidPlay').style.display = 'none';
+  $('#vidRunbar').classList.add('on');
+  $('#vidRunLine').textContent = '启动引擎…';
+  $('#vidRunProg').style.width = '0%';
+  clearInterval(timer);
+  timer = setInterval(() => {
+    elapsed += 0.25;
+    const frac = Math.min(1, elapsed / job.e.per);
+    const idx = stageOf(frac);
+    $('#vidRunLine').textContent = (frac >= 1 ? '完成' : stageLine(idx, frac)) + ' · ' + elapsed.toFixed(1) + ' 秒';
+    $('#vidRunProg').style.width = (frac * 100).toFixed(1) + '%';
+    paintStages(idx, false);
+    if (frac >= 1) finishJob();
+  }, 250);
+  showToast('已提交引擎（模拟）');
+}
+function finishJob(){
+  clearInterval(timer); timer = null;
+  job.shot.st = 'done'; renderTimeline();
+  $('#vidGo').textContent = '生成视频'; $('#vidGo').classList.remove('stop');
+  $('#vidRunLine').textContent = '✓ 完成 · 用时 ' + elapsed.toFixed(1) + ' 秒';
+  $('#vidRunProg').style.width = '100%';
+  paintStages(STAGES.length - 1, false);
+  $('#vidOps').hidden = false;
+  $('#vidPlay').style.display = 'grid';
+  const e = job.e;
+  $('#vidInfo').innerHTML = [
+    '<span><b>' + sizeText() + '</b></span>',
+    '<span>' + e.frames + ' 帧</span>',
+    '<span>实际 <b>' + e.real.toFixed(2) + ' 秒</b></span>',
+    '<span>步数 <b>' + e.steps + '</b></span>',
+    '<span>精度 <b>' + QUANTN[$('#vidQuant').value] + '</b></span>',
+    '<span>种子 <b>' + job.seed + '</b></span>',
+    '<span>模式 <b>' + activeFmt() + '</b></span>',
+    '<span style="margin-left:auto">用时 <b>' + elapsed.toFixed(1) + ' 秒</b></span>'
+  ].join('');
+  showToast('生成完成 · ' + e.real.toFixed(2) + ' 秒 · ' + sizeText());
+}
+function stopJob(){
+  if (!timer) return;
+  clearInterval(timer); timer = null;
+  if (job && job.shot.st === 'run') job.shot.st = 'stop';
+  renderTimeline();
+  const frac = Math.min(1, elapsed / job.e.per);
+  $('#vidRunLine').textContent = '⏹ 已停止：当前渲染已中断，模型已卸载（显存已释放）';
+  paintStages(stageOf(frac), true);
+  $('#vidGo').textContent = '生成视频'; $('#vidGo').classList.remove('stop');
+  showToast('模型已卸载');
+}
+$('#vidGo').addEventListener('click', startJob);
+
+$('#vidOps').addEventListener('click', e => {
+  const o = e.target.dataset && e.target.dataset.o;
+  if (!o) return;
+  if (o === 'again') startJob();
+  else if (o === 'copy') { showToast('已复制提示词'); }
+  else if (o === 'extend') { shots.push({ st:'wait', sec: job ? job.e.real : 5, ext:true }); renderTimeline(); showToast('已排入续接段（--extend）'); }
+  else if (o === 'frame') showToast('会把当前帧送去生图页');
+  else if (o === 'upscale') showToast('已排入高清放大（引擎内置 SeedVR2）');
+  else if (o === 'dl') showToast('已下载');
+});
+$('#tlAdd').addEventListener('click', () => { shots.push({ st:'wait', sec:5 }); renderTimeline(); });
+$('#vidLibBtn').onclick = () => showToast('打开视频库');
+$('#vidFull').onclick = () => showToast('全屏播放');
+$('#vidReload').onclick = () => showToast('按同一份参数重新渲染（引擎 --from 1:1 复现）');
+$('#doctorBtn').onclick = () => showToast('体检：2080 Ti sm_75 · 显存 20.6GB 可用 · 内存仅剩 5.4GB · 权重 INT4×2 在用、INT8×2 闲置');
+$('#unloadModelBtn').onclick = () => showToast('模型已卸载');
+$('#assetLibBtn').onclick = () => showToast('资产库');
+$$('.tabs .tab').forEach(t => t.onclick = () => { if (t.dataset.panel !== 'video') showToast('原型里只做了视频页；' + t.textContent + ' 保持原样'); });
+$$('.pathview').forEach(pv => pv.addEventListener('click', () => { const input = pv.parentElement.querySelector('input'); if (input) input.focus(); }));
+
+/* ===== 启动 ===== */
+renderSlots();
+renderRefs();
+renderMode();
+renderTimeline();
+$('#vidSeed').value = '-1';
+recalc();
+</script>
+</body>
+</html>
