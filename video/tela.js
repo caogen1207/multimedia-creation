@@ -12,11 +12,11 @@ import { constants } from 'node:fs';
 import { join } from 'node:path';
 
 export const telaDefaults = {
-  binary: 'D:\\tela\\bin\\tela.exe',
+  binary: 'D:\\AI\\tela\\v0.4.27\\bin\\tela.exe',
   models: 'D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models',
-  cache: 'D:\\tela\\cache',
-  outputDir: 'D:\\tela\\out',
-  cudaLib: 'D:\\tela\\cudalib',
+  cache: 'D:\\AI\\tela\\v0.4.27\\cache',
+  outputDir: 'D:\\AI\\tela\\v0.4.27\\out',
+  cudaLib: 'D:\\AI\\tela\\v0.4.27\\cudalib',
   ffmpegDir: 'D:\\AI\\ffmpeg\\ffmpeg-master-latest-win64-gpl-shared\\bin',
   vramBudget: 'auto'
 };
