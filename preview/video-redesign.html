@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生视频 UI 重设计原型 · tela + MiniMax H3</title>
+<style>
+:root{
+  --bg:#0e1015; --bg2:#151824; --panel:#171b26; --panel2:#1c2130; --panel3:#222839;
+  --border:#2b3245; --border2:#343d52;
+  --text:#e8eaf1; --text2:#a7b0c2; --text3:#7b8598;
+  --accent:#4f7cff; --accent-soft:rgba(79,124,255,.14);
+  --ok:#3fb950; --warn:#e3a008; --bad:#f0564f; --violet:#b481ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+
+/* ===== 顶栏 ===== */
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;flex-wrap:wrap}
+.brand{font-weight:700;font-size:15px}
+.brand small{font-weight:400;color:var(--text3);margin-left:8px}
+.enginebar{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--text2);flex:1;min-width:260px;flex-wrap:wrap}
+.chip{background:var(--panel3);border:1px solid var(--border2);border-radius:20px;padding:3px 10px}
+.chip b{color:var(--text)}
+.chip.warn{border-color:#5b4a12;color:#ffd77a;background:rgba(227,160,8,.12)}
+.icon-btn{background:var(--panel3);border:1px solid var(--border2);color:var(--text2);border-radius:7px;padding:5px 10px;font-size:12px}
+.icon-btn:hover{border-color:var(--accent);color:var(--text)}
+
+.note{padding:7px 14px;font-size:12px;color:#9fb6ff;background:var(--accent-soft);border-bottom:1px solid var(--border)}
+.note b{color:#cfe0ff}
+
+main{display:grid;grid-template-columns:minmax(400px,470px) 1fr;gap:14px;padding:14px;align-items:start}
+@media(max-width:1080px){main{grid-template-columns:1fr}}
+
+/* ===== 左栏 ===== */
+.side{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;position:sticky;top:74px;max-height:calc(100vh - 90px);overflow:auto}
+.segmode{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.segmode button{background:var(--panel2);border:1px solid var(--border2);border-radius:8px;padding:7px 4px;font-size:11.5px;color:var(--text2)}
+.segmode button.active{background:var(--accent-soft);border-color:var(--accent);color:#d5e3ff;font-weight:600}
+.modedesc{font-size:11.5px;color:var(--text2);background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:7px 9px}
+.modedesc b{color:#cfe0ff}
+
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px}
+.card h3{margin:0 0 8px;font-size:12.5px;letter-spacing:.02em;color:#d6dbe8;display:flex;align-items:center;gap:8px}
+.card h3 .tag{font-size:10px;color:var(--text3);font-weight:400;background:var(--panel3);padding:1px 7px;border-radius:10px;border:1px solid var(--border2)}
+.hint{font-size:11px;color:var(--text3)}
+.field{margin-top:9px}
+.field label{display:block;font-size:11px;color:var(--text2);margin-bottom:4px}
+.field label .q{color:var(--text3);cursor:help;border-bottom:1px dotted var(--text3)}
+select,input[type=text],input[type=number],textarea{width:100%;background:var(--panel3);border:1px solid var(--border2);border-radius:7px;padding:6px 8px;font-size:12.5px}
+textarea{min-height:58px;resize:vertical;line-height:1.5}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.slider{display:flex;align-items:center;gap:8px}
+input[type=range]{flex:1;accent-color:var(--accent)}
+.val{font-size:12px;color:var(--text);min-width:74px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* 素材卡 */
+.cards{display:flex;flex-direction:column;gap:6px}
+.mcard{display:flex;align-items:center;gap:8px;background:var(--panel3);border:1px solid var(--border2);border-radius:9px;padding:6px 8px}
+.mcard.drag{opacity:.45}
+.mcard .grip{color:var(--text3);cursor:grab;font-size:14px;user-select:none}
+.mcard .thumb{width:40px;height:40px;border-radius:6px;background:linear-gradient(135deg,#2b3550,#1a2233);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
+.mcard .meta{flex:1;min-width:0}
+.mcard .nm{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .sub{font-size:10.5px;color:var(--text3)}
+.mcard .num{font-size:10.5px;color:#9fb6ff;background:var(--accent-soft);border-radius:10px;padding:1px 7px}
+.mcard select{width:auto;padding:3px 5px;font-size:11px}
+.mcard .acts{display:flex;gap:4px}
+.mini{background:var(--panel2);border:1px solid var(--border2);color:var(--text2);border-radius:6px;padding:3px 7px;font-size:11px}
+.mini:hover{border-color:var(--accent);color:var(--text)}
+.empty{border:1px dashed var(--border2);border-radius:9px;padding:10px;font-size:11.5px;color:var(--text3);text-align:center}
+
+.usage{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.usage button{background:var(--panel3);border:1px solid var(--border2);border-radius:16px;padding:4px 10px;font-size:11px;color:var(--text2)}
+.usage button:hover{border-color:var(--accent);color:#cfe0ff}
+
+.foot{display:flex;flex-direction:column;gap:6px}
+.primary{background:var(--accent);border:1px solid #6b93ff;color:#fff;border-radius:9px;padding:10px;font-size:14px;font-weight:600}
+.primary:disabled{opacity:.5;cursor:not-allowed}
+.stop{background:var(--panel3);border:1px solid var(--border2);color:var(--text2);border-radius:8px;padding:6px;font-size:12px}
+.status{font-size:11.5px;color:var(--text2);min-height:16px}
+
+/* ===== 右栏 ===== */
+.stage{background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.stagebar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);flex-wrap:wrap}
+.view{position:relative;height:min(52vh,420px);background:#05070c;display:flex;align-items:center;justify-content:center}
+.view .ph{color:var(--text3);font-size:12px;text-align:center;padding:18px}
+.view .mock{width:100%;height:100%;background:
+  radial-gradient(60% 50% at 30% 30%,rgba(79,124,255,.18),transparent 70%),
+  radial-gradient(50% 40% at 70% 65%,rgba(180,129,255,.14),transparent 70%),#080b12}
+.view video{width:100%;height:100%;object-fit:contain;background:#000}
+.vctrl{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#0d1117;border-top:1px solid var(--border2)}
+.vctrl button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:5px;padding:2px 8px;font-size:12px}
+.vctrl input[type=range]{flex:1;accent-color:#58a6ff}
+.vctrl .t{font-size:11px;color:#c9d1d9;font-variant-numeric:tabular-nums}
+
+.info{display:flex;gap:10px;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text2)}
+.info b{color:var(--text)}
+.eta{padding:7px 10px;border-top:1px solid var(--border);font-size:12px;color:var(--text2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.eta .big{font-size:17px;color:#cfe0ff;font-weight:700;font-variant-numeric:tabular-nums}
+
+.ops{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--border);background:var(--panel2)}
+.ops button{background:var(--panel3);border:1px solid var(--border2);color:var(--text2);border-radius:7px;padding:5px 10px;font-size:11.5px}
+.ops button:hover{border-color:var(--accent);color:#cfe0ff}
+
+/* 步骤框 */
+.steps{border-top:1px solid var(--border);padding:9px 11px;background:#12161f;display:none;flex-direction:column;gap:7px}
+.steps.show{display:flex}
+.steps .head{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text2);flex-wrap:wrap}
+.steps .head .main{font-size:12.5px;color:var(--text)}
+.track{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:5px;background:var(--panel3);border:1px solid var(--border2);border-radius:14px;padding:2px 8px;font-size:11px;color:var(--text3)}
+.dot{width:8px;height:8px;border-radius:50%;background:#39415a}
+.dot.done{background:var(--ok)}
+.dot.run{background:var(--accent);box-shadow:0 0 0 3px rgba(79,124,255,.22)}
+.dot.fail{background:var(--bad)}
+.prog{height:6px;border-radius:4px;background:var(--panel3);overflow:hidden}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7fa8ff);width:0%}
+
+/* 分镜队列 */
+.queue{border-top:1px solid var(--border);padding:9px 11px}
+.queue h4{margin:0 0 7px;font-size:12px;color:var(--text2)}
+.qrow{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:11.5px;margin-bottom:5px}
+.qrow .idx{color:var(--text3);font-variant-numeric:tabular-nums}
+.qrow .st{font-size:11px}
+.qrow .st.done{color:var(--ok)} .qrow .st.run{color:#9fb6ff} .qrow .st.stop{color:var(--bad)}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);background:rgba(20,22,28,.94);border:1px solid var(--border2);color:#fff;font-size:12.5px;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:99;max-width:min(560px,calc(100vw - 32px))}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:98;padding:20px}
+.modal .box{background:var(--panel);border:1px solid var(--border2);border-radius:12px;max-width:900px;width:100%;max-height:84vh;overflow:auto;padding:16px}
+.modal h2{margin:0 0 10px;font-size:15px}
+.modal table{width:100%;border-collapse:collapse;font-size:12px}
+.modal th,.modal td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+.modal th{color:var(--text2);font-weight:600;background:var(--panel2)}
+.modal code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#8fd0a8;background:rgba(63,185,80,.08);padding:1px 5px;border-radius:4px}
+.modal .close{float:right}
+.raw{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#9fd6b1;background:#0d1218;border:1px solid var(--border);border-radius:8px;padding:10px}
+.removed{color:var(--text2);font-size:12px}
+.removed li{margin-bottom:5px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">🎬 生视频 · 重设计原型 <small>tela v0.4.27 ＋ MiniMax H3</small></div>
+  <div class="enginebar">
+    <span class="chip">显卡 <b>RTX 2080 Ti (sm_75)</b></span>
+    <span class="chip">显存 <b>20.6 / 22.0 GB 可用</b></span>
+    <span class="chip warn">内存空闲 <b>5.4 / 63.8 GB</b>（语言模型常驻）</span>
+    <span class="chip">引擎 <b>tela v0.4.27</b></span>
+  </div>
+  <button class="icon-btn" id="doctorBtn">🩺 体检</button>
+  <button class="icon-btn" id="mapBtn">🔧 看参数映射</button>
+</header>
+
+<div class="note">这是<b>界面原型</b>：布局、下拉、素材卡、进度反馈都是真的交互；「生成视频」是<b>模拟</b>的，不会调用 tela，也不会占显存。</div>
+
+<main>
+  <!-- ================= 左：工作流参数 ================= -->
+  <aside class="side">
+
+    <div class="segmode" id="modes">
+      <button class="active" data-m="t2v">文生视频</button>
+      <button data-m="first">首帧动画</button>
+      <button data-m="pair">首尾帧</button>
+      <button data-m="last">只给尾帧</button>
+      <button data-m="ref">多参考</button>
+    </div>
+    <div class="modedesc" id="modeDesc"></div>
+
+    <div class="card" id="cardsCard">
+      <h3>素材卡 <span class="tag" id="cardsTag">点 ＋ 添加</span></h3>
+      <div class="cards" id="cardsList"></div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button class="mini" data-add="image">＋ 人物／物体／场景图</button>
+        <button class="mini" data-add="video">＋ 动作参考视频</button>
+        <button class="mini" data-add="audio">＋ 音色参考</button>
+      </div>
+      <div class="usage" id="usageChips"></div>
+      <div class="hint" style="margin-top:7px">每张卡自动编号，提示词里点编号即可引用，永远不会写错：
+        <span class="num" style="font-size:10.5px;color:#9fb6ff">&lt;Picture 1&gt;</span>
+        <span class="num" style="font-size:10.5px;color:#9fb6ff">&lt;Video 1&gt;</span>
+        <span class="num" style="font-size:10.5px;color:#9fb6ff">&lt;Audio 1&gt;</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>提示词 <span class="tag">H3 官方格式</span>
+        <button class="mini" id="caseBtn" style="margin-left:auto">❖ 案例</button>
+      </h3>
+      <div class="field"><label>① 画面整合描述 <span class="q" title="对应 integrated_multimodal_description：一句话说清主体、动作、环境、镜头">?</span></label>
+        <textarea id="pVisual" placeholder="The woman from <Picture 1> lifts an espresso cup at a sunlit cafe, a slow subtle dolly-in."></textarea></div>
+      <div class="field"><label>② 环境声音 <span class="q" title="对应 overall_soundscape：环境音、音效，不含台词">?</span></label>
+        <textarea id="pSound" style="min-height:40px" placeholder="soft street chatter, porcelain clink, distant traffic hum"></textarea></div>
+      <div class="field"><label>③ 配乐 <span class="q" title="对应 non_diegetic_music：背景配乐；不要配乐就写 N/A">?</span></label>
+        <textarea id="pMusic" style="min-height:34px" placeholder="N/A"></textarea></div>
+      <div class="field"><label>台词（谁说什么，可指定用哪条音色）</label>
+        <textarea id="pDialog" style="min-height:40px" placeholder='Speaker 1 (voice from <Audio 1>): "再来一杯。"'></textarea></div>
+      <div class="field"><label>画面内文字（要出现在画面里的字，逐字给）</label>
+        <input type="text" id="pTextOnScreen" placeholder='ON SCREEN: "OPEN 24H"'></div>
+
+      <div class="row3" style="margin-top:10px">
+        <div class="field" style="margin:0"><label>镜头运动</label>
+          <select id="camMove">
+            <option value="">不加镜头词</option><option value="dolly-in">推近</option><option value="dolly-out">拉远</option>
+            <option value="truck">横移</option><option value="orbit">环绕</option><option value="pan">摇镜</option>
+            <option value="tilt">俯仰</option><option value="follow">跟拍</option><option value="handheld">手持</option><option value="locked">固定机位</option>
+          </select></div>
+        <div class="field" style="margin:0"><label>幅度</label>
+          <select id="camAmp"><option value="subtle">轻微</option><option value="gentle">中等</option><option value="strong">强烈</option></select></div>
+        <div class="field" style="margin:0"><label>速度</label>
+          <select id="camSpeed"><option value="slow">慢</option><option value="steady">常</option><option value="fast">快</option></select></div>
+      </div>
+      <button class="mini" id="camApply" style="margin-top:7px">✚ 把镜头词加进画面描述</button>
+
+      <div class="field"><label style="cursor:pointer"><input type="checkbox" id="showFinal" style="width:auto;margin:0 6px 0 0">看拼好的成品提示词</label>
+        <textarea id="pFinal" readonly class="hidden" style="min-height:110px;background:#12171f"></textarea></div>
+    </div>
+
+    <div class="card">
+      <h3>时长</h3>
+      <div class="slider"><input type="range" id="dur" min="1" max="15" value="5"><span class="val" id="durVal">5 秒</span></div>
+      <div class="hint" id="framesHint"></div>
+      <div class="hint" style="color:#e3c07a" id="snapHint"></div>
+    </div>
+
+    <div class="card">
+      <h3>画面</h3>
+      <div class="row2">
+        <div class="field" style="margin:0"><label>画幅</label>
+          <select id="ratio"><option value="landscape">横屏</option><option value="portrait">竖屏（短视频/口播）</option><option value="square">方形</option></select></div>
+        <div class="field" style="margin:0"><label>清晰度</label>
+          <select id="quality">
+            <option value="480-fast">480 · 快（640×384）</option>
+            <option value="480-quality">480 · 质量</option>
+            <option value="768-fast">768 · 快（1312×736）</option>
+            <option value="768-quality">768 · 质量</option>
+          </select></div>
+      </div>
+      <div class="hint" id="sizeHint"></div>
+    </div>
+
+    <div class="card">
+      <h3>速度 <span class="tag">真正省时间的开关</span></h3>
+      <div class="field" style="margin-top:0"><label>加速模式 <span class="q" title="对应 --spark 稀疏注意力 与 --step-cache 步缓存">?</span></label>
+        <select id="speed">
+          <option value="max">最快（稀疏注意力＋步缓存）约省 40%</option>
+          <option value="balanced" selected>均衡（只开稀疏注意力）</option>
+          <option value="safe">最稳（全关，比对画质用）</option>
+        </select></div>
+      <div class="field"><label>精度 / 显存 <span class="q" title="对应 --quant 与 --vram-budget / --ram-budget / --spill-dir">?</span></label>
+        <select id="quant">
+          <option value="int8">显存充足 · INT8（更快，约需 14–19GB）</option>
+          <option value="int4" selected>省显存 · INT4（约需 8–12GB）</option>
+          <option value="stream">极限 · INT4＋内存流（显卡紧张时用，更慢）</option>
+        </select></div>
+      <div class="field"><label style="cursor:pointer"><input type="checkbox" id="warm" style="width:auto;margin:0 6px 0 0">常驻引擎（连续生成不重载模型，每片省约 5 秒）</label></div>
+      <div class="hint" id="vramHint"></div>
+    </div>
+
+    <div class="card">
+      <h3>声音</h3>
+      <div class="field" style="margin-top:0"><label>音轨 <span class="q" title="对应 --audio generate|forced|none|文件:起止">?</span></label>
+        <select id="audioMode">
+          <option value="generate">AI 生成环境声与配音</option>
+          <option value="forced">沿用参考视频原声</option>
+          <option value="none">静音</option>
+          <option value="lock">指定音色文件＋锁定某段对白秒数</option>
+        </select></div>
+      <div class="row2 hidden" id="audioLockRow">
+        <div class="field" style="margin:0"><label>从（秒）</label><input type="number" id="lockFrom" value="0.4" step="0.1" min="0"></div>
+        <div class="field" style="margin:0"><label>到（秒）</label><input type="number" id="lockTo" value="2.8" step="0.1" min="0"></div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="samplingCard">
+      <h3>采样 <span class="tag">质量档才可调</span></h3>
+      <div class="hint" id="turboNote">最快档由引擎固定 6 步并自带加速，这里不用动。</div>
+      <div class="row2">
+        <div class="field" style="margin:0"><label>采样器</label>
+          <select id="sampler"><option value="euler">euler（通用）</option><option value="lcm">lcm（步数少）</option><option value="piflow">piflow</option></select></div>
+        <div class="field" style="margin:0"><label>步数 <span class="q" title="对应 --steps；步数越多越细但线性变慢">?</span></label>
+          <div class="slider"><input type="range" id="steps" min="6" max="30" value="20"><span class="val" id="stepsVal">20 步</span></div></div>
+      </div>
+      <div class="row3">
+        <div class="field" style="margin:0"><label>引导 CFG</label><input type="number" id="cfg" value="1.0" step="0.1" min="1" max="10"></div>
+        <div class="field" style="margin:0"><label>画面 shift</label><input type="number" id="shiftV" value="6" step="0.5"></div>
+        <div class="field" style="margin:0"><label>声音 shift</label><input type="number" id="shiftA" value="3" step="0.5"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>种子与批量</h3>
+      <div class="row2">
+        <div class="field" style="margin:0"><label>种子</label>
+          <div style="display:flex;gap:6px"><input type="number" id="seed" value="-1" placeholder="-1 = 随机"><button class="mini" id="seedBtn" style="flex:0 0 auto">随机</button></div></div>
+        <div class="field" style="margin:0"><label>一次出几条 <span class="q" title="对应 --guides 批量渲染，一次载入模型出多片">?</span></label>
+          <select id="batch"><option value="1">1 条</option><option value="2">2 条</option><option value="3">3 条</option><option value="4">4 条</option></select></div>
+      </div>
+      <div class="hint">种子留 −1 每次不同；固定种子才能对比参数差别。</div>
+    </div>
+
+    <div class="foot">
+      <button class="primary" id="go">生成视频</button>
+      <button class="stop" id="stop" disabled>⏹ 停止（中断并释放显存）</button>
+      <div class="status" id="status">准备就绪。</div>
+    </div>
+  </aside>
+
+  <!-- ================= 右：预览与反馈 ================= -->
+  <section class="stage">
+    <div class="stagebar">
+      <span>预览</span>
+      <span class="chip" id="ckptChip">权重 FL2VA</span>
+      <span class="chip" id="promptChip">提示词 T2VA</span>
+      <span style="flex:1"></span>
+      <select id="history" style="max-width:280px"><option value="">📚 已有视频（回看不重渲）…</option></select>
+      <button class="icon-btn" id="libBtn">🎬 视频库</button>
+    </div>
+
+    <div class="view" id="view"><div class="mock"></div><div class="ph">生成后在这里播放<br>（原型里是模拟画面）</div></div>
+    <div class="vctrl hidden" id="vctrl">
+      <button data-c="play">⏸</button><button data-c="back">⏪</button><button data-c="fwd">⏩</button>
+      <input type="range" min="0" max="1000" value="0" data-c="seek">
+      <span class="t">00:00 / 00:00</span>
+      <button data-c="mute">🔇</button><button data-c="full">⛶</button>
+    </div>
+
+    <div class="eta">
+      <span>预计 <span class="big" id="eta">—</span></span>
+      <span id="etaDetail"></span>
+      <span class="hint">按本机 2080 Ti 实测粗估，只用来心里有数</span>
+    </div>
+
+    <div class="info" id="infoBar">
+      <span>分辨率 <b>—</b></span><span>帧数 <b>—</b></span><span>实际 <b>—</b></span>
+      <span>权重 <b>—</b></span><span>精度 <b>—</b></span><span>步数 <b>—</b></span>
+      <span>种子 <b>—</b></span><span>用时 <b>—</b></span>
+    </div>
+
+    <div class="steps" id="stepsBox">
+      <div class="head"><span class="main" id="stepMain">准备中…</span><span style="flex:1"></span><span id="stepClock">0.0 秒</span></div>
+      <div class="track" id="stepTrack"></div>
+      <div class="prog"><i id="stepProg"></i></div>
+    </div>
+
+    <div class="ops hidden" id="opsBar">
+      <button data-o="again">🎲 同参数再抽一条</button>
+      <button data-o="copy">📋 复制提示词</button>
+      <button data-o="extend">⏭ 续接下一段（长镜头）</button>
+      <button data-o="frame">🖼 取当前帧去生图</button>
+      <button data-o="upscale">🔍 高清放大（SeedVR2）</button>
+      <button data-o="dl">⤓ 下载</button>
+      <button data-o="full">⛶ 全屏</button>
+    </div>
+
+    <div class="queue">
+      <h4>分镜队列（长片靠「续接下一段」串起来，不是靠假拼接）</h4>
+      <div id="queueList"><div class="empty">还没有片段。生成一条后会出现在这里。</div></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal hidden" id="mapModal">
+  <div class="box">
+    <button class="icon-btn close" data-close>关闭</button>
+    <h2>界面上的每个控件，对应引擎的哪个真参数</h2>
+    <p class="hint">目的：让你只看到有用的开关，看不懂的滑条不再出现。</p>
+    <table>
+      <tr><th>界面</th><th>tela 真参数</th><th>调高 / 调低 的好处与坏处</th></tr>
+      <tr><td>模式段（5 种）</td><td><code>--checkpoint</code> 选 FL2VA／Ref2VA，加 <code>--first-frame</code>／<code>--last-frame</code>／<code>--ref</code></td><td>模式选错＝素材白给。文生视频用 FL2VA（更强）；带素材必须走 Ref2VA。</td></tr>
+      <tr><td>素材卡（图／视频／音色）</td><td><code>--ref 文件</code>（可重复，图片、视频、音频通吃）</td><td>卡越多一致性越好，但显存与时间上升；顺序就是编号顺序。</td></tr>
+      <tr><td>卡上的「继承程度」</td><td><code>--ref 文件:0.92mp</code>／<code>:512x512</code></td><td>给得多＝更像原图但容易僵；给得少＝更自由但容易跑偏。</td></tr>
+      <tr><td>时长</td><td><code>--frames</code>（24 帧/秒，按 5＋17k 对齐）</td><td>越长越容易漂；15 秒是单段上限，更长用「续接下一段」。</td></tr>
+      <tr><td>画幅 ＋ 清晰度</td><td><code>--size WxH</code>（32 的倍数）</td><td>768 画质好但耗时约 5–6 倍；先 480 试满意再上 768。</td></tr>
+      <tr><td>加速模式</td><td><code>--spark on/off</code> ＋ <code>--step-cache liteca|tea</code> ＋ <code>--step-cache-thresh</code></td><td>最快省约 40%；极细纹理可能略糊，比画质时用「最稳」。</td></tr>
+      <tr><td>精度 / 显存</td><td><code>--quant dit=int8|w4a8</code> ＋ <code>--quant text=int8|int4</code> ＋ <code>--vram-budget</code>／<code>--ram-budget</code>／<code>--spill-dir</code></td><td>INT8 快但吃显存；INT4 省一半显存稍慢；内存流在显存被别的东西占满时救命。</td></tr>
+      <tr><td>常驻引擎</td><td><code>tela serve</code> 常驻，权重与文本编码缓存常暖</td><td>连续出片每片省约 5 秒载入；缺点是常驻期间显卡不能给别人用。</td></tr>
+      <tr><td>音轨 ＋ 对白锁定</td><td><code>--audio generate|forced|none|文件:起-止</code></td><td>锁定区间能保证某句台词口型对上，但周围环境声会重生成。</td></tr>
+      <tr><td>采样（质量档）</td><td><code>--sampler</code>／<code>--steps</code>／<code>--cfg</code>／<code>--shift 画面/声音</code></td><td>步数多＝更细但线性变慢；CFG 高＝更贴提示但容易过饱和。</td></tr>
+      <tr><td>续接下一段</td><td><code>--extend 上一段.mp4</code>（锁帧桥接，带音轨）</td><td>这是做长镜头／长片的正道，比硬拼接少漂移。</td></tr>
+      <tr><td>一次出几条</td><td><code>--guides 列表.txt</code> 批量</td><td>一次载入模型出多片，比分别点生成省时间。</td></tr>
+      <tr><td>同参数再抽／复用参数</td><td><code>--metadata sidecar</code> ＋ <code>--from 文件</code>（1:1 复现）</td><td>和资产库的侧车 JSON 天然一对，不用重新填参数。</td></tr>
+      <tr><td>高清放大</td><td><code>--upscaler seedvr2[:x2]</code>／<code>relayvsr</code></td><td>引擎自带，比外部工具快；会改细节，人脸需检查。</td></tr>
+      <tr><td>下载 / 导出</td><td><code>--video-codec h264_nvenc --video-preset p4</code></td><td>显卡编码快；要极致画质用默认 CPU 编码。</td></tr>
+    </table>
+    <h2 style="margin-top:16px">这个原型删掉了旧页面上的哪些东西，为什么</h2>
+    <ul class="removed">
+      <li><b>「N 段拼接」滑条</b> —— 引擎没有这个参数；长镜头真办法是 <code>--extend</code> 续接（原型改成按钮）。</li>
+      <li><b>「CRF 画质」滑条</b> —— 引擎用 <code>--video-codec/--video-preset</code> 控制导出，不用 CRF。</li>
+      <li><b>「文本编码缓存」下拉</b> —— 常驻引擎自动缓存，不需要手动开关，所以并入「常驻引擎」一个勾。</li>
+      <li><b>「高级参数」折叠分组</b> —— 你说过不喜欢折叠；现在全部平铺，只留真生效的。</li>
+      <li><b>7 个模式段</b> —— 引擎只有 5 种模式；「视频改视频／人物替换」是多参考的用法，改成用法快捷键，不再当独立模式骗你。</li>
+      <li><b>假的分镜时间线</b> —— 换成真的分镜队列（每段一行，可续接）。</li>
+      <li><b>写死的种子 999999</b> —— 改成默认随机，避免你以为"抽十条一模一样"是坏了。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="modal hidden" id="doctorModal">
+  <div class="box">
+    <button class="icon-btn close" data-close>关闭</button>
+    <h2>引擎体检（本机实跑结果）</h2>
+    <div class="raw">.:=#  sfumato - tela doctor  v0.4.27 (abi v2)
+  .:=#  gpu         RTX 2080 Ti (sm_75) | 20.6 GB / 22.0 GB free | supported
+  .:=#  residency   6GB 7/50 | 8GB 17/50 | 12GB 36/50 | 16GB 50/50 | 24GB 50/50
+  .:=#  host        5.4 GB / 63.8 GB free RAM
+        models      D:\AI\ComfyUI-aki-v3\ComfyUI\models | 4 H3 checkpoints | text=ok vae_enc=ok audio=ok
+        weights     minimax-h3-fl2va-pika6step-int4.safetensors [INT4 11.0 GB]
+                    minimax-h3-ref2va-int4.safetensors [INT4 11.0 GB]
+                    minimax_h3_fl2va_pruned_int8_convrot.safetensors [INT8 19.5 GB]
+                    minimax_h3_ref2va_pruned_int8_convrot.safetensors [INT8 19.5 GB]
+        media       ffmpeg=ok | codec_gazer=missing</div>
+    <p class="hint">读法：residency 那行是"给多少显存，就有几十层常驻显存"——16GB 起全部 50 层常驻，速度最好；6GB 只有 7 层，慢很多。你机器上还躺着两个 INT8 权重（19.5GB），显存够用时换 INT8 会明显更快。</p>
+  </div>
+</div>
+
+<script>
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+/* ---------- 小工具 ---------- */
+let toastTimer = null;
+function toast(msg, ms){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 2000);
+}
+function fmtClock(sec){
+  const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  return m > 0 ? (m + ' 分 ' + s + ' 秒') : (s + ' 秒');
+}
+function framesFor(sec){ return 5 + 17 * Math.ceil((sec * 24 - 5) / 17); }
+
+/* ---------- 模式 ---------- */
+const MODES = {
+  t2v:   { ckpt:'FL2VA', prompt:'T2VA', desc:'<b>文生视频</b>：只写文字，不用素材。引擎走 FL2VA，出片最快，适合先试创意。', needs:[] },
+  first: { ckpt:'FL2VA', prompt:'I2VA', desc:'<b>首帧动画</b>：给一张图当第 1 帧，让它动起来。画面结构最可控。', needs:['image'] },
+  pair:  { ckpt:'FL2VA', prompt:'FL2VA', desc:'<b>首尾帧</b>：给首帧和尾帧两张图，引擎补中间过程。适合 A→B 的转场。', needs:['image'] },
+  last:  { ckpt:'FL2VA', prompt:'L2VA', desc:'<b>只给尾帧</b>：只指定最后一帧长什么样，开头自由发挥、结尾收到你要的画面上。', needs:['image'] },
+  ref:   { ckpt:'Ref2VA', prompt:'Ref2VA', desc:'<b>多参考</b>：人物／物体／场景图 ＋ 动作参考视频 ＋ 音色参考。人物替换、照着一段视频的动作、换背景都走这里。需要 quality 档（引擎硬规则）。', needs:['image','video','audio'] }
+};
+const USAGES = {
+  ref: [
+    { label:'人物替换', text:'Replace the person in <Video 1> with the woman from <Picture 1>, matching exact camera motion, lighting, and lip-sync.' },
+    { label:'照它的动作', text:'Animate <Picture 1> following the motion and camera of <Video 1>, keeping the face from <Picture 1> consistent.' },
+    { label:'换背景', text:'Keep the woman from <Picture 1> exactly as she is, place her into the room from <Picture 2>, same lighting as <Picture 2>.' },
+    { label:'两人对话（各有音色）', text:'Speaker 1 (voice from <Audio 1>) speaks to Speaker 2 (voice from <Audio 2>); faces from <Picture 1> and <Picture 2>.' }
+  ]
+};
+
+let mode = 't2v';
+let cards = [
+  { id:1, type:'image', name:'女主角·雨夜小巷.png', bind:'强（贴原图）' },
+  { id:2, type:'image', name:'咖啡馆场景.png', bind:'中' },
+  { id:3, type:'video', name:'参考动作·走位.mp4', bind:'动作' },
+  { id:4, type:'audio', name:'音色·女声.wav', bind:'音色' }
+];
+let nextCardId = 5;
+
+function modeDef(){ return MODES[mode]; }
+
+function renderMode(){
+  $$('#modes button').forEach(b => b.classList.toggle('active', b.dataset.m === mode));
+  const d = modeDef();
+  $('#modeDesc').innerHTML = d.desc;
+  $('#ckptChip').textContent = '权重 ' + d.ckpt;
+  $('#promptChip').textContent = '提示词 ' + d.prompt;
+  $('#cardsTag').textContent = d.needs.length ? '点 ＋ 添加 · 长按拖动排序' : '本模式不用素材';
+  const usage = $('#usageChips');
+  usage.innerHTML = '';
+  if (USAGES[mode]) USAGES[mode].forEach(u => {
+    const b = document.createElement('button');
+    b.textContent = u.label;
+    b.onclick = () => { $('#pVisual').value = u.text; buildFinal(); toast('已插入「' + u.label + '」写法，把编号换成你的素材'); };
+    usage.appendChild(b);
+  });
+  // 多参考必须 quality 档
+  const q = $('#quality');
+  if (mode === 'ref' && q.value.endsWith('-fast')) { q.value = '480-quality'; toast('多参考需要质量档，已自动切到 480 · 质量'); }
+  renderCards();
+  renderSampling();
+  recalc();
+}
+
+function renderCards(){
+  const box = $('#cardsList');
+  const d = modeDef();
+  box.innerHTML = '';
+  if (!cards.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = d.needs.length ? '还没有素材。上面 ＋ 添加人物图／动作视频／音色。' : '文生视频不需要素材。';
+    box.appendChild(e);
+    return;
+  }
+  const counters = { image:0, video:0, audio:0 };
+  cards.forEach(c => { counters[c.type]++; c.ref = (c.type === 'image' ? '<Picture ' : c.type === 'video' ? '<Video ' : '<Audio ') + counters[c.type] + '>'; });
+  cards.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'mcard';
+    row.dataset.id = String(c.id);
+    row.draggable = true;
+    const icon = c.type === 'image' ? '🖼' : c.type === 'video' ? '🎞' : '🎧';
+    row.innerHTML =
+      '<span class="grip" title="长按 0.4 秒后可拖动排序">⠿</span>' +
+      '<span class="thumb">' + icon + '</span>' +
+      '<span class="meta"><span class="nm">' + c.name + '</span><span class="sub">' + (c.type === 'image' ? '图片' : c.type === 'video' ? '视频' : '音频') + ' · 长按手柄可拖动改顺序</span></span>' +
+      '<span class="num" title="点它把引用插进画面描述">' + c.ref + '</span>' +
+      '<select title="继承程度"><option>强（贴原图）</option><option>中</option><option>弱（自由）</option></select>' +
+      '<span class="acts"><button class="mini" data-a="rep">换</button><button class="mini" data-a="del">−</button></span>';
+    const sel = row.querySelector('select');
+    sel.value = c.bind;
+    row.querySelector('[data-a="del"]').onclick = () => { cards = cards.filter(x => x.id !== c.id); renderCards(); toast('已移除 ' + c.name); };
+    row.querySelector('[data-a="rep"]').onclick = () => { c.name = '新素材-' + c.id + '.png'; renderCards(); toast('已替换成 ' + c.name); };
+    row.querySelector('.num').onclick = () => {
+      const ta = $('#pVisual');
+      ta.value = (ta.value ? ta.value.trimEnd() + ' ' : '') + c.ref;
+      ta.focus(); buildFinal(); toast('已插入 ' + c.ref);
+    };
+    sel.onchange = () => { c.bind = sel.value; };
+    box.appendChild(row);
+  });
+}
+
+/* 拖动排序（长按 0.4 秒才允许，避免误触，和生图页一致手感） */
+let armed = null, armTimer = null, dragging = null;
+$('#cardsList').addEventListener('pointerdown', e => {
+  const row = e.target.closest('.mcard'); if (!row) return;
+  armed = row.dataset.id;
+  armTimer = setTimeout(() => { if (row) row.setAttribute('draggable', 'true'); }, 400);
+});
+$('#cardsList').addEventListener('dragstart', e => {
+  const row = e.target.closest('.mcard'); if (!row) return;
+  if (row.dataset.id !== armed) { e.preventDefault(); return; }
+  dragging = row.dataset.id; row.classList.add('drag');
+});
+$('#cardsList').addEventListener('dragover', e => {
+  e.preventDefault();
+  const row = e.target.closest('.mcard'); if (!row || row.dataset.id === dragging) return;
+  const from = cards.findIndex(c => String(c.id) === dragging);
+  const to = cards.findIndex(c => String(c.id) === row.dataset.id);
+  if (from < 0 || to < 0) return;
+  cards.splice(to, 0, cards.splice(from, 1)[0]);
+  renderCards();
+  const again = $('#cardsList .mcard[data-id="' + dragging + '"]');
+  if (again) { again.setAttribute('draggable', 'true'); again.classList.add('drag'); armed = dragging; }
+});
+$('#cardsList').addEventListener('dragend', () => { clearTimeout(armTimer); dragging = null; armed = null; renderCards(); });
+$('#cardsList').addEventListener('pointerup', () => clearTimeout(armTimer));
+$$('[data-add]').forEach(b => b.onclick = () => {
+  const t = b.dataset.add;
+  const name = t === 'image' ? '新参考图-' + nextCardId + '.png' : t === 'video' ? '动作参考-' + nextCardId + '.mp4' : '音色-' + nextCardId + '.wav';
+  cards.push({ id: nextCardId++, type:t, name, bind: t === 'audio' ? '音色' : t === 'video' ? '动作' : '强（贴原图）' });
+  renderCards();
+  toast('已追加 ' + name + '（不清空已有素材）');
+});
+
+/* ---------- 提示词 ---------- */
+const CASES = {
+  t2v: [
+    { label:'电影感空镜 · 巨花列车', visual:'A retro train pulling out of a field of giant white flowers at dusk, petals rising from the locomotive instead of smoke, warm lit windows with no passengers, soft haze, cinematic', sound:'low engine hum, wind through petals, distant birds', music:'slow orchestral, warm strings' },
+    { label:'产品展示 · 咖啡机', visual:'A matte black espresso machine on a concrete counter, steam curling upward, a slow subtle dolly-in, clean studio light', sound:'steam hiss, ceramic clink, quiet room tone', music:'N/A' }
+  ],
+  first: [
+    { label:'让照片里的人眨眼微笑', visual:'Animate <Picture 1>: a gentle breeze moves her hair, she blinks then smiles softly, camera stays locked', sound:'soft street ambience, fabric rustle', music:'N/A' }
+  ],
+  pair: [
+    { label:'转场 · 从室内到海边', visual:'Transition from the first frame to the last frame: the room dissolves into a windy beach, held objects morph naturally', sound:'room tone cross-fading into waves and gulls', music:'gentle piano fade-in' }
+  ],
+  last: [
+    { label:'结尾收到指定画面', visual:'The scene develops freely and settles exactly into the last frame at the end, motion decelerating smoothly', sound:'footsteps slowing to silence', music:'N/A' }
+  ],
+  ref: [
+    { label:'人物替换（含口型）', visual:'Replace the person in <Video 1> with the woman from <Picture 1>, matching exact camera motion, lighting, and lip-sync; the room comes from <Picture 2>', sound:'keep the ambience of <Video 1>, add porcelain clink', music:'N/A' },
+    { label:'两人对话 · 各有音色', visual:'Speaker 1 from <Picture 1> and Speaker 2 from <Picture 2> talk at a small cafe table; faces stay consistent; a slow subtle truck left to right', sound:'cafe murmur, cup on saucer', music:'N/A' }
+  ]
+};
+function renderCases(){
+  const list = CASES[mode] || [];
+  $('#caseBtn').onclick = () => {
+    if (!list.length) { toast('这个模式暂无案例'); return; }
+    const c = list[Math.floor(Math.random() * list.length)];
+    $('#pVisual').value = c.visual; $('#pSound').value = c.sound; $('#pMusic').value = c.music;
+    buildFinal(); toast('已填入案例「' + c.label + '」');
+  };
+}
+$('#camApply').onclick = () => {
+  const mv = $('#camMove').value;
+  if (!mv) { toast('先选一个镜头运动'); return; }
+  const phrase = 'a ' + $('#camSpeed').value + ' ' + $('#camAmp').value + ' ' + mv;
+  const ta = $('#pVisual');
+  ta.value = (ta.value.trim().replace(/[.,]\s*$/, '') + ', ' + phrase + '.');
+  buildFinal(); toast('已加入镜头词：' + phrase);
+};
+function finalPrompt(){
+  const parts = [
+    'integrated_multimodal_description:', $('#pVisual').value.trim(),
+    '', 'overall_soundscape:', $('#pSound').value.trim(),
+    '', 'non_diegetic_music:', $('#pMusic').value.trim() || 'N/A'
+  ];
+  const d = $('#pDialog').value.trim();
+  if (d) parts.push('', 'dialogue:', d);
+  const t = $('#pTextOnScreen').value.trim();
+  if (t) parts.push('', 'on_screen_text:', t);
+  return parts.join('\n');
+}
+function buildFinal(){ const f = $('#pFinal'); if (!f.classList.contains('hidden')) f.value = finalPrompt(); }
+$('#showFinal').onchange = e => {
+  const f = $('#pFinal');
+  f.classList.toggle('hidden', !e.target.checked);
+  buildFinal();
+};
+['pVisual','pSound','pMusic','pDialog','pTextOnScreen'].forEach(id => $('#' + id).addEventListener('input', buildFinal));
+
+/* ---------- 时长 / 画面 / 速度：预估与显存 ---------- */
+const SIZES = {
+  '480-fast':   { label:'640×384', base:46.6, vram8:8,  vramInt8:14 },
+  '480-quality':{ label:'640×384', base:46.6, vram8:9,  vramInt8:15 },
+  '768-fast':   { label:'1312×736', base:268,  vram8:12, vramInt8:19 },
+  '768-quality':{ label:'1312×736', base:268,  vram8:13, vramInt8:20 }
+};
+const SPEEDF = { max:0.62, balanced:0.85, safe:1.0 };
+const QUANTF = { int8:1.0, int4:1.25, stream:1.6 };
+const QUANTNAME = { int8:'INT8', int4:'INT4', stream:'INT4＋内存流' };
+
+function isFastQuality(){ return $('#quality').value.endsWith('-fast'); }
+function renderSampling(){ $('#samplingCard').classList.toggle('hidden', isFastQuality()); }
+
+function estimate(){
+  const s = SIZES[$('#quality').value];
+  const sec = +$('#dur').value;
+  const frames = framesFor(sec);
+  const fast = isFastQuality();
+  const steps = fast ? 6 : +$('#steps').value;
+  const frameF = frames / 124;
+  const stepF = fast ? 1 : (steps / 6) * 1.15;
+  let t = s.base * frameF * stepF * SPEEDF[$('#speed').value] * QUANTF[$('#quant').value];
+  const load = $('#warm').checked ? 0.4 : 4.7;
+  const n = +$('#batch').value;
+  return { total: t + load, perShot: t, load, n, frames, steps, sec: frames / 24, size: s, fast };
+}
+function recalc(){
+  const sec = +$('#dur').value;
+  const frames = framesFor(sec);
+  const real = frames / 24;
+  $('#durVal').textContent = sec + ' 秒';
+  $('#framesHint').textContent = '引擎按 24 帧/秒、且帧数必须是 5＋17 的倍数，所以会取 ' + frames + ' 帧。';
+  $('#snapHint').textContent = Math.abs(real - sec) > 0.05 ? '⚠ 实际出片 ' + real.toFixed(2) + ' 秒（不是正好 ' + sec + ' 秒），这是引擎的帧数规则。' : '实际出片 ' + real.toFixed(2) + ' 秒。';
+  const e = estimate();
+  $('#sizeHint').textContent = '输出 ' + e.size.label + '（宽高都是 32 的倍数）。';
+  const vram = $('#quant').value === 'int8' ? e.size.vramInt8 : (e.size.vram8 + 2);
+  $('#vramHint').textContent = '预估显存约 ' + vram + 'GB；常驻计划：' + (vram <= 8 ? '17/50 层常驻（偏慢）' : vram <= 12 ? '36/50 层常驻' : '50/50 层全常驻（最快）') + '。';
+  $('#eta').textContent = fmtClock(e.total * (e.n > 1 ? e.n : 1));
+  $('#etaDetail').textContent = (e.fast ? '最快档 6 步' : e.steps + ' 步 · ' + $('#sampler').value) + ' · ' + QUANTNAME[$('#quant').value] + ' · ' + e.size.label + (e.n > 1 ? ' · ' + e.n + ' 条' : '');
+  $('#ckptChip').textContent = '权重 ' + modeDef().ckpt;
+}
+$('#dur').oninput = recalc;
+$('#quality').onchange = () => { renderSampling(); recalc(); };
+$('#speed').onchange = recalc;
+$('#quant').onchange = recalc;
+$('#warm').onchange = recalc;
+$('#steps').oninput = () => { $('#stepsVal').textContent = $('#steps').value + ' 步'; recalc(); };
+$('#batch').onchange = recalc;
+$('#seedBtn').onclick = () => { $('#seed').value = String(Math.floor(Math.random() * 2147483647)); };
+$('#audioMode').onchange = e => $('#audioLockRow').classList.toggle('hidden', e.target.value !== 'lock');
+
+/* ---------- 队列 ---------- */
+let queue = [];
+function renderQueue(){
+  const box = $('#queueList');
+  if (!queue.length) { box.innerHTML = '<div class="empty">还没有片段。生成一条后会出现在这里。</div>'; return; }
+  box.innerHTML = '';
+  queue.forEach((q, i) => {
+    const row = document.createElement('div');
+    row.className = 'qrow';
+    row.innerHTML = '<span class="idx">' + String(i + 1).padStart(2, '0') + '</span>' +
+      '<span style="flex:1">' + q.mode + ' · ' + q.sec.toFixed(2) + ' 秒 · ' + q.size + '</span>' +
+      '<span class="st ' + q.st + '">' + (q.st === 'done' ? '✓ 已生成' : q.st === 'run' ? '生成中…' : q.st === 'stop' ? '⏹ 已停止' : '排队') + '</span>' +
+      (q.st === 'done' ? '<button class="mini" data-ext="' + i + '">⏭ 续接</button>' : '');
+    box.appendChild(row);
+  });
+  $$('[data-ext]', box).forEach(b => b.onclick = () => {
+    const i = +b.dataset.ext;
+    queue.push({ mode:'续接 ' + queue[i].mode, sec: queue[i].sec, size: queue[i].size, st:'wait' });
+    renderQueue();
+    toast('已加一段续接（引擎用 --extend 接在上一段后面，不是硬拼）');
+  });
+}
+
+/* ---------- 生成（模拟） ---------- */
+const STAGES = ['启动引擎','载入权重','编码文本','采样','解码视频帧','合成音轨','编码 MP4','写入资产库'];
+const SHARE = [0.03, 0.10, 0.07, 0.60, 0.10, 0.05, 0.03, 0.02];
+let timer = null, elapsed = 0, current = null;
+
+function stageIndex(frac){
+  let acc = 0;
+  for (let i = 0; i < SHARE.length; i++) { acc += SHARE[i]; if (frac < acc) return i; }
+  return SHARE.length - 1;
+}
+function renderTrack(idx, frac, failed){
+  const tr = $('#stepTrack');
+  tr.innerHTML = '';
+  STAGES.forEach((s, i) => {
+    const p = document.createElement('span'); p.className = 'pill';
+    const d = document.createElement('span'); d.className = 'dot';
+    if (failed && i === idx) d.className = 'dot fail';
+    else if (i < idx) d.className = 'dot done';
+    else if (i === idx) d.className = 'dot run';
+    p.appendChild(d); p.appendChild(document.createTextNode(s));
+    tr.appendChild(p);
+  });
+}
+function start(){
+  const visual = $('#pVisual').value.trim();
+  if (!visual) { toast('先写画面描述（或点 ❖ 案例）'); return; }
+  const d = modeDef();
+  const needImg = (mode === 'first' || mode === 'pair' || mode === 'last') && !cards.some(c => c.type === 'image');
+  if (needImg) { toast('这个模式需要至少一张图片素材'); return; }
+  if (mode === 'ref' && !cards.length) { toast('多参考至少要一张素材'); return; }
+
+  const e = estimate();
+  const seed = +$('#seed').value === -1 ? Math.floor(Math.random() * 2147483647) : +$('#seed').value;
+  const shot = { mode:d.prompt, sec:e.sec, size:e.size.label, st:'run' };
+  queue.push(shot); renderQueue();
+
+  $('#go').disabled = true; $('#stop').disabled = false;
+  $('#stepsBox').classList.add('show');
+  $('#opsBar').classList.add('hidden');
+  $('#view').innerHTML = '<div class="mock"></div><div class="ph">生成中…画面会随采样步数逐渐成形</div>';
+  $('#status').textContent = '已提交引擎，正在跑。';
+  elapsed = 0;
+  current = { e, seed, shot };
+
+  clearInterval(timer);
+  timer = setInterval(() => {
+    elapsed += 0.25;
+    const frac = Math.min(1, elapsed / e.total);
+    const idx = stageIndex(frac);
+    const label = idx === 3 ? ('采样 ' + Math.min(e.steps, Math.max(1, Math.round((frac - SHARE.slice(0,3).reduce((a,b)=>a+b,0)) / SHARE[3] * e.steps))) + '/' + e.steps) : STAGES[idx];
+    $('#stepMain').textContent = (frac >= 1 ? '完成' : '当前：' + label);
+    $('#stepClock').textContent = elapsed.toFixed(1) + ' 秒';
+    $('#stepProg').style.width = (frac * 100).toFixed(1) + '%';
+    renderTrack(idx, frac, false);
+    if (frac >= 1) finish();
+  }, 250);
+}
+function finish(){
+  clearInterval(timer); timer = null;
+  const { e, seed, shot } = current;
+  shot.st = 'done'; renderQueue();
+  $('#go').disabled = false; $('#stop').disabled = true;
+  $('#stepMain').textContent = '✓ 生成完成';
+  $('#stepProg').style.width = '100%';
+  renderTrack(STAGES.length - 1, 1, false);
+  $('#status').textContent = '完成。用时 ' + elapsed.toFixed(1) + ' 秒。';
+  const realSec = shot.sec;
+  $('#infoBar').innerHTML = [
+    '<span>分辨率 <b>' + e.size.label + '</b></span>',
+    '<span>帧数 <b>' + e.frames + '</b></span>',
+    '<span>实际 <b>' + realSec.toFixed(2) + ' 秒</b></span>',
+    '<span>权重 <b>' + modeDef().ckpt + '</b></span>',
+    '<span>精度 <b>' + QUANTNAME[$('#quant').value] + '</b></span>',
+    '<span>步数 <b>' + e.steps + '</b></span>',
+    '<span>种子 <b>' + seed + '</b></span>',
+    '<span>用时 <b>' + elapsed.toFixed(1) + ' 秒</b></span>'
+  ].join('');
+  $('#opsBar').classList.remove('hidden');
+  $('#view').innerHTML = '<div class="mock"></div>';
+  $('#vctrl').classList.remove('hidden');
+  toast('生成完成 · ' + realSec.toFixed(2) + ' 秒 · ' + e.size.label);
+}
+function stopAll(){
+  if (!timer) return;
+  clearInterval(timer); timer = null;
+  if (current && current.shot.st === 'run') current.shot.st = 'stop';
+  renderQueue();
+  const idx = stageIndex(Math.min(1, elapsed / current.e.total));
+  $('#stepMain').textContent = '⏹ 已停止：当前渲染已中断，模型已卸载（显存已释放）';
+  renderTrack(idx, 1, true);
+  $('#go').disabled = false; $('#stop').disabled = true;
+  $('#status').textContent = '已停止。';
+  toast('已停止并释放显存');
+}
+$('#go').onclick = start;
+$('#stop').onclick = stopAll;
+$('#opsBar').onclick = e => {
+  const o = e.target.dataset && e.target.dataset.o;
+  if (!o) return;
+  if (o === 'again') start();
+  else if (o === 'copy') { navigator.clipboard && navigator.clipboard.writeText(finalPrompt()); toast('已复制提示词'); }
+  else if (o === 'extend') { toast('已准备续接：引擎用 --extend 接在上一段后面'); queue.push({ mode:'续接', sec: current ? current.shot.sec : 5, size: SIZES[$('#quality').value].label, st:'wait' }); renderQueue(); }
+  else if (o === 'frame') toast('会把当前帧送去生图页（原型里只提示）');
+  else if (o === 'upscale') toast('已排入高清放大（--upscaler seedvr2）');
+  else if (o === 'dl') toast('已下载（原型里只提示）');
+  else if (o === 'full') toast('全屏播放（原型里只提示）');
+};
+
+/* ---------- 弹层 ---------- */
+$('#mapBtn').onclick = () => $('#mapModal').classList.remove('hidden');
+$('#doctorBtn').onclick = () => $('#doctorModal').classList.remove('hidden');
+$$('[data-close]').forEach(b => b.onclick = e => e.target.closest('.modal').classList.add('hidden'));
+$$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+$('#libBtn').onclick = () => toast('打开视频库（原型里只提示）');
+$('#history').onchange = e => { if (e.target.value) toast('载入已有视频回看，不重新渲染'); };
+
+/* ---------- 启动 ---------- */
+renderMode();
+renderCases();
+renderSampling();
+recalc();
+$('#stepsVal').textContent = $('#steps').value + ' 步';
+</script>
+</body>
+</html>
