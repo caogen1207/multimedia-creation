@@ -4275,9 +4275,37 @@ loadLoras();
   });
   function showAssetCtxMenu(x,y,kind,name,it){
     tip.hidden=true;
+    // 追加多张资产库图片到目标模式参考素材并跳转（不清空、不改提示词、只追加）
+    const appendRefsAndJump=async (mode,refs,leaveBatch)=>{
+      try{
+        if(typeof window.__switchImgMode!=='function') throw new Error('无法切换图像模式');
+        await window.__switchImgMode(mode);
+        switchPanel('image');
+        ov.hidden=true; try{ localStorage.setItem('qwenStudioLibOpen','0'); }catch{}
+        let full=false;
+        for(const r of (refs||[])){
+          const token='lib:'+(r&&r.name);
+          if(!r||!r.name||imgRefList.some(x=>x&&x.id===token)) continue;
+          if(imgRefList.length>=10){ full=true; continue; }
+          const meta=(r.meta)||{};
+          imgRefList.push({ id:token, name:r.name, w:Number(meta.imgW)||0, h:Number(meta.imgH)||0 });
+        }
+        if(leaveBatch){ batchSel.clear(); batchMode=false; if(typeof refreshBatchBtn==='function') refreshBatchBtn(); }
+        renderImgDrop();
+        const pnl=document.getElementById('panel-image');
+        if(pnl) pnl.dispatchEvent(new Event('input',{bubbles:true}));
+        if(typeof syncSizeUi==='function') syncSizeUi();
+        if(typeof window.studioRefreshPathViews==='function') window.studioRefreshPathViews();
+        if(full) alert('参考素材最多 10 张，多余的已跳过');
+      }catch(err){ alert('跳转失败：'+((err&&err.message)||err)); }
+    };
     if(batchMode&&it&&batchSel.has(name)){
+      const selItems=Array.from(batchSel).map(n=>itemsCache.find(x=>x&&x.name===n)).filter(Boolean);
+      const pendItems=selItems.filter(x=>x.pending);
+      const realImgs=kind==='image'?selItems.filter(x=>!x.pending&&/\.(png|jpe?g|webp)$/i.test(String(x.name||''))):[];
       ctx.innerHTML='<button type="button" data-act="bdel">🗑 批量删除（已选 '+batchSel.size+' 个）</button>'
-        +'<button type="button" data-act="bgen">⚡ 批量后台生成</button>';
+        +(realImgs.length?'<button type="button" data-act="brefmulti">🧩 去多图参考（'+realImgs.length+' 张）</button>':'')
+        +(pendItems.length?'<button type="button" data-act="bgen">⚡ 批量后台生成</button>':'');
       ctx.hidden=false;
       const cr=ctx.getBoundingClientRect();
       ctx.style.left=Math.max(4,Math.min(x,innerWidth-cr.width-8))+'px';
@@ -4292,7 +4320,8 @@ loadLoras();
         batchSel.clear(); batchMode=false; refreshBatchBtn(); rerenderAssets();
         alert('批量删除完成：成功 '+ok+' 个'+(fail?'，失败 '+fail+' 个':''));
       });
-      ctx.querySelector('[data-act="bgen"]').addEventListener('click',async()=>{
+      const bgenBtn=ctx.querySelector('[data-act="bgen"]');
+      if(bgenBtn) bgenBtn.addEventListener('click',async()=>{
         ctx.hidden=true;
         const pend=Array.from(batchSel).filter(n=>{ const m=itemsCache.find(x=>x.name===n); return m&&m.pending; });
         if(!pend.length){ alert('选中的资产里没有待生成项（只有"有 JSON 没图片"的卡能后台生成）'); return; }
@@ -4312,6 +4341,8 @@ loadLoras();
         rerenderAssets();
         setTimeout(()=>{ const b=document.getElementById('batchQueueBar'); if(b) b.remove(); },3000);
       });
+      const brefBtn=ctx.querySelector('[data-act="brefmulti"]');
+      if(brefBtn) brefBtn.addEventListener('click',()=>{ ctx.hidden=true; appendRefsAndJump('multi',realImgs,true); });
       return;
     }
     const canRef = kind === 'image' && it && !it.pending && /\.(png|jpe?g|webp)$/i.test(String(name || ''));
