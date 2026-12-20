@@ -249,7 +249,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
     <button class="tab" data-panel="voice">语音合成</button>
   </nav>
   <div class="topbar-right">
-    <span class="pill"><span class="dot ok"></span>tela v0.4.27</span>
+    <span class="pill"><span class="dot ok"></span>tela v0.5.25</span>
     <span class="pill">RTX 2080 Ti · 显存 20.6GB 可用</span>
     <button type="button" class="icon-btn wide" id="doctorBtn" title="引擎体检">🩺</button>
     <button type="button" class="icon-btn" id="assetLibBtn" title="资产库">📁</button>
@@ -304,6 +304,10 @@ input[type=range]:disabled{opacity:.4;cursor:default}
               <div class="sf-head"><span>画面内文字（要出现在画面里的字）</span><span class="sf-key">on_screen_text</span></div>
               <input type="text" id="vidOnScreen" placeholder='ON SCREEN: "OPEN 24H"'>
             </div>
+            <div class="sf-box" style="margin:8px 0 0">
+              <div class="sf-head"><span>负面提示词（可选）</span><span class="sf-key">--prompt-neg</span></div>
+              <textarea id="vidNeg" style="min-height:36px" placeholder="留空即可；填太多会和参考图“打架”，画面容易僵硬"></textarea>
+            </div>
           </div>
           <div class="row3" style="margin-top:10px">
             <div><label>镜头</label><div class="wrap-select"><select id="vidCamMove">
@@ -337,13 +341,59 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           <div class="ref-grid" id="refGrid"></div>
           <div class="bindline">
             <span>继承程度</span>
-            <div class="wrap-select"><select id="refBind">
-              <option value="强">强 · 尽量贴原图</option>
-              <option value="中" selected>中 · 平衡</option>
-              <option value="弱">弱 · 更自由</option>
+            <div class="wrap-select"><select id="refBind" data-tip="**继承程度（引擎 --ref-tokens）**&#10;强 full：最贴原图、细节最多，最慢最吃显存。&#10;中 pcrg（默认）：平衡。&#10;弱 codec：信息最省、最快，但细节少，容易“不像”。">
+              <option value="full">强 · 尽量贴原图（full）</option>
+              <option value="pcrg" selected>中 · 平衡（pcrg）</option>
+              <option value="codec">弱 · 更自由（codec）</option>
             </select></div>
           </div>
+          <div class="bindline">
+            <span>参与方式</span>
+            <div class="wrap-select" style="flex:1"><select id="refMode" data-tip="**参考图怎么参与生成（引擎 --ref 后缀）**&#10;整段贴合（:match，默认）：参考图自动缩放到和生成画面一样大，全程生效。&#10;保持原尺寸（:max）：短边封顶 2048 不放大，更保原图细节、更吃显存。&#10;只当文字提示（:prompt）：只读图里的“意思”不搬画面像素，最快、最省，但不像。">
+              <option value="match" selected>整段贴合（默认）</option>
+              <option value="max">保持原尺寸不放大</option>
+              <option value="prompt">只当文字提示（省显存）</option>
+            </select></div>
+          </div>
+          <div class="bindline">
+            <span>只作用于</span>
+            <div class="row2" style="flex:1">
+              <div><input type="number" id="refWinFrom" placeholder="0" min="0" step="0.1" style="height:30px"><span style="font-size:11px;color:var(--text-3)">秒 到</span></div>
+              <div><input type="number" id="refWinTo" placeholder="全程" min="0" step="0.1" style="height:30px"><span style="font-size:11px;color:var(--text-3)">秒（留空＝整段）</span></div>
+            </div>
+          </div>
+          <div class="field" style="margin:10px 0 0">
+            <div class="lbl-row" style="flex:1">
+              <span style="font-size:11.5px;color:var(--text-2)">参考图复用缓存（连续出同角色时开）</span>
+              <label class="switch"><input type="checkbox" id="vidRefCache" checked><span class="switch-slider"></span></label>
+            </div>
+          </div>
           <div class="usage" id="usageChips"></div>
+        </div>
+
+        <!-- 控制素材（ControlNet） -->
+        <div class="fcard" id="controlCard" hidden>
+          <h3>控制素材 <span class="submode" id="ctlKindTag">未选</span></h3>
+          <div class="ref-grid">
+            <div class="ref-tile" id="ctlImage" data-tip="**控制图（--controlnet 图片）**&#10;用一张图控制形状／构图／姿势：生成会照着它的轮廓来。&#10;不是“参考图”，它管的是结构和位置，不是长相。">
+              <div class="ph">＋</div><div class="cap">控制图</div>
+            </div>
+            <div class="ref-tile" id="ctlVideo" data-tip="**控制视频（--controlnet 视频）**&#10;用一段视频控制动作／运镜轨迹。比动作参考更“硬”，会贴着动作走。">
+              <div class="ph">＋</div><div class="cap">控制视频</div>
+            </div>
+          </div>
+          <div class="field" style="margin:10px 0 0">
+            <label>控制强度</label>
+            <div class="slider-row"><input type="range" id="vidCtlStrength" min="0" max="2" step="0.1" value="1"><span class="val" id="vidCtlStrengthVal">1.0</span></div>
+          </div>
+          <div class="field">
+            <label>从第几到</label>
+            <div class="row2" style="flex:1">
+              <div><input type="number" id="vidCtlStart" value="0" min="0" max="1" step="0.05" style="height:30px"><span style="font-size:11px;color:var(--text-3)">→</span></div>
+              <div><input type="number" id="vidCtlEnd" value="1" min="0" max="1" step="0.05" style="height:30px"></div>
+            </div>
+          </div>
+          <div class="bindline"><span style="flex:1;font-size:11px;color:var(--text-3)">强度越高越照搬结构（僵硬）；调低更自由（但可能跑偏）。范围 0–1 表示作用于整片的前百分之几。</span></div>
         </div>
 
         <!-- 时长与画幅 -->
@@ -384,20 +434,68 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           </div>
           <div class="field">
             <label>速度模式</label>
-            <div class="wrap-select"><select id="vidSpeed" data-tip="**引擎加速**&#10;调高（最快）：省约 40% 时间，极细纹理可能略糊。&#10;最稳：全关，用来比对画质、调参。">
-              <option value="max">最快（稀疏注意力＋步缓存）</option>
+            <div class="wrap-select"><select id="vidSpeed" data-tip="**引擎加速**&#10;最快：稀疏注意力＋步缓存＋粗到细，能省一大截时间，极细纹理可能略糊。&#10;均衡：只开稀疏注意力。&#10;最稳：全关，用来比对画质、调参。">
+              <option value="max">最快（稀疏注意力＋步缓存＋粗到细）</option>
               <option value="balanced" selected>均衡（只开稀疏注意力）</option>
               <option value="safe">最稳（全关，比画质）</option>
             </select></div>
           </div>
           <div class="field">
+            <label>粗到细扩散</label>
+            <div class="wrap-select"><select id="vidSpectral" data-tip="**粗到细扩散（--spectral）**&#10;关：默认，一步一步正常画（最稳）。&#10;开 on：先画大构图再补细节，参考图仍保持全清晰。&#10;省时间 speed：粗步时把参考图缩小，更快，但参考细节可能少一点。">
+              <option value="off" selected>关（默认）</option>
+              <option value="on">开（先构图后细节）</option>
+              <option value="speed">省时间（粗步缩小参考图）</option>
+            </select></div>
+          </div>
+          <div class="field">
+            <label>步数缓存</label>
+            <div class="wrap-select"><select id="vidStepCache" data-tip="**多步计算复用（--step-cache）**&#10;关：默认。&#10;liteca：10 步及以上、euler 这类确定性日程专用，白赚速度，推荐先试它。&#10;reuse／tea／taylor：缓存中间结果复用，快但极细画面可能略差。&#10;reuse+tea：组合两项，更快。">
+              <option value="off" selected>关（默认）</option>
+              <option value="liteca">liteca（≥10步 euler 专用，推荐）</option>
+              <option value="reuse">reuse（复用中间结果）</option>
+              <option value="tea">tea</option>
+              <option value="taylor">taylor（更准）</option>
+              <option value="reuse+tea">reuse＋tea（最快）</option>
+            </select></div>
+          </div>
+          <div class="field">
             <label>精度显存</label>
-            <div class="wrap-select"><select id="vidQuant" data-tip="**精度／显存**&#10;INT8：最快，但显存吃得多（480 约 14GB、768 约 19GB）。&#10;INT4：省一半显存（480 约 8GB、768 约 12GB），稍慢。&#10;内存流：显卡被别的东西占满时的救命档，最慢。">
+            <div class="wrap-select"><select id="vidQuant" data-tip="**精度／显存**&#10;自动（默认）：按你显存挑，0.5.25 的文本编码器默认也是 auto 自动。&#10;INT8：最快，但显存吃得多（480 约 14GB、768 约 19GB）。&#10;INT4：省一半显存（480 约 8GB、768 约 12GB），稍慢一点。&#10;内存流：显卡被别的东西占满时的救命档，最慢。">
               <option value="auto" selected>自动（按你显存挑）</option>
               <option value="int8">INT8 · 最快</option>
               <option value="int4">INT4 · 省显存</option>
               <option value="stream">INT4＋内存流 · 显卡紧张</option>
             </select></div>
+          </div>
+          <div class="row2" style="margin-bottom:10px">
+            <div><label>显存上限</label><div class="wrap-select"><select id="vidVramBudget" data-tip="**显存上限（--vram-budget）**&#10;自动：引擎自己按可用显存安排，一般不用动。&#10;设小了省显存但会慢（权重要分批搬）；设大了可能爆显存报错。">
+              <option value="auto" selected>自动</option>
+              <option value="6gb">6 GB</option>
+              <option value="8gb">8 GB</option>
+              <option value="12gb">12 GB</option>
+              <option value="16gb">16 GB</option>
+              <option value="24gb">24 GB</option>
+            </select></div></div>
+            <div><label>内存上限</label><div class="wrap-select"><select id="vidRamBudget" data-tip="**内存上限（--ram-budget）**&#10;自动：不用管。&#10;调低：同时开别的软件时防止把内存吃满卡死电脑，但渲染会慢。">
+              <option value="auto" selected>自动</option>
+              <option value="16gb">16 GB</option>
+              <option value="32gb">32 GB</option>
+              <option value="48gb">48 GB</option>
+            </select></div></div>
+          </div>
+          <div class="row2" style="margin-bottom:10px">
+            <div><label>显卡占用</label><div class="wrap-select"><select id="vidGpuLimit" data-tip="**显卡占用上限（--gpu-limit）**&#10;自动／不限制：最快。&#10;限制到 70%／80%：边看视频边渲染时电脑不卡，但整体会更慢。">
+              <option value="auto" selected>自动</option>
+              <option value="80">最多 80%</option>
+              <option value="70">最多 70%</option>
+              <option value="60">最多 60%</option>
+              <option value="off">不限制</option>
+            </select></div></div>
+            <div><label>精修驻留</label><div class="wrap-select"><select id="vidRefinerResidency" data-tip="**精修器放哪（--refiner-residency）**&#10;自动：显存够就放显存（快）。&#10;放内存 host：省约 1.5GiB 显存，稍慢。显存紧张时用。">
+              <option value="auto" selected>自动（显存够用显存）</option>
+              <option value="host">放内存（省显存）</option>
+            </select></div></div>
           </div>
           <div class="field">
             <label>采样步数</label>
@@ -405,7 +503,18 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           </div>
           <div class="field" id="vidSamplerField">
             <label>采样器</label>
-            <div class="wrap-select"><select id="vidSampler"><option value="euler">euler · 通用</option><option value="lcm">lcm · 步数少</option><option value="piflow">piflow</option></select></div>
+            <div class="wrap-select"><select id="vidSampler" data-tip="**采样器（--sampler）**&#10;euler：通用最稳。&#10;lcm／piflow：步数少、快。&#10;dpmpp_2m_sde／dpmpp_3m_sde：细节质量好，但慢一点。&#10;res_multistep／res_2s：新式多步，平衡。&#10;er_sde：稳；euler_ancestral：每步带点随机，更有“灵气”但更不可控。">
+              <option value="euler" selected>euler · 通用最稳</option>
+              <option value="lcm">lcm · 步数少</option>
+              <option value="piflow">piflow</option>
+              <option value="res_multistep">res_multistep · 新式多步</option>
+              <option value="res_2s">res_2s</option>
+              <option value="er_sde">er_sde · 稳</option>
+              <option value="euler_ancestral">euler_ancestral · 更有灵气</option>
+              <option value="dpmpp_2m">dpmpp_2m</option>
+              <option value="dpmpp_2m_sde">dpmpp_2m_sde · 质量好</option>
+              <option value="dpmpp_3m_sde">dpmpp_3m_sde · 质量更好稍慢</option>
+            </select></div>
           </div>
           <div class="row2" id="vidShiftRow">
             <div><label>画面</label><div class="wrap-select"><select id="vidShiftV"><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div></div>
@@ -414,6 +523,24 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           <div class="field" style="margin-top:10px">
             <label>引导强度</label>
             <div class="slider-row"><input type="range" id="vidCfg" min="1" max="10" step="0.1" value="1"><span class="val" id="vidCfgVal">1.0</span></div>
+          </div>
+          <div class="field">
+            <label>引导方式</label>
+            <div class="wrap-select"><select id="vidGuidance" data-tip="**引导方式（--guidance）**&#10;linear（默认）：普通引导，最稳。&#10;zero-star：少步数（6 步）时更稳定、不糊。&#10;apg：能压住过饱和／过艳。&#10;tcfg：另一种引导，画面更干净但可能略呆。&#10;关 off：不引导，完全自由，一般只用于测试。">
+              <option value="linear" selected>默认（linear）</option>
+              <option value="zero-star">zero-star（少步更稳）</option>
+              <option value="apg">apg（压过饱和）</option>
+              <option value="tcfg">tcfg（干净）</option>
+              <option value="off">关（off，测试用）</option>
+            </select></div>
+          </div>
+          <div class="field">
+            <label>层跳过</label>
+            <div class="wrap-select"><select id="vidSlg" data-tip="**层跳过引导（--slg）**&#10;关（默认）：全部层正常算。&#10;中段 28–50 层：跳过后段部分层，省时间，画质损失一般不大。&#10;全层 0–50：最省时间，风险最高，先试中段。">
+              <option value="off" selected>关（默认）</option>
+              <option value="28-50">只跳后段 28–50 层</option>
+              <option value="0-50">全部层 0–50</option>
+            </select></div>
           </div>
           <div class="field">
             <label>种子</label>
@@ -425,23 +552,73 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           </div>
           <div class="field">
             <label>音轨</label>
-            <div class="wrap-select"><select id="vidAudio" data-tip="**音轨**&#10;AI 生成：模型自己出环境声与配音。&#10;沿用原声：用了动作参考视频时，保留它原来的声音。&#10;锁对白：指定音色文件，并把某几秒的台词锁死口型。">
+            <div class="wrap-select"><select id="vidAudio" data-tip="**音轨（--audio）**&#10;AI 生成：模型自己出环境声与配音。&#10;沿用原声：用了动作参考视频时，保留它原来的声音。&#10;用指定音频文件：拿一个现成音频当音轨，还能只截其中某几秒。&#10;静音：不出声，最省时间。">
               <option value="generate">AI 生成环境声与配音</option>
               <option value="forced">沿用参考视频原声</option>
-              <option value="lock">锁对白（指定音色＋秒数）</option>
+              <option value="file">用指定音频文件（可截取一段）</option>
               <option value="none">静音</option>
             </select></div>
           </div>
           <div class="field" id="vidLockField" hidden>
-            <label>对白秒数</label>
+            <label>音频文件</label>
+            <div class="pathcell"><input type="text" id="vidAudioPath" placeholder="音频路径，如 D:\…\音乐.wav"><div class="pathview"><span class="pathname"></span><span class="pathpopup">做成音轨的现成音频文件</span></div></div><button type="button" class="icon-btn" title="选择音频文件">📁</button>
+          </div>
+          <div class="field" id="vidAudioRangeField" hidden>
+            <label>只取这段</label>
             <div class="row2" style="flex:1">
-              <div><label>从</label><input type="number" id="vidLockFrom" value="0.4" step="0.1" min="0"></div>
-              <div><label>到</label><input type="number" id="vidLockTo" value="2.8" step="0.1" min="0"></div>
+              <div><label>从</label><input type="number" id="vidLockFrom" value="0" step="0.1" min="0"></div>
+              <div><label>到</label><input type="number" id="vidLockTo" value="0" step="0.1" min="0"></div>
+              <span style="font-size:11px;color:var(--text-3)">秒（都填 0＝整首）</span>
             </div>
           </div>
           <div class="field">
-            <label>导出</label>
-            <div class="wrap-select"><select id="vidCodec"><option value="quality">默认画质编码（最稳）</option><option value="nvenc">显卡快速编码（省时间）</option></select></div>
+            <label>视频编码</label>
+            <div class="wrap-select"><select id="vidCodec" data-tip="**视频编码（--video-codec）**&#10;默认（auto）：引擎自己挑，最省心。&#10;libx264：画质最稳，通用兼容性最好，慢一点。&#10;h264_nvenc：用显卡编码，快，但同码率下画质略低。">
+              <option value="auto" selected>默认（自动）</option>
+              <option value="libx264">libx264 · 画质最稳</option>
+              <option value="h264_nvenc">h264_nvenc · 显卡快速编码</option>
+            </select></div>
+          </div>
+          <div class="row2" style="margin-bottom:10px">
+            <div><label>编码速度</label><div class="wrap-select"><select id="vidVideoPreset" data-tip="**编码速度（--video-preset）**&#10;默认：引擎按编码器自动换算。&#10;快：编码更快、文件略大或画质略低。&#10;慢：编码更慢、同画质文件更小。">
+              <option value="auto" selected>默认</option>
+              <option value="fast">快</option>
+              <option value="medium">均衡</option>
+              <option value="slow">慢（更清晰/更小）</option>
+            </select></div></div>
+            <div><label>画质 CRF</label><div class="wrap-select"><select id="vidCrf" data-tip="**画质 CRF（--crf，默认 16）**&#10;数字越小越清晰、文件越大；越大越省空间、细节越少。&#10;12：要交付的成片。16：默认。20：预览/省空间。23：最小。">
+              <option value="12">12 · 要交付</option>
+              <option value="16" selected>16 · 默认</option>
+              <option value="20">20 · 省空间</option>
+              <option value="23">23 · 最小</option>
+            </select></div></div>
+          </div>
+          <div class="field">
+            <label>参数记录</label>
+            <div class="wrap-select"><select id="vidMetadata" data-tip="**参数记录（--metadata）**&#10;写进视频里 embed（推荐）：下次可以 --from 直接读回参数复现。&#10;另存 json sidecar：视频旁边多个小文件，视频本身不加东西。&#10;不保存 none：什么都不写。">
+              <option value="embed" selected>写进视频里（embed，推荐）</option>
+              <option value="sidecar">另存 json（sidecar）</option>
+              <option value="none">不保存</option>
+            </select></div>
+          </div>
+          <div class="row2" style="margin-bottom:10px">
+            <div><label>实时预览</label><div class="wrap-select"><select id="vidPreview" data-tip="**实时预览（--preview）**&#10;自动：有终端时显示；关掉不占一点资源。&#10;linear：线性近似，出得快、很粗糙。&#10;vae：更接近真实画面但更吃资源（自动下载一个 9.9MB 小解码器）。">
+              <option value="auto" selected>自动</option>
+              <option value="off">关</option>
+              <option value="linear">linear（快，粗糙）</option>
+              <option value="vae">vae（更真，吃资源）</option>
+            </select></div></div>
+            <div><label>预览缩放</label><div class="wrap-select"><select id="vidPreviewScale">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select></div></div>
+          </div>
+          <div class="row3" style="margin-bottom:10px">
+            <div><label>快速路径</label><label class="switch"><input type="checkbox" id="vidStrictFastpath" checked><span class="switch-slider"></span></label></div>
+            <div><label>SwiGLU 量化</label><label class="switch"><input type="checkbox" id="vidSwigluQuant"><span class="switch-slider"></span></label></div>
+            <div><label>稀疏复用</label><label class="switch"><input type="checkbox" id="vidSparkReuse" checked><span class="switch-slider"></span></label></div>
           </div>
           <div class="field" style="margin-bottom:0">
             <div class="lbl-row">
@@ -451,14 +628,61 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           </div>
         </div>
 
+        <!-- 后期（放大 / 配音） -->
+        <div class="fcard">
+          <h3>后期 <span class="hint">放大 / 配音</span></h3>
+          <div class="field">
+            <label>高清放大</label>
+            <div class="wrap-select"><select id="vidUpscale" data-tip="**高清放大（--upscaler／--latent-upscaler）**&#10;关：不放大，最快。&#10;像素放大（--upscaler，SeedVR2）：逐帧重新画细，最清晰，但最慢最吃显存。&#10;潜空间放大（--latent-upscaler）：在潜空间放大再出图，快得多，细纹略少。">
+              <option value="off" selected>关</option>
+              <option value="upscaler">像素放大 · 最清晰（慢）</option>
+              <option value="latent">潜空间放大 · 快</option>
+            </select></div>
+          </div>
+          <div class="row2" id="vidUpscaleRow" hidden>
+            <div><label>放大倍数</label><div class="wrap-select"><select id="vidUpscaleScale">
+              <option value="x2" selected>2 倍</option>
+              <option value="x3">3 倍</option>
+              <option value="x4">4 倍</option>
+            </select></div></div>
+            <div><label>细节强度</label><div class="slider-row"><input type="range" id="vidUpscaleDetail" min="0" max="1" step="0.05" value="0.5"><span class="val" id="vidUpscaleDetailVal">0.5</span></div></div>
+          </div>
+          <div class="field" id="vidUpscaleIntervalRow" hidden style="margin-bottom:0">
+            <label>每 N 帧</label>
+            <div class="seed-row"><input type="number" id="vidUpscaleInterval" value="0" min="0" step="1"><span style="font-size:11px;color:var(--text-3);align-self:center">0＝每帧都放大；调大更快</span></div>
+          </div>
+          <div class="field" id="vidLatentDenoiseRow" hidden style="margin-bottom:0">
+            <label>改写幅度</label>
+            <div class="slider-row"><input type="range" id="vidLatentDenoise" min="0" max="1" step="0.05" value="0.3"><span class="val" id="vidLatentDenoiseVal">0.3</span></div>
+          </div>
+        </div>
+
         <!-- 模型与组件 -->
         <div class="fcard">
           <h3>模型与组件</h3>
-          <div class="row"><label>引擎</label><div class="pathcell"><input type="text" id="vidBinary" value="D:\AI\tela\v0.4.27\bin\tela.exe"><div class="pathview"><span class="pathname">tela.exe</span><span class="pathpopup">D:\AI\tela\v0.4.27\bin\tela.exe · v0.4.27 (abi v2) · 官方 0.5.25 预编译包实测无 sm_75 内核，本机用社区 sm_75 构建的 0.4.27</span></div></div><button type="button" class="icon-btn" title="选择 tela 可执行文件">📁</button></div>
-          <div class="row"><label>权重目录</label><div class="pathcell"><input type="text" id="vidModels" value="D:\AI\ComfyUI-aki-v3\ComfyUI\models"><div class="pathview"><span class="pathname">ComfyUI\models</span><span class="pathpopup">FL2VA／Ref2VA 各两个：INT4 11.0GB（在用）与 INT8 19.5GB（闲置）</span></div></div><button type="button" class="icon-btn" title="选择模型目录">📁</button></div>
+          <div class="row"><label>引擎</label><div class="pathcell"><input type="text" id="vidBinary" value="D:\AI\tela\v0.5.25-sm75-cu134\bin\tela.exe"><div class="pathview"><span class="pathname">tela.exe</span><span class="pathpopup">D:\AI\tela\v0.5.25-sm75-cu134\bin\tela.exe · v0.5.25 (abi v5) · 社区 sm_75 编译版 · CUDA 13.4 · 内置 codec gazer</span></div></div><button type="button" class="icon-btn" title="选择 tela 可执行文件">📁</button></div>
+          <div class="row"><label>权重目录</label><div class="pathcell"><input type="text" id="vidModels" value="D:\AI\ComfyUI-aki-v3\ComfyUI\models"><div class="pathview"><span class="pathname">ComfyUI\models</span><span class="pathpopup">5 个 checkpoint：H3 的 FL2VA／Ref2VA INT4 与 INT8，另有生图模型</span></div></div><button type="button" class="icon-btn" title="选择模型目录">📁</button></div>
+          <div class="row"><label>文本编码器</label><div class="pathcell"><input type="text" id="vidTextEncoder" value="auto" list="teList"><datalist id="teList"><option value="auto"></option><option value="qwen3vl_32b_minimax_h3_int8_convrot.safetensors"></option><option value="qwen3vl_8b_int8_convrot.safetensors"></option></datalist><div class="pathview"><span class="pathname">自动</span><span class="pathpopup">--text-encoder：auto＝自动挑；32B＝最准但大；8B＝小、快、省读盘</span></div></div></div>
+          <div class="row"><label>引擎预设</label><div class="wrap-select" style="flex:1"><select id="vidEnginePreset" data-tip="**引擎自带预设（--preset）**&#10;不用：按左边自己选的参数（推荐）。&#10;default／viggle-remake／anyflow2-t2va／anyflow2-ref2va／ideogram4.6：直接套引擎 presets 目录里的整套配置。&#10;viggle-remake＝照一段视频的动作重制；anyflow2 系＝4 步 turbo 配置。">
+            <option value="off" selected>不用（按我的选择）</option>
+            <option value="default">default · 引擎默认</option>
+            <option value="viggle-remake">viggle-remake · 照视频动作重制</option>
+            <option value="anyflow2-t2va">anyflow2-t2va · 4 步 turbo</option>
+            <option value="anyflow2-ref2va">anyflow2-ref2va · 4 步参考</option>
+            <option value="ideogram4.6">ideogram4.6 · 生图</option>
+          </select></div></div>
+          <div class="row"><label>风格拨盘</label><div class="pathcell"><input type="text" id="vidDial" placeholder="名字[:强度]，留空＝不用"><div class="pathview"><span class="pathname"></span><span class="pathpopup">--dial：轻量风格/概念拨盘，比如 mydial:0.8；多个用逗号</span></div></div></div>
           <div class="row"><label>Python</label><div class="pathcell"><input type="text" id="vidPython" placeholder="python.exe 路径"><div class="pathview"><span class="pathname"></span><span class="pathpopup">tela 本体零 Python；这里只在需要外部工具时用</span></div></div><button type="button" class="icon-btn" title="选择 Python">📁</button></div>
           <div class="row"><label>LoRA 目录</label><div class="pathcell"><input type="text" id="vidLoraDir" placeholder="可选"><div class="pathview"><span class="pathname"></span><span class="pathpopup">放加速／风格 LoRA（引擎自动识别 fold／branch 方式）</span></div></div><button type="button" class="icon-btn" title="选择 LoRA 目录">📁</button></div>
-          <div class="row"><label>输出目录</label><div class="pathcell"><input type="text" id="vidOut" value="D:\AI\tela\v0.4.27\out"><div class="pathview"><span class="pathname">tela\out</span><span class="pathpopup">D:\AI\tela\v0.4.27\out · 生成完自动进资产库</span></div></div><button type="button" class="icon-btn" title="选择输出目录">📁</button></div>
+          <div class="row"><label>输出目录</label><div class="pathcell"><input type="text" id="vidOut" value="D:\AI\tela\v0.5.25-sm75-cu134\out"><div class="pathview"><span class="pathname">tela\out</span><span class="pathpopup">D:\AI\tela\v0.5.25-sm75-cu134\out · 生成完自动进资产库</span></div></div><button type="button" class="icon-btn" title="选择输出目录">📁</button></div>
+          <div class="row"><label>溢出缓存</label><div class="pathcell"><input type="text" id="vidSpillDir" value="D:\AI\tela\v0.5.25-sm75-cu134\cache\spill"><div class="pathview"><span class="pathname">cache\spill</span><span class="pathpopup">--spill-dir：显存/内存装不下时临时吐到这里的目录</span></div></div></div>
+        </div>
+
+        <!-- 输出与复现 -->
+        <div class="fcard">
+          <h3>输出与复现</h3>
+          <div class="row"><label>从已有文件</label><div class="pathcell"><input type="text" id="vidFrom" placeholder="上次生成的 .mp4 / .png / .json"><div class="pathview"><span class="pathname"></span><span class="pathpopup">--from：读回上次的参数/种子来复现或微调，留空＝全新生成</span></div></div><button type="button" class="icon-btn" title="选择已有输出文件">📁</button></div>
+          <div class="row"><label>输出命名</label><div class="pathcell"><input type="text" id="vidOutName" placeholder="留空＝自动时间名（--name）"><div class="pathview"><span class="pathname"></span><span class="pathpopup">--name：自动命名模板，撞名会加 -001 不覆盖</span></div></div></div>
         </div>
 
       </div>
@@ -502,6 +726,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
         <button data-o="extend">⏭ 续接下一段</button>
         <button data-o="frame">🖼 取当前帧去生图</button>
         <button data-o="upscale">🔍 高清放大</button>
+        <button data-o="dub">🎙 给这段配音（--dub）</button>
         <button data-o="dl">⤓ 下载</button>
       </div>
 
@@ -509,6 +734,15 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 
       <div class="timeline">
         <div class="tl-head"><span>分镜时间线</span><span class="spacer"></span><span id="tlTotal"></span></div>
+        <div class="tl-opts" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:11px;color:var(--text-3)">
+          <span>续接设置</span>
+          <input type="number" id="tlExtFrames" value="24" min="1" max="240" step="1" title="接多少帧（--extend :<frames>）" style="width:64px;height:26px;padding:2px 6px;font-size:11px">
+          <span>帧</span>
+          <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="tlExtNoAudio" style="width:auto">不接原声</label>
+          <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="tlExtSoft" style="width:auto">柔和过渡</label>
+          <span class="spacer"></span>
+          <span>引擎 --extend 接在上一段后面</span>
+        </div>
         <div class="tl-track" id="tlTrack">
           <button class="tl-add" id="tlAdd" title="续接下一段（引擎用 --extend 接在上一段后面）">＋</button>
         </div>
@@ -585,6 +819,7 @@ function renderMode(){
   $$('#vidModes .seg').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   $('#frameCard').hidden = mode !== 'frame';
   $('#refCard').hidden = mode !== 'ref';
+  $('#controlCard').hidden = mode !== 'ref';
   $('#vidModeTag').textContent = MODES[mode].tag;
   if (mode === 'frame') {
     const s = submode();
@@ -784,8 +1019,31 @@ $('#vidSteps').oninput = () => { $('#vidStepsVal').textContent = $('#vidSteps').
 $('#vidCfg').oninput = () => { const v = Number($('#vidCfg').value); $('#vidCfgVal').textContent = v.toFixed(1); recalc(); };
 $('#vidBatch').oninput = () => { $('#vidBatchVal').textContent = $('#vidBatch').value + ' 条'; recalc(); };
 $('#vidSeedBtn').onclick = () => { $('#vidSeed').value = String(Math.floor(Math.random() * 2147483647)); };
-$('#vidAudio').onchange = e => { $('#vidLockField').hidden = e.target.value !== 'lock'; };
-$$('#vidOrient, #vidSampler, #vidShiftV, #vidShiftA, #vidCodec').forEach(el => el.onchange = recalc);
+$('#vidAudio').onchange = e => { const isFile = e.target.value === 'file'; $('#vidLockField').hidden = !isFile; $('#vidAudioRangeField').hidden = !isFile; };
+$('#vidOrient, #vidSampler, #vidShiftV, #vidShiftA, #vidCodec, #vidSpectral, #vidStepCache, #vidGuidance, #vidSlg, #vidVramBudget, #vidRamBudget, #vidGpuLimit, #vidRefinerResidency').forEach(el => { if (el) el.onchange = recalc; });
+$('#vidUpscale').onchange = () => { syncUpscaleUi(); recalc(); };
+$('#vidUpscaleDetail').oninput = () => { $('#vidUpscaleDetailVal').textContent = Number($('#vidUpscaleDetail').value).toFixed(1); };
+$('#vidLatentDenoise').oninput = () => { $('#vidLatentDenoiseVal').textContent = Number($('#vidLatentDenoise').value).toFixed(1); };
+$('#vidCtlStrength').oninput = () => { $('#vidCtlStrengthVal').textContent = Number($('#vidCtlStrength').value).toFixed(1); };
+function syncUpscaleUi(){
+  const v = $('#vidUpscale').value;
+  $('#vidUpscaleRow').hidden = v === 'off';
+  $('#vidUpscaleIntervalRow').hidden = v !== 'upscaler';
+  $('#vidLatentDenoiseRow').hidden = v !== 'latent';
+}
+/* 控制素材 tile */
+const ctlFiles = { image: null, video: null };
+function renderCtl(){
+  const img = $('#ctlImage'), vid = $('#ctlVideo');
+  img.classList.toggle('set', !!ctlFiles.image);
+  vid.classList.toggle('set', !!ctlFiles.video);
+  img.innerHTML = ctlFiles.image ? '<div class="ph" style="font-size:20px">🖼</div><div class="cap">' + ctlFiles.image + '</div>' : '<div class="ph">＋</div><div class="cap">控制图</div>';
+  vid.innerHTML = ctlFiles.video ? '<div class="ph" style="font-size:20px">🎞</div><div class="cap">' + ctlFiles.video + '</div>' : '<div class="ph">＋</div><div class="cap">控制视频</div>';
+  const kinds = []; if (ctlFiles.image) kinds.push('控制图'); if (ctlFiles.video) kinds.push('控制视频');
+  $('#ctlKindTag').textContent = kinds.length ? kinds.join('＋') : '未选';
+}
+$('#ctlImage').onclick = () => { ctlFiles.video = null; ctlFiles.image = ctlFiles.image ? null : '控制图·构图.png'; renderCtl(); showToast(ctlFiles.image ? '已放入控制图（--control 图片）' : '已移除控制图'); };
+$('#ctlVideo').onclick = () => { ctlFiles.image = null; ctlFiles.video = ctlFiles.video ? null : '控制视频·动作.mp4'; renderCtl(); showToast(ctlFiles.video ? '已放入控制视频（--control 视频）' : '已移除控制视频'); };
 
 /* 滑条填充色（同生图页 --p） */
 function paintRanges(){
@@ -801,6 +1059,8 @@ const SIZE = { '320':{ base:30.3, land:'512×320', port:'320×512', sq:'448×448
                '480':{ base:46.6, land:'640×384', port:'384×640', sq:'640×640', vram8:8, vramInt8:14 },
                '768':{ base:268,  land:'1312×736', port:'736×1312', sq:'992×992', vram8:12, vramInt8:19 } };
 const SPEEDF = { max:0.62, balanced:0.85, safe:1.0 };
+const SPECTRALF = { off:1.0, on:0.9, speed:0.82 };
+const CACHEF = { off:1.0, liteca:0.9, reuse:0.85, tea:0.85, taylor:0.88, 'reuse+tea':0.78 };
 const QUANTF = { auto:1.25, int8:1.0, int4:1.25, stream:1.6 };
 const QUANTN = { auto:'INT4（自动）', int8:'INT8', int4:'INT4', stream:'INT4＋内存流' };
 
@@ -810,7 +1070,7 @@ function estimate(){
   const frames = framesFor(sec);
   const fast = isFast();
   const steps = fast ? 6 : +$('#vidSteps').value;
-  const t = s.base * (frames / 124) * (fast ? 1 : (steps / 6) * 1.15) * SPEEDF[$('#vidSpeed').value] * QUANTF[$('#vidQuant').value];
+  const t = s.base * (frames / 124) * (fast ? 1 : (steps / 6) * 1.15) * SPEEDF[$('#vidSpeed').value] * QUANTF[$('#vidQuant').value] * (SPECTRALF[$('#vidSpectral')?.value] || 1) * (CACHEF[$('#vidStepCache')?.value] || 1);
   return { per: t, load: $('#vidWarm').checked ? 0.4 : 4.7, frames, real: frames / 24, steps, size: s, n: +$('#vidBatch').value };
 }
 function sizeText(){
@@ -856,7 +1116,7 @@ function renderTimeline(){
     track.appendChild(d);
   });
   const add = document.createElement('button');
-  add.className = 'tl-add'; add.id = 'tlAdd'; add.title = '续接下一段（引擎用 --extend 接在上一段后面）';
+  add.className = 'tl-add'; add.id = 'tlAdd'; add.title = '续接下一段（--extend：接在上一段后面，可指定帧数、不接原声、柔和过渡）';
   add.textContent = '＋';
   add.onclick = () => {
     const last = shots[shots.length - 1];
@@ -975,16 +1235,17 @@ $('#vidOps').addEventListener('click', e => {
   if (!o) return;
   if (o === 'again') startJob();
   else if (o === 'copy') { showToast('已复制提示词'); }
-  else if (o === 'extend') { shots.push({ st:'wait', sec: job ? job.e.real : 5, ext:true }); renderTimeline(); showToast('已排入续接段（--extend）'); }
+  else if (o === 'extend') { shots.push({ st:'wait', sec: job ? job.e.real : 5, ext:true }); renderTimeline(); showToast('已排入续接段（--extend，接 ' + ($('#tlExtFrames')?.value || 24) + ' 帧）'); }
+  else if (o === 'dub') showToast('已排入配音（--dub <视频>：给这段重新配音/对白）');
   else if (o === 'frame') showToast('会把当前帧送去生图页');
-  else if (o === 'upscale') showToast('已排入高清放大（引擎内置 SeedVR2）');
+  else if (o === 'upscale') { if ($('#vidUpscale').value === 'off') { $('#vidUpscale').value = 'upscaler'; syncUpscaleUi(); } showToast('已按右侧后期设置排入放大：' + ($('#vidUpscale').value === 'latent' ? '潜空间放大（快）' : $('#vidUpscale').value === 'upscaler' ? '像素放大（最清晰）' : '未开启')); }
   else if (o === 'dl') showToast('已下载');
 });
 $('#tlAdd').addEventListener('click', () => { shots.push({ st:'wait', sec:5 }); renderTimeline(); });
 $('#vidLibBtn').onclick = () => showToast('打开视频库');
 $('#vidFull').onclick = () => showToast('全屏播放');
-$('#vidReload').onclick = () => showToast('按同一份参数重新渲染（引擎 --from 1:1 复现）');
-$('#doctorBtn').onclick = () => showToast('体检：2080 Ti sm_75 · 显存 20.6GB 可用 · 内存仅剩 5.4GB · 权重 INT4×2 在用、INT8×2 闲置');
+$('#vidReload').onclick = () => showToast('按同一份参数重新渲染（0.5.25 用 --from 读回上次的参数/种子）');
+$('#doctorBtn').onclick = () => showToast('体检：tela v0.5.25 · RTX 2080 Ti sm_75 · 显存 20.8/22GB 可用 · 内存 54/63.8GB 空闲 · codec_gazer=on · 5 个权重已识别');
 $('#unloadModelBtn').onclick = () => showToast('模型已卸载');
 $('#assetLibBtn').onclick = () => showToast('资产库');
 $$('.tabs .tab').forEach(t => t.onclick = () => { if (t.dataset.panel !== 'video') showToast('原型里只做了视频页；' + t.textContent + ' 保持原样'); });
@@ -993,6 +1254,8 @@ $$('.pathview').forEach(pv => pv.addEventListener('click', () => { const input =
 /* ===== 启动 ===== */
 renderSlots();
 renderRefs();
+renderCtl();
+syncUpscaleUi();
 renderMode();
 renderTimeline();
 $('#vidSeed').value = '-1';
