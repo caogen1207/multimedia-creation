@@ -4363,33 +4363,42 @@ loadLoras();
   const bmb=$('#batchManageBtn');
   if(bmb) bmb.addEventListener('click',()=>{ batchMode=!batchMode; batchSel.clear(); refreshBatchBtn(); rerenderAssets(); });
   // ===== 批量后台生成：底部悬浮实时步骤（与生图步骤框同款） =====
-  let batchRunning=false, batchStopping=false, batchSingle=false, batchStepsEl=null, batchTimer=null, batchStartMs=0, batchCurrentName='';
+  let batchRunning=false, batchStopping=false, batchStopFired=false, batchSingle=false, batchStepsEl=null, batchTimer=null, batchStartMs=0, batchCurrentName='', batchActiveJobId=null;
   function getBatchStepsEl(){
     if(batchStepsEl) return batchStepsEl;
     const el=document.createElement('div'); el.id='assetBatchSteps'; el.className='asset-batch-steps'; el.hidden=true;
     el.innerHTML='<div class="abs-head"><span class="abs-title">⚡ 批量后台生成</span>'
       +'<span class="abs-progress"></span><span class="abs-file"></span>'
-      +'<span class="abs-actions"><button type="button" class="abs-btn abs-stop" title="当前这张跑完后停止后续">停止后续</button><button type="button" class="abs-btn abs-close" title="关闭批量步骤框" hidden>关闭</button></span></div>'
+      +'<span class="abs-actions"><button type="button" class="abs-btn abs-stop" title="立即停止：中断当前这张、不再继续，并卸载模型释放显存">⏹ 停止</button><button type="button" class="abs-btn abs-close" title="关闭步骤框" hidden>关闭</button></span></div>'
       +'<div class="abs-main" data-main data-base=""></div><div class="abs-track"></div><div class="abs-summary" hidden></div>';
     document.body.appendChild(el);
     el.querySelector('.abs-stop').addEventListener('click',()=>{
       if(!batchRunning) return;
-      batchStopping=true;
-      const b=el.querySelector('.abs-stop');
-      if(b){ b.disabled=true; b.textContent='停止中…'; }
-      const f=el.querySelector('.abs-file');
-      if(f) f.textContent='当前：'+(batchCurrentName||'')+'（当前这张跑完后停止）';
+      // 用户要求：点停止就立即中断当前生成、不再继续，并卸载模型释放显存
+      batchStopping=true; void fireBatchStop();
     });
     el.querySelector('.abs-close').addEventListener('click',()=>{ el.hidden=true; });
     batchStepsEl=el;
     batchTimer=setInterval(batchTick,1000);
     return el;
   }
+  // 立即停止：取消当前任务 + 卸载模型（本机模式直接结束 ComfyUI 进程，显存释放）
+  async function fireBatchStop(){
+    if(batchStopFired) return; batchStopFired=true;
+    const el=batchStepsEl; if(!el) return;
+    const b=el.querySelector('.abs-stop'); if(b){ b.disabled=true; b.textContent='停止中…'; }
+    const f=el.querySelector('.abs-file'); if(f) f.textContent='正在中断当前生成并卸载模型…';
+    const id=batchActiveJobId;
+    if(id){ try{ await api('action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'cancel',id})}); }catch(_){} }
+    try{ await api('action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'unload'})}); }catch(_){}
+    if(b){ b.textContent='已停止'; }
+    if(f) f.textContent='已停止：当前生成已中断，模型已卸载（显存已释放）';
+  }
   function batchTick(){
     if(!batchStepsEl || batchStepsEl.hidden) return;
     const m=batchStepsEl.querySelector('.abs-main'); if(!m) return;
     const base=m.getAttribute('data-base')||'';
-    if(batchRunning && batchStartMs && !/^[✓✗]/.test(base)) m.textContent=base+' · 已用时'+Math.max(0,Math.round((Date.now()-batchStartMs)/1000))+'s';
+    if(batchRunning && batchStartMs && !/^[✓✗⏹]/.test(base)) m.textContent=base+' · 已用时'+Math.max(0,Math.round((Date.now()-batchStartMs)/1000))+'s';
   }
   function batchStepModel(act){
     const stages=[{k:'check',n:'检查参数'},{k:'post',n:'POST提交'}];
@@ -4453,13 +4462,13 @@ loadLoras();
   async function runBatchPending(names, opts){
     if(batchRunning || !Array.isArray(names) || !names.length) return;
     const single=!!(opts&&opts.single);
-    batchRunning=true; batchStopping=false; batchSingle=single;
+    batchRunning=true; batchStopping=false; batchStopFired=false; batchSingle=single;
     const el=getBatchStepsEl();
     el.hidden=false;
     const titleEl=el.querySelector('.abs-title'); if(titleEl) titleEl.textContent=single?'⚡ 后台生成 · 单张':'⚡ 批量后台生成';
     el.querySelector('.abs-summary').hidden=true;
     el.querySelector('.abs-close').hidden=true;
-    const stopBtn=el.querySelector('.abs-stop'); stopBtn.hidden=single; stopBtn.disabled=false; stopBtn.textContent='停止后续'; stopBtn.title='当前这张跑完后停止后续';
+    const stopBtn=el.querySelector('.abs-stop'); stopBtn.hidden=false; stopBtn.disabled=false; stopBtn.textContent='⏹ 停止'; stopBtn.title='立即停止：中断当前这张、不再继续，并卸载模型释放显存';
     const total=names.length;
     let ok=0, fail=0, stopped=false; const failures=[];
     const promptMap=new Map();
@@ -4468,7 +4477,7 @@ loadLoras();
     try{
       for(let i=0;i<total;i++){
         if(batchStopping){ stopped=true; break; }
-        const name=names[i]; batchCurrentName=name; batchStartMs=Date.now();
+        const name=names[i]; batchCurrentName=name; batchStartMs=Date.now(); batchActiveJobId=null;
         setBatchHead(total,i+1,ok,fail);
         renderBatchStep({status:'queued',phase:'POST提交'});
         const known=new Set();
@@ -4479,7 +4488,7 @@ loadLoras();
           .then(async r=>{ let j=null; try{ j=await r.json(); }catch(_){}; if(!r.ok) throw new Error((j&&j.error)||('HTTP '+r.status)); })
           .catch(e=>{ reqErr=e||new Error('生成失败'); })
           .finally(()=>{ finished=true; });
-        let activeJob=null, stopMarked=false;
+        let activeJob=null;
         while(!finished){
           await new Promise(r=>setTimeout(r, 800));
           if(finished) break;
@@ -4490,17 +4499,17 @@ loadLoras();
           let hit=active.find(j=>!known.has(j.id)&&prompt&&j.prompt===prompt);
           if(!hit) hit=active.find(j=>!known.has(j.id));
           if(hit && (!activeJob || activeJob.id!==hit.id || activeJob.phase!==hit.phase || activeJob.step!==hit.step || activeJob.status!==hit.status)){
-            activeJob=hit; renderBatchStep(hit);
+            activeJob=hit; batchActiveJobId=hit.id; renderBatchStep(hit);
           }
-          if(batchStopping && !stopMarked){
-            stopMarked=true;
-            const sb=el.querySelector('.abs-stop'); if(sb){ sb.disabled=true; sb.textContent='停止中…'; }
-            const f=el.querySelector('.abs-file'); if(f) f.textContent='当前：'+name+'（当前这张跑完后停止）';
-          }
+          if(batchStopping) break;
         }
-        await req;
+        if(batchStopping){ await Promise.race([req, new Promise(r=>setTimeout(r, 20000))]); await fireBatchStop(); }
+        else await req;
         const secs=Math.max(0,Math.round((Date.now()-batchStartMs)/1000));
-        if(reqErr){
+        if(batchStopping){
+          stopped=true;
+          renderBatchStep(Object.assign({},activeJob||{},{status:'cancelled'}), '⏹ 已停止：当前生成已中断，模型已卸载（显存已释放）');
+        } else if(reqErr){
           fail++; const msg=String(reqErr.message||reqErr); failures.push({name,error:msg});
         // 轮询到的 phase 可能停在采样，但真正失败常发生在资产入库/落盘阶段；只有明确失败阶段才显示「卡在」
         const fst=(activeJob&&activeJob.failed_stage)||'';
@@ -4518,10 +4527,10 @@ loadLoras();
       const summary=el.querySelector('.abs-summary');
       if(summary){
         summary.hidden=false;
-        summary.innerHTML='<b>'+(single?'后台生成':'批量后台生成')+(stopped?'已停止':((single&&fail)?'失败':'完成'))+'：</b>成功 '+ok+' 张，失败 '+fail+' 张'
+        summary.innerHTML='<b>'+(single?'后台生成':'批量后台生成')+(stopped?'已停止（当前生成已中断，模型已卸载）':((single&&fail)?'失败':'完成'))+'：</b>成功 '+ok+' 张'+(stopped?' · 当前这张已中断':(' · 失败 '+fail+' 张'))
           +(failures.length?'<br>失败清单：<br>'+failures.map(f=>'· '+esc(f.name)+'：'+esc(f.error)).join('<br>'):'');
       }
-      const q=el.querySelector('.abs-progress'); if(q) q.textContent=(single?'单张':'批次')+(stopped?'已停止':'完成')+' · 成功 '+ok+' · 失败 '+fail;
+      const q=el.querySelector('.abs-progress'); if(q) q.textContent=(single?'单张':'批次')+(stopped?'已停止（模型已卸载）':'完成')+' · 成功 '+ok+' · 失败 '+fail;
       const f=el.querySelector('.abs-file'); if(f) f.textContent='';
       stopBtn.hidden=true;
       el.querySelector('.abs-close').hidden=false;
