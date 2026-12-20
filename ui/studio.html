@@ -366,6 +366,50 @@ details.adv .field:last-child{margin-bottom:0}
 .tpl-empty{padding:10px;font-size:12px;color:var(--text-3);text-align:center}
 .studio-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);background:rgba(20,22,28,.92);color:#fff;font-size:12px;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:9999;max-width:calc(100vw - 32px);text-align:center}
 .studio-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 资产库 ☰ 菜单（缩略图大小 + 图片对比） */
+.asset-menu-slot{display:inline-flex;align-items:center}
+.asset-menu-wrap{position:absolute;top:8px;right:8px;z-index:35}
+.asset-menu-btn{width:30px;height:30px;padding:0;display:grid;place-items:center;font-size:16px;line-height:1}
+.asset-menu-pop{position:fixed;z-index:5200;min-width:190px;background:var(--panel-2);border:1px solid var(--border-2);border-radius:9px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.asset-menu-pop[hidden]{display:none}
+.asset-menu-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 6px 6px;font-size:12px;color:var(--text-2)}
+.asset-menu-zoom{display:inline-flex;gap:4px}
+.asset-menu-zoom .icon-btn{width:28px;height:28px;padding:0;font-size:15px}
+.asset-menu-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.asset-menu-item:hover{background:var(--accent-soft);color:#a8bdff}
+/* 图片对比：选图 A/B 标记 + 对比遮罩 */
+body.cmp-picking .asset-card{cursor:crosshair}
+.asset-card[data-cmp="A"],.asset-card[data-cmp="B"]{outline:2px solid var(--accent);outline-offset:-2px}
+.asset-card[data-cmp]::after{content:attr(data-cmp);position:absolute;top:6px;left:6px;z-index:8;width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.cmp-hint{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5200;display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--border-2);border-radius:9px;background:rgba(15,17,24,.95);color:#e6edf3;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.55);max-width:calc(100vw - 24px)}
+.cmp-hint[hidden]{display:none}
+.cmp-hint-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-hint .icon-btn{width:auto;height:26px;padding:4px 10px;font-size:12px}
+.cmp-overlay{position:fixed;inset:0;z-index:5000;background:#08080c;display:flex;flex-direction:column;--cmp-pos:50%}
+.cmp-overlay[hidden]{display:none}
+.cmp-head{height:48px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0}
+.cmp-head h2{margin:0;font-size:14px;font-weight:600;color:var(--text)}
+.cmp-mode-btns{display:flex;gap:4px;background:var(--panel-3);padding:3px;border-radius:8px}
+.cmp-mode-btn{border:1px solid transparent;background:transparent;color:var(--text-2);font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;cursor:pointer}
+.cmp-mode-btn.active{background:var(--panel);color:var(--accent);border-color:var(--border-2)}
+.cmp-stage{flex:1;min-height:0;position:relative;overflow:hidden;background:#0a0a0e;touch-action:none}
+.cmp-slider-view{position:absolute;inset:0;overflow:hidden;user-select:none}
+.cmp-slider-view[hidden]{display:none}
+.cmp-slider-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none}
+#cmpSliderB{clip-path:inset(0 0 0 var(--cmp-pos,50%))}
+.cmp-divider{position:absolute;top:0;bottom:0;left:var(--cmp-pos,50%);width:2px;background:#fff;box-shadow:0 0 10px rgba(0,0,0,.8);transform:translateX(-1px);pointer-events:none}
+.cmp-divider span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.35);display:grid;place-items:center;font-size:16px}
+.cmp-badge{position:absolute;top:12px;z-index:5;min-width:30px;height:30px;padding:0 9px;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.55)}
+.cmp-badge-a{left:12px}
+.cmp-badge-b{right:12px}
+.cmp-side-view{position:absolute;inset:0;display:flex;gap:2px;background:var(--border)}
+.cmp-side-view[hidden]{display:none}
+.cmp-side-pane{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;background:#0a0a0e;overflow:hidden}
+.cmp-side-pane img{max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.cmp-info{flex-shrink:0;max-height:26vh;overflow:auto;display:flex;gap:12px;padding:10px 16px 12px;border-top:1px solid var(--border);background:var(--panel-2)}
+.cmp-info-col{flex:1;min-width:0;font-size:12px;line-height:1.55;color:var(--text-2)}
+.cmp-info-col b{color:var(--text)}
+.cmp-info-prompt{margin-top:4px;color:var(--text-3);white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
@@ -4173,7 +4217,7 @@ loadLoras();
   ov.innerHTML='<div class="asset-head"><h2>📁 资产库</h2><div class="spacer"></div>'
     +'<button type="button" class="icon-btn path-btn" id="outputPathBtn" title="输出路径">📂 输出路径</button>'
     +'<button type="button" class="icon-btn" id="batchManageBtn" title="批量管理：勾选预览图后可批量删除或后台生成">☑ 批量管理</button>'
-    +'<div class="zoom-ctrl" style="position:static"><button type="button" class="icon-btn" id="assetZoomOut" title="缩小预览图">−</button><button type="button" class="icon-btn" id="assetZoomIn" title="放大预览图">＋</button></div>'
+    +'<span class="asset-menu-slot" id="assetHeadMenuSlot"></span>'
     +'<button type="button" class="lib-close-x" id="assetCloseBtn" aria-label="关闭">✕</button></div>'
     +'<div class="asset-tabs" id="assetTabs"></div><div class="asset-grid" id="assetGrid"></div>';
   document.body.appendChild(ov);
@@ -4205,18 +4249,168 @@ loadLoras();
     if(lib){ lib.style.setProperty('--tile-min',Math.round(140*tileZoom)+'px'); lib.style.setProperty('--tile-row',Math.round(140*tileZoom)+'px'); }
   }
   function zoomBy(f){ tileZoom=Math.min(2.5,Math.max(0.5,tileZoom*f)); applyTileZoom(); }
-  // 页内库（图像/视频/音乐/语音）右上角浮动加减按钮
-  function ensureZoomCtrl(container){
-    if(!container.classList.contains('lib-mode')) return;
-    if(container.querySelector('.zoom-ctrl')) return;
-    const z=document.createElement('div'); z.className='zoom-ctrl';
-    z.innerHTML='<button type="button" class="icon-btn" title="缩小预览图" data-zoom="-1">−</button><button type="button" class="icon-btn" title="放大预览图" data-zoom="1">＋</button>';
-    z.querySelectorAll('button').forEach(b=>b.addEventListener('click',ev=>{ ev.stopPropagation(); zoomBy(Number(b.dataset.zoom)>0?1.2:1/1.2); }));
-    container.appendChild(z);
+  // ===== 资产库 ☰ 菜单：缩略图大小（−/＋）＋ 图片对比 =====
+  const assetMenuPop=document.createElement('div');
+  assetMenuPop.className='asset-menu-pop'; assetMenuPop.hidden=true; document.body.appendChild(assetMenuPop);
+  let cmpPicking=false, cmpPicks=[], cmpOverlay=null, cmpHint=null;
+  function closeAssetMenuPop(){ assetMenuPop.hidden=true; assetMenuPop._owner=null; }
+  function getCmpHint(){
+    if(cmpHint) return cmpHint;
+    cmpHint=document.createElement('div'); cmpHint.className='cmp-hint'; cmpHint.hidden=true;
+    cmpHint.innerHTML='<span class="cmp-hint-text"></span><button type="button" class="icon-btn cmp-hint-cancel" title="取消图片对比">取消</button>';
+    document.body.appendChild(cmpHint);
+    cmpHint.querySelector('.cmp-hint-cancel').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); cancelComparePick(); });
+    return cmpHint;
   }
-  const azo=$('#assetZoomOut'), azi=$('#assetZoomIn');
-  if(azo) azo.addEventListener('click',()=>zoomBy(1/1.2));
-  if(azi) azi.addEventListener('click',()=>zoomBy(1.2));
+  function clearCompareMarks(){
+    document.querySelectorAll('.asset-card[data-cmp]').forEach(c=>{ c.removeAttribute('data-cmp'); c.classList.remove('cmp-a','cmp-b'); });
+  }
+  function cancelComparePick(){
+    cmpPicking=false; cmpPicks=[]; clearCompareMarks(); document.body.classList.remove('cmp-picking');
+    if(cmpHint) cmpHint.hidden=true;
+  }
+  function getCmpOverlay(){
+    if(cmpOverlay) return cmpOverlay;
+    const o=document.createElement('div'); o.id='assetCompare'; o.className='cmp-overlay'; o.hidden=true;
+    o.innerHTML='<div class="cmp-head"><h2>图片对比</h2>'
+      +'<div class="cmp-mode-btns"><button type="button" class="cmp-mode-btn active" data-cmp-mode="slider">拉帘对比</button><button type="button" class="cmp-mode-btn" data-cmp-mode="side">左右并排</button></div>'
+      +'<div class="spacer" style="flex:1"></div>'
+      +'<button type="button" class="icon-btn" id="cmpCloseBtn" title="关闭对比（Esc）">✕ 关闭</button></div>'
+      +'<div class="cmp-stage" id="cmpStage">'
+      +'<div class="cmp-slider-view" id="cmpSliderView">'
+      +'<img class="cmp-slider-img" id="cmpSliderA" alt="A图" draggable="false"><img class="cmp-slider-img" id="cmpSliderB" alt="B图" draggable="false">'
+      +'<div class="cmp-divider" id="cmpDivider"><span>⇔</span></div>'
+      +'<span class="cmp-badge cmp-badge-a">A</span><span class="cmp-badge cmp-badge-b">B</span>'
+      +'</div>'
+      +'<div class="cmp-side-view" id="cmpSideView" hidden>'
+      +'<div class="cmp-side-pane"><img id="cmpSideA" alt="A图" draggable="false"><span class="cmp-badge cmp-badge-a">A</span></div>'
+      +'<div class="cmp-side-pane"><img id="cmpSideB" alt="B图" draggable="false"><span class="cmp-badge cmp-badge-b">B</span></div>'
+      +'</div></div>'
+      +'<div class="cmp-info" id="cmpInfo"></div>';
+    document.body.appendChild(o);
+    o.querySelector('#cmpCloseBtn').addEventListener('click', closeCompare);
+    o.querySelectorAll('[data-cmp-mode]').forEach(b=>b.addEventListener('click',()=>setCompareMode(b.dataset.cmpMode)));
+    const stage=o.querySelector('#cmpStage');
+    let dragging=false;
+    const setPos=(ev)=>{
+      const r=stage.getBoundingClientRect(); if(!r.width) return;
+      const pct=Math.max(0, Math.min(100, (ev.clientX-r.left)/r.width*100));
+      o.style.setProperty('--cmp-pos', pct.toFixed(2)+'%');
+    };
+    stage.addEventListener('pointerdown', ev=>{
+      if(ev.button!==0) return;
+      const view=o.querySelector('#cmpSliderView'); if(!view || view.hidden) return;
+      dragging=true; try{ stage.setPointerCapture(ev.pointerId); }catch(_){}
+      setPos(ev); ev.preventDefault();
+    });
+    stage.addEventListener('pointermove', ev=>{ if(dragging) setPos(ev); });
+    const end=ev=>{ if(!dragging) return; dragging=false; try{ stage.releasePointerCapture(ev.pointerId); }catch(_){} };
+    stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    cmpOverlay=o; return o;
+  }
+  function setCompareMode(mode){
+    if(!cmpOverlay) return;
+    cmpOverlay.querySelectorAll('[data-cmp-mode]').forEach(b=>b.classList.toggle('active', b.dataset.cmpMode===mode));
+    const sv=cmpOverlay.querySelector('#cmpSliderView'), side=cmpOverlay.querySelector('#cmpSideView');
+    if(sv) sv.hidden=mode!=='slider';
+    if(side) side.hidden=mode!=='side';
+  }
+  function closeCompare(){
+    if(cmpOverlay){ cmpOverlay.hidden=true; cmpOverlay.querySelectorAll('img').forEach(im=>im.removeAttribute('src')); }
+    cancelComparePick();
+  }
+  function openCompare(a,b){
+    const o=getCmpOverlay(); setCompareMode('slider'); o.style.setProperty('--cmp-pos','50%');
+    const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const col=(label,item)=>{
+      const meta=(item&&item.meta)||{};
+      const prompt=meta.imgPrompt||meta.prompt||'';
+      return '<div class="cmp-info-col"><b>'+label+'：</b>'+esc(item&&item.name)+'<span data-cmp-meta="'+label+'"></span>'
+        +'<div class="cmp-info-prompt">'+(prompt?('提示词：'+esc(prompt)):'（无提示词记录）')+'</div></div>';
+    };
+    o.querySelector('#cmpInfo').innerHTML=col('A',a)+col('B',b);
+    o.hidden=false;
+    (async()=>{
+      let ua=(a&&a.url)||'', ub=(b&&b.url)||'';
+      try{ ua=await loadImgBlobUrl(a.url); }catch(_){}
+      try{ ub=await loadImgBlobUrl(b.url); }catch(_){}
+      ['#cmpSliderA','#cmpSideA'].forEach(sel=>{ const im=o.querySelector(sel); if(im) im.src=ua; });
+      ['#cmpSliderB','#cmpSideB'].forEach(sel=>{ const im=o.querySelector(sel); if(im) im.src=ub; });
+      const setDim=(imgSel,label,item)=>{
+        const im=o.querySelector(imgSel); const span=o.querySelector('[data-cmp-meta="'+label+'"]'); if(!span) return;
+        const show=()=>{ const meta=(item&&item.meta)||{}; let w=Number(meta.imgW)||0, h=Number(meta.imgH)||0; if(im&&im.naturalWidth){ w=im.naturalWidth; h=im.naturalHeight; } span.textContent=(w&&h)?(' · '+w+' × '+h):''; };
+        if(im){ if(im.complete&&im.naturalWidth) show(); else im.addEventListener('load', show, {once:true}); } else show();
+      };
+      setDim('#cmpSliderA','A',a); setDim('#cmpSliderB','B',b);
+    })();
+  }
+  function startComparePick(kind, container){
+    if(kind!=='image') return;
+    cancelComparePick();
+    if(batchMode){ batchMode=false; batchSel.clear(); refreshBatchBtn(); if(container) loadAssets(kind, container); }
+    cmpPicking=true; cmpPicks=[]; document.body.classList.add('cmp-picking');
+    const h=getCmpHint(); const t=h.querySelector('.cmp-hint-text'); if(t) t.textContent='图片对比：请点击一张图片作为 A，再点击另一张图片作为 B';
+    h.hidden=false;
+  }
+  function makeAssetMenuButton(getKind, getContainer){
+    const b=document.createElement('button'); b.type='button'; b.className='icon-btn asset-menu-btn'; b.title='菜单'; b.setAttribute('aria-label','菜单'); b.textContent='☰';
+    const openMenu=()=>{
+      if(!assetMenuPop.hidden && assetMenuPop._owner===b){ closeAssetMenuPop(); return; }
+      const kind=(typeof getKind==='function'?getKind():getKind)||curKind;
+      assetMenuPop._owner=b;
+      assetMenuPop.innerHTML='<div class="asset-menu-row"><span>缩略图大小</span><span class="asset-menu-zoom"><button type="button" class="icon-btn" data-am="out" title="缩小预览图">−</button><button type="button" class="icon-btn" data-am="in" title="放大预览图">＋</button></span></div>'
+        +(kind==='image'?'<button type="button" class="asset-menu-item" data-am="compare">图片对比</button>':'');
+      const zo=assetMenuPop.querySelector('[data-am="out"]'), zi=assetMenuPop.querySelector('[data-am="in"]'), cm=assetMenuPop.querySelector('[data-am="compare"]');
+      if(zo) zo.addEventListener('click',ev=>{ ev.stopPropagation(); zoomBy(1/1.2); });
+      if(zi) zi.addEventListener('click',ev=>{ ev.stopPropagation(); zoomBy(1.2); });
+      if(cm) cm.addEventListener('click',ev=>{ ev.stopPropagation(); closeAssetMenuPop(); startComparePick(kind, typeof getContainer==='function'?getContainer():getContainer); });
+      assetMenuPop.hidden=false;
+      const r=b.getBoundingClientRect(), pr=assetMenuPop.getBoundingClientRect();
+      let left=Math.min(innerWidth-pr.width-8, Math.max(8, r.right-pr.width));
+      let top=r.bottom+6; if(top+pr.height>innerHeight-8) top=Math.max(8, r.top-pr.height-6);
+      assetMenuPop.style.left=left+'px'; assetMenuPop.style.top=top+'px';
+    };
+    b.addEventListener('click', ev=>{ ev.preventDefault(); ev.stopPropagation(); openMenu(); });
+    return b;
+  }
+  document.addEventListener('click', e=>{
+    if(!assetMenuPop.hidden && !assetMenuPop.contains(e.target) && !(e.target.closest && e.target.closest('.asset-menu-btn'))) closeAssetMenuPop();
+  });
+  document.addEventListener('keydown', e=>{
+    if(e.key!=='Escape') return;
+    if(cmpOverlay && !cmpOverlay.hidden) closeCompare();
+    else if(cmpPicking) cancelComparePick();
+    else if(!assetMenuPop.hidden) closeAssetMenuPop();
+  });
+  document.addEventListener('click', e=>{
+    if(!cmpPicking) return;
+    const card=e.target && e.target.closest ? e.target.closest('.asset-card') : null;
+    if(!card) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    const name=card.dataset.name||'';
+    if(!/\.(png|jpe?g|webp)$/i.test(name)) return;
+    if(card.dataset.cmp) return;
+    const label=cmpPicks.length===0?'A':'B';
+    card.dataset.cmp=label; card.classList.add(label==='A'?'cmp-a':'cmp-b');
+    const it=itemsCache.find(x=>x&&x.name===name)||{};
+    cmpPicks.push({ name:name, url:card.dataset.url||it.url||'', meta:it.meta||{}, card:card });
+    const h=getCmpHint(); const t=h.querySelector('.cmp-hint-text');
+    if(cmpPicks.length===1){ if(t) t.textContent='已选 A：'+name+'。请再点击另一张图片作为 B'; return; }
+    const a=cmpPicks[0], b=cmpPicks[1];
+    cmpPicking=false; document.body.classList.remove('cmp-picking'); h.hidden=true;
+    openCompare(a,b);
+  }, true);
+  // 页内库（图像/视频/音乐/语音）右上角 ☰ 菜单按钮
+  function ensureZoomCtrl(container, kind){
+    if(!container.classList.contains('lib-mode')) return;
+    if(container.querySelector('.asset-menu-wrap')) return;
+    container.dataset.assetKind=kind||container.dataset.assetKind||'image';
+    const wrap=document.createElement('div'); wrap.className='asset-menu-wrap';
+    wrap.appendChild(makeAssetMenuButton(()=>container.dataset.assetKind||kind||'image', ()=>container));
+    container.appendChild(wrap);
+  }
+  const headMenuSlot=$('#assetHeadMenuSlot');
+  if(headMenuSlot) headMenuSlot.appendChild(makeAssetMenuButton(()=>curKind, ()=>grid));
   // ===== 输出路径按钮：选择路径后迁移素材到 图片/视频/音乐/语音 四文件夹 =====
   const opb=$('#outputPathBtn');
   async function refreshOutputPath(){
@@ -4575,7 +4769,7 @@ loadLoras();
       if(!j.items||!j.items.length){ container.innerHTML='<div class="asset-empty">还没有'+LABELS[kind]+'资产。先生成一张吧。</div>'; return; }
       container.innerHTML=j.items.map(cardHtml).join('');
       hydrateThumbs(container); // fetch 带凭证加载真实缩略图，避免碎图
-      ensureZoomCtrl(container);
+      ensureZoomCtrl(container, kind);
       container.querySelectorAll('.asset-card').forEach(c=>c.addEventListener('click',async(e)=>{
         // 删除按钮：阻止冒泡，调用后端删除后刷新
         if(e.target.closest('[data-del]')){
