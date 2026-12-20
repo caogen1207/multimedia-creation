@@ -4447,7 +4447,7 @@ loadLoras();
   }
   function setBatchHead(total, idx, ok, fail){
     const el=getBatchStepsEl();
-    const q=el.querySelector('.abs-progress'); if(q) q.textContent=(total===1?'单张生成':'第 '+idx+'/'+total+' 张')+' · 成功 '+ok+' · 失败 '+fail;
+    const q=el.querySelector('.abs-progress'); if(q) q.textContent='第 '+idx+'/'+total+' 张 · 成功 '+ok+' · 失败 '+fail;
     const f=el.querySelector('.abs-file'); if(f) f.textContent=batchCurrentName?('当前：'+batchCurrentName):'';
   }
   async function runBatchPending(names){
@@ -4458,7 +4458,6 @@ loadLoras();
     el.querySelector('.abs-summary').hidden=true;
     el.querySelector('.abs-close').hidden=true;
     const stopBtn=el.querySelector('.abs-stop'); stopBtn.hidden=false; stopBtn.disabled=false; stopBtn.textContent='停止后续'; stopBtn.title='当前这张跑完后停止后续';
-    if(total===1) stopBtn.hidden=true;
     const total=names.length;
     let ok=0, fail=0, stopped=false; const failures=[];
     const promptMap=new Map();
@@ -4517,10 +4516,10 @@ loadLoras();
       const summary=el.querySelector('.abs-summary');
       if(summary){
         summary.hidden=false;
-        summary.innerHTML='<b>'+(total===1?'后台生成':'批量后台生成')+(stopped?'已停止':'完成')+'：</b>成功 '+ok+' 张，失败 '+fail+' 张'
+        summary.innerHTML='<b>批量后台生成'+(stopped?'已停止':'完成')+'：</b>成功 '+ok+' 张，失败 '+fail+' 张'
           +(failures.length?'<br>失败清单：<br>'+failures.map(f=>'· '+esc(f.name)+'：'+esc(f.error)).join('<br>'):'');
       }
-      const q=el.querySelector('.abs-progress'); if(q) q.textContent=(total===1?'单张生成':'批次')+(stopped?'已停止':'完成')+' · 成功 '+ok+' · 失败 '+fail;
+      const q=el.querySelector('.abs-progress'); if(q) q.textContent='批次'+(stopped?'已停止':'完成')+' · 成功 '+ok+' · 失败 '+fail;
       const f=el.querySelector('.abs-file'); if(f) f.textContent='';
       stopBtn.hidden=true;
       el.querySelector('.abs-close').hidden=false;
@@ -4857,11 +4856,17 @@ loadLoras();
     const rb=ctx.querySelector('[data-act="regen"]');
     if(rb) rb.addEventListener('click',()=>{ ctx.hidden=true; loadIntoImagePanel(it); });
     const db=ctx.querySelector('[data-act="directgen"]');
-    if(db) db.addEventListener('click',()=>{
-      ctx.hidden=true;
-      if(batchRunning){ alert('已有后台生成正在进行中，请等它结束'); return; }
-      // 与批量后台生成共用同一套流程与底部悬浮步骤显示
-      runBatchPending([name]).catch(e => { alert('后台生成出错：'+((e&&e.message)||e)); });
+    if(db) db.addEventListener('click',async()=>{
+      if(batchRunning){ alert('批量后台生成正在进行中，请等当前批次结束'); return; }
+      db.disabled=true; db.textContent='⏳ 后台生成中…';
+      try{
+        const r=await fetch(API+'studio-pending-generate',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({kind,file:name})});
+        const j=await r.json(); if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+        db.textContent='✅ 已生成，预览已更新';
+        const lib=document.querySelector('.stage-canvas.lib-mode');
+        if(lib) loadAssets(curKind,lib); else if(!ov.hidden) loadAssets(curKind,grid);
+      }catch(err){ db.disabled=false; db.textContent='⚡ 直接生成（后台）'; alert('后台生成失败：'+err.message); }
+      setTimeout(()=>{ ctx.hidden=true; },1500);
     });
   }
   // 待生成卡右键跳转：把该素材 JSON 的参数回填到图像生成界面，并记住回写目标
