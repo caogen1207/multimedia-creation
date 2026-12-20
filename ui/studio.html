@@ -4500,8 +4500,9 @@ loadLoras();
         const secs=Math.max(0,Math.round((Date.now()-batchStartMs)/1000));
         if(reqErr){
           fail++; const msg=String(reqErr.message||reqErr); failures.push({name,error:msg});
-          const fst=(activeJob&&activeJob.phase)||'';
-          renderBatchStep(Object.assign({},activeJob||{},{status:'failed',error:msg,failed_stage:fst}), fst?('✗ 卡在：'+fst+' — '+msg):('✗ 生成失败：'+msg));
+        // 轮询到的 phase 可能停在采样，但真正失败常发生在资产入库/落盘阶段；只有明确失败阶段才显示「卡在」
+        const fst=(activeJob&&activeJob.failed_stage)||'';
+        renderBatchStep(Object.assign({},activeJob||{},{status:'failed',error:msg,failed_stage:fst}), fst?('✗ 卡在：'+fst+' — '+msg):('✗ 生成失败：'+msg));
         } else {
           ok++;
           renderBatchStep({status:'complete'}, '✓ 全部完成 · 用时'+secs+'s');
