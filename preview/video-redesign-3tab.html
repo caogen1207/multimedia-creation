@@ -49,9 +49,22 @@ body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMac
 /* ---------- 控件（与生图页一致） ---------- */
 .seg-mode{display:flex;flex-wrap:nowrap;gap:2px;background:var(--panel-3);padding:3px;border-radius:9px;margin-bottom:16px;min-height:32px;align-items:stretch}
 .seg-mode>.seg{flex:1 1 0;min-width:0;min-height:26px;display:inline-flex;align-items:center;justify-content:center}
+.seg-wrap{position:relative;flex:1 1 0;min-width:0;min-height:26px;display:flex;align-items:stretch}
+.seg-wrap>.seg{flex:1 1 auto;min-width:0;width:100%;min-height:26px;display:inline-flex;align-items:center;justify-content:center}
 .seg{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12px;padding:7px 4px;line-height:1.2;border-radius:7px;cursor:pointer;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg:hover{color:var(--text)}
 .seg.active{background:var(--accent);color:#fff;font-weight:500}
+/* 多参 tab：选中后悬停按钮右侧出现向右小三角；移到三角上变向下并弹出同宽子菜单 */
+.seg-arrow{display:none;position:absolute;right:0;top:0;bottom:0;width:20px;align-items:center;justify-content:center;border:0;padding:0;margin:0;background:var(--accent);color:#fff;border-radius:0 7px 7px 0;cursor:pointer;z-index:3}
+.seg-arrow.show{display:flex}
+.seg-arrow i{display:block;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid #fff;transition:transform .12s}
+.seg-arrow.down i{transform:rotate(90deg)}
+.seg-menu{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);flex-direction:column;gap:2px;background:var(--panel-2);border:1px solid var(--border-2);border-radius:8px;padding:4px;box-shadow:0 10px 26px rgba(0,0,0,.55);z-index:90}
+.seg-menu::before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px}
+.seg-menu.open{display:flex}
+.seg-menu-item{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:11.5px;line-height:1.2;padding:6px 4px;border-radius:6px;cursor:pointer;text-align:center;white-space:nowrap;width:100%}
+.seg-menu-item:hover{background:var(--accent-soft);color:#fff}
+.seg-menu-item.active{color:#a8bdff;font-weight:600}
 
 .field{margin-bottom:14px}
 .field>label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:6px;min-height:17px}
@@ -269,11 +282,22 @@ input[type=range]:disabled{opacity:.4;cursor:default}
         <div class="seg-mode" id="vidModes">
           <button class="seg active" data-mode="t2v" data-tip="**文生视频**&#10;- 只用文字描述生成，不用素材&#10;- 引擎走 FL2VA，最快，适合先试创意">文生视频</button>
           <button class="seg" data-mode="frame" data-tip="**首尾帧**&#10;- 放首帧 = 首帧模式（让这张图动起来）&#10;- 只放尾帧 = 尾帧模式（结尾收到这张画面）&#10;- 两个都放 = 首尾帧模式（补中间过程，做 A→B 转场）&#10;- 系统自动判断你放的是哪种，不用另选模式">首尾帧</button>
-          <button class="seg" data-mode="ref" data-tip="**多图参考**&#10;- 人物图／物体图／场景图 ＋ 动作参考视频 ＋ 音色参考&#10;- 人物替换、照着一段视频的动作、换背景、多人对话都走这里&#10;- 引擎走 Ref2VA，必须用质量档">多图参考</button>
+          <div class="seg-wrap" id="multiWrap">
+            <button class="seg" data-mode="ref" id="multiTab" data-tip="**多参**&#10;- 人物图／物体图／场景图 ＋ 动作参考视频 ＋ 音色参考&#10;- 人物替换、照着一段视频的动作、换背景、多人对话都走这里&#10;- 引擎走 Ref2VA，必须用质量档&#10;- 选中后把鼠标停在按钮右侧小三角上，可以选子玩法：数字人／剧情音频／人物替换／动作迁移／超长视频">多参</button>
+            <button type="button" class="seg-arrow" id="multiArrow" aria-label="展开多参子玩法" title="多参子玩法"><i></i></button>
+            <div class="seg-menu" id="multiMenu" role="menu">
+              <button type="button" class="seg-menu-item" data-sub="digital">数字人</button>
+              <button type="button" class="seg-menu-item" data-sub="drama">剧情音频</button>
+              <button type="button" class="seg-menu-item" data-sub="swap">人物替换</button>
+              <button type="button" class="seg-menu-item" data-sub="motion">动作迁移</button>
+              <button type="button" class="seg-menu-item" data-sub="long">超长视频</button>
+            </div>
+          </div>
+          <button class="seg" data-mode="clear" data-tip="**变清晰**&#10;- 给一段已有视频放大、补细节（变清晰）&#10;- 像素放大（SeedVR2）：逐帧重画，最清晰但慢&#10;- 潜空间放大：快得多，细纹略少">变清晰</button>
         </div>
 
         <!-- 提示词 -->
-        <div class="fcard">
+        <div class="fcard" id="promptCard">
           <h3><span id="vidPromptLabel">提示词</span> <span class="hint">H3 官方格式</span></h3>
           <div class="prompt-wrap">
             <div class="tpl-box" id="promptCaseBox" title="提示词案例（点击展开）">
@@ -396,8 +420,34 @@ input[type=range]:disabled{opacity:.4;cursor:default}
           <div class="bindline"><span style="flex:1;font-size:11px;color:var(--text-3)">强度越高越照搬结构（僵硬）；调低更自由（但可能跑偏）。范围 0–1 表示作用于整片的前百分之几。</span></div>
         </div>
 
+        <!-- 变清晰（变清晰模式） -->
+        <div class="fcard" id="clearCard" hidden>
+          <h3>变清晰 <span class="submode" id="clearSubmode">还没选视频</span></h3>
+          <div class="ref-grid">
+            <div class="ref-tile" id="clearTile" data-tip="**要变清晰的视频**&#10;点一下放一段示例视频，再点取消。&#10;变清晰：把已有视频放大并补细节，不改变内容。">
+              <div class="ph">＋</div><div class="cap">原视频</div>
+            </div>
+          </div>
+          <div class="bindline">
+            <span>或填路径</span>
+            <div class="pathcell"><input type="text" id="clearVideo" placeholder="D:\…\原视频.mp4"><div class="pathview"><span class="pathname"></span><span class="pathpopup">原视频路径（.mp4 / .mov / .webm）</span></div></div>
+          </div>
+          <div class="field" style="margin:10px 0 0">
+            <label>变清晰方式</label>
+            <div class="wrap-select"><select id="clearMethod" data-tip="**变清晰方式**&#10;像素放大（SeedVR2）：逐帧重新画细，最清晰，但最慢、吃显存。&#10;潜空间放大：在潜空间里放大再出图，快得多，极细纹理会略少。&#10;修脸＋去油：只修人脸和油腻画面，最轻量（引擎 --facefix）。">
+              <option value="upscaler" selected>像素放大（SeedVR2，最清晰）</option>
+              <option value="latent">潜空间放大（快）</option>
+              <option value="facefix">修脸＋去油（轻量）</option>
+            </select></div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>放大倍数</label>
+            <div class="wrap-select"><select id="clearScale"><option value="x2" selected>2 倍</option><option value="x3">3 倍</option><option value="x4">4 倍</option></select></div>
+          </div>
+        </div>
+
         <!-- 时长与画幅 -->
-        <div class="fcard">
+        <div class="fcard" id="canvasCard">
           <h3>画布</h3>
           <div class="field">
             <label>时长</label>
@@ -417,7 +467,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
         </div>
 
         <!-- 采样与输出 -->
-        <div class="fcard accent">
+        <div class="fcard accent" id="sampleCard">
           <div style="display:flex;align-items:center;gap:10px;margin:-12px -12px 10px;padding:9px 12px;border-bottom:1px solid var(--border)">
             <h3 style="margin:0;color:#a8bdff">采样与输出</h3>
             <span style="flex:1"></span>
@@ -788,15 +838,45 @@ function showToast(msg){
 function framesFor(sec){ return 5 + 17 * Math.ceil((sec * 24 - 5) / 17); }
 function fmtTime(sec){ const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); }
 
-/* ===== 模式（只有 3 个 tab） ===== */
+/* ===== 模式（4 个 tab：文生视频 / 首尾帧 / 多参 / 变清晰） ===== */
 const MODES = {
-  t2v:   { tag:'文生视频', ckpt:'FL2VA', fmt:'T2VA',
-           tips:'只用文字，不用素材。出片最快。' },
-  frame: { tag:'首尾帧', ckpt:'FL2VA', fmt:'', /* 由首帧/尾帧自动决定 */
-           tips:'放首帧＝首帧模式；只放尾帧＝尾帧模式；两个都放＝首尾帧模式。' },
-  ref:   { tag:'多图参考', ckpt:'Ref2VA', fmt:'Ref2VA',
-           tips:'人物／物体／场景图 ＋ 动作视频 ＋ 音色。必须质量档。' }
+  t2v:   { tag:'文生视频', ckpt:'FL2VA', fmt:'T2VA', tips:'只用文字，不用素材。出片最快。' },
+  frame: { tag:'首尾帧', ckpt:'FL2VA', fmt:'', tips:'放首帧＝首帧模式；只放尾帧＝尾帧模式；两个都放＝首尾帧模式。' },
+  ref:   { tag:'多参', ckpt:'Ref2VA', fmt:'Ref2VA', tips:'人物／物体／场景图 ＋ 动作视频 ＋ 音色。必须质量档。' },
+  clear: { tag:'变清晰', ckpt:'SeedVR2', fmt:'UPSCALE', tips:'给已有视频放大补细节：像素放大最清晰但慢，潜空间放大快。' }
 };
+/* ===== 多参子玩法（悬停小三角弹出的菜单） ===== */
+const MULTI_SUBS = {
+  digital: { label:'数字人', tip:'一张正脸图＋一段音色，让角色对着镜头开口说话/播报',
+    v:'A digital human presenter from <Picture 1> speaks to the camera in a clean bright studio, natural lip-sync and subtle head movements, steady eye contact, medium shot, locked camera',
+    s:'clean studio room tone, clear voice', m:'N/A', d:'Speaker 1 (voice from <Audio 1>): "大家好，欢迎来到今天的节目。"' },
+  drama: { label:'剧情音频', tip:'多角色对白＋音色参考，做有情绪的剧情片段',
+    v:'A tense dialogue scene in a dim study at night: the woman from <Picture 1> faces the man from <Picture 2>, medium two-shot, slow subtle push-in, warm desk lamp light',
+    s:'quiet room tone, rain on the window, paper rustle', m:'low suspense strings',
+    d:'Speaker 1 (voice from <Audio 1>): "你终于肯说了。"\nSpeaker 2 (voice from <Audio 2>): "你觉得我会告诉你吗？"' },
+  swap: { label:'人物替换', tip:'保留原视频的镜头运动和光，把里面的人换成你的角色',
+    v:'Replace the person in <Video 1> with the woman from <Picture 1>, matching exact camera motion, lighting, and lip-sync.',
+    s:'keep the ambience of <Video 1>', m:'N/A', d:'' },
+  motion: { label:'动作迁移', tip:'照着参考视频的动作和运镜，让图里的角色演一遍',
+    v:'Animate <Picture 1> following the motion and camera of <Video 1>, keeping the face consistent.',
+    s:'soft street ambience, footsteps', m:'N/A', d:'' },
+  long: { label:'超长视频', tip:'多段续写接成长片：时间线的＋按钮用 --extend，逐段接在上一段后面',
+    v:'Keep the woman from <Picture 1> walking forward through the neon night market, continuous handheld follow shot, reflections on wet ground, seamless continuation from the previous shot',
+    s:'night market crowd, sizzling food stalls, distant traffic', m:'N/A', d:'' }
+};
+let multiSub = null;
+function applyMultiSub(key){
+  const sub = MULTI_SUBS[key]; if (!sub) return;
+  multiSub = key;
+  $('#vidVisual').value = sub.v;
+  $('#vidSound').value = sub.s;
+  $('#vidMusic').value = sub.m;
+  $('#vidDialog').value = sub.d;
+  renderMode();
+  if (window.__closeMultiMenu) window.__closeMultiMenu();
+  showToast('多参 · ' + sub.label + '：' + sub.tip);
+}
+let nextRefId = 5;
 let mode = 't2v';
 let frameSlot = { first: null, last: null };
 let refs = [
@@ -805,7 +885,6 @@ let refs = [
   { id:3, kind:'video', name:'动作参考·走位.mp4' },
   { id:4, kind:'audio', name:'音色·女声.wav' }
 ];
-let nextRefId = 5;
 
 function submode(){
   if (frameSlot.first && frameSlot.last) return { key:'both', label:'首尾帧模式', fmt:'FL2VA' };
@@ -815,24 +894,71 @@ function submode(){
 }
 function activeFmt(){ return mode === 'frame' ? submode().fmt : MODES[mode].fmt; }
 
+function goLabel(){ return mode === 'clear' ? '开始变清晰' : '生成视频'; }
+function modeTagText(){
+  if (mode === 'ref' && multiSub && MULTI_SUBS[multiSub]) return '多参 · ' + MULTI_SUBS[multiSub].label;
+  return MODES[mode].tag;
+}
 function renderMode(){
   $$('#vidModes .seg').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  const isClear = mode === 'clear';
+  $('#promptCard').hidden = isClear;
+  $('#canvasCard').hidden = isClear;
+  $('#sampleCard').hidden = isClear;
   $('#frameCard').hidden = mode !== 'frame';
   $('#refCard').hidden = mode !== 'ref';
   $('#controlCard').hidden = mode !== 'ref';
-  $('#vidModeTag').textContent = MODES[mode].tag;
+  $('#clearCard').hidden = !isClear;
+  $('#vidModeTag').textContent = modeTagText();
   if (mode === 'frame') {
     const s = submode();
     $('#frameSubmode').textContent = s.label;
     $('#vidTag').textContent = 'MiniMax H3 · ' + s.fmt;
+  } else if (isClear) {
+    $('#vidTag').textContent = 'SeedVR2 · 变清晰';
   } else {
     $('#vidTag').textContent = 'MiniMax H3 · ' + MODES[mode].ckpt;
   }
+  if (mode !== 'ref' && window.__closeMultiMenu) window.__closeMultiMenu();
+  if (!timer) $('#vidGo').textContent = goLabel();
   renderUsage();
   applyPresetLock();
   recalc();
 }
 $$('#vidModes .seg').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; renderMode(); }));
+
+/* ===== 多参 tab：选中后悬停按钮右侧出向右小三角；移到三角上变向下并弹出同宽菜单 ===== */
+(function(){
+  const wrap = $('#multiWrap'), tab = $('#multiTab'), arrow = $('#multiArrow'), menu = $('#multiMenu');
+  let closeTimer = null;
+  function cancelClose(){ if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; } }
+  function closeAll(){ cancelClose(); arrow.classList.remove('show'); arrow.classList.remove('down'); menu.classList.remove('open'); }
+  window.__closeMultiMenu = closeAll;
+  function showArrow(){ if (mode !== 'ref') return; cancelClose(); arrow.classList.add('show'); }
+  function openMenu(){ if (mode !== 'ref') return; cancelClose(); arrow.classList.add('show'); arrow.classList.add('down'); menu.classList.add('open'); }
+  function scheduleClose(){ cancelClose(); closeTimer = setTimeout(closeAll, 200); }
+  tab.addEventListener('mouseenter', showArrow);
+  tab.addEventListener('mouseleave', e => {
+    if (e.relatedTarget && wrap.contains(e.relatedTarget)) return;
+    closeAll();
+  });
+  tab.addEventListener('click', () => { if (mode === 'ref' && wrap.matches(':hover')) arrow.classList.add('show'); });
+  arrow.addEventListener('mouseenter', openMenu);
+  arrow.addEventListener('mouseleave', e => {
+    if (e.relatedTarget && wrap.contains(e.relatedTarget)) return;
+    scheduleClose();
+  });
+  menu.addEventListener('mouseenter', cancelClose);
+  menu.addEventListener('mouseleave', e => {
+    if (e.relatedTarget && wrap.contains(e.relatedTarget)) return;
+    scheduleClose();
+  });
+  document.addEventListener('click', e => { if (!wrap.contains(e.target)) closeAll(); });
+  $$('#multiMenu .seg-menu-item').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    applyMultiSub(b.dataset.sub);
+  }));
+})();
 
 /* ===== 关键帧槽（首尾帧 tab） ===== */
 function renderSlots(){
@@ -1163,9 +1289,11 @@ function paintStages(idx, failed){
   side.innerHTML = '<div class="st-main">' + $('#vidRunLine').textContent + '</div><div class="st-dots">' + dots + '</div>';
 }
 function validate(){
-  if (!$('#vidVisual').value.trim()) { showToast('先写画面描述（或点 ❖ 案例）'); return false; }
+  if (mode === 'clear') {
+    if (!clearVideoName && !$('#clearVideo').value.trim()) { showToast('先给一段要变清晰的视频（点上面的格子或填路径）'); return false; }
+  } else if (!$('#vidVisual').value.trim()) { showToast('先写画面描述（或点 ❖ 案例）'); return false; }
   if (mode === 'frame' && !frameSlot.first && !frameSlot.last) { showToast('首尾帧页至少要放首帧或尾帧其中一张'); return false; }
-  if (mode === 'ref' && !refs.length) { showToast('多图参考至少要一张素材'); return false; }
+  if (mode === 'ref' && !refs.length) { showToast('多参至少要一张素材'); return false; }
   return true;
 }
 function startJob(){
@@ -1198,7 +1326,7 @@ function startJob(){
 function finishJob(){
   clearInterval(timer); timer = null;
   job.shot.st = 'done'; renderTimeline();
-  $('#vidGo').textContent = '生成视频'; $('#vidGo').classList.remove('stop');
+  $('#vidGo').textContent = goLabel(); $('#vidGo').classList.remove('stop');
   $('#vidRunLine').textContent = '✓ 完成 · 用时 ' + elapsed.toFixed(1) + ' 秒';
   $('#vidRunProg').style.width = '100%';
   paintStages(STAGES.length - 1, false);
@@ -1225,7 +1353,7 @@ function stopJob(){
   const frac = Math.min(1, elapsed / job.e.per);
   $('#vidRunLine').textContent = '⏹ 已停止：当前渲染已中断，模型已卸载（显存已释放）';
   paintStages(stageOf(frac), true);
-  $('#vidGo').textContent = '生成视频'; $('#vidGo').classList.remove('stop');
+  $('#vidGo').textContent = goLabel(); $('#vidGo').classList.remove('stop');
   showToast('模型已卸载');
 }
 $('#vidGo').addEventListener('click', startJob);
@@ -1251,11 +1379,31 @@ $('#assetLibBtn').onclick = () => showToast('资产库');
 $$('.tabs .tab').forEach(t => t.onclick = () => { if (t.dataset.panel !== 'video') showToast('原型里只做了视频页；' + t.textContent + ' 保持原样'); });
 $$('.pathview').forEach(pv => pv.addEventListener('click', () => { const input = pv.parentElement.querySelector('input'); if (input) input.focus(); }));
 
+/* ===== 变清晰 ===== */
+let clearVideoName = null;
+function renderClear(){
+  const tile = $('#clearTile'), v = $('#clearVideo').value.trim();
+  const name = clearVideoName || (v ? v.split(/[\\/]/).pop() : '');
+  tile.classList.toggle('set', Boolean(name));
+  tile.innerHTML = name
+    ? '<div class="ph" style="font-size:20px">🎞</div><div class="cap">' + name + '</div>'
+    : '<div class="ph">＋</div><div class="cap">原视频</div>';
+  $('#clearSubmode').textContent = name ? '已选原视频' : '还没选视频';
+}
+$('#clearTile').onclick = () => {
+  clearVideoName = clearVideoName ? null : '示例·原片.mp4';
+  $('#clearVideo').value = '';
+  renderClear();
+  showToast(clearVideoName ? '已放入原视频：示例·原片.mp4' : '已移除原视频');
+};
+$('#clearVideo').addEventListener('input', () => { clearVideoName = null; renderClear(); });
+
 /* ===== 启动 ===== */
 renderSlots();
 renderRefs();
 renderCtl();
 syncUpscaleUi();
+renderClear();
 renderMode();
 renderTimeline();
 $('#vidSeed').value = '-1';
