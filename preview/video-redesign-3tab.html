@@ -357,8 +357,9 @@ input[type=range]:disabled{opacity:.4;cursor:default}
             <div><label>方向</label><div class="wrap-select"><select id="vidOrient">
               <option value="landscape">横屏</option><option value="portrait">竖屏</option><option value="square">方形</option>
             </select></div></div>
-            <div><label>清晰度</label><div class="wrap-select"><select id="vidSize">
-              <option value="480">480 · 640×384</option>
+            <div><label>清晰度</label><div class="wrap-select"><select id="vidSize" data-tip="**清晰度**&#10;草稿 320（512×320）：比 480 快约 35%，专门用来挑画面和挑种子，不建议直接交付。&#10;480（640×384）：日常够用，5 秒条约 47 秒。&#10;768（1312×736）：最清晰，5 秒条约 4 分半。&#10;同一句话只换清晰度时，引擎不用重新编码文本，几乎不额外花时间 —— 所以先用草稿抽满意的那条，再换大清晰度重跑最省时间。">
+              <option value="320">草稿 320 · 512×320 · 最快</option>
+              <option value="480" selected>480 · 640×384</option>
               <option value="768">768 · 1312×736</option>
             </select></div></div>
           </div>
@@ -372,7 +373,8 @@ input[type=range]:disabled{opacity:.4;cursor:default}
             <span style="flex:1"></span>
             <div class="wrap-select" style="width:auto;min-width:172px">
               <select id="vidPreset">
-                <option value="fast480">极速 480 · 6步最省时间</option>
+                <option value="draft320">草稿 320 · 挑画面最快</option>
+                <option value="fast480" selected>极速 480 · 6步最省时间</option>
                 <option value="fast768">极速 768 · 6步</option>
                 <option value="quality480">均衡 480 · 12步</option>
                 <option value="quality768">高质量 768 · 20步</option>
@@ -753,6 +755,7 @@ $('#vidCamApply').onclick = () => {
 
 /* ===== 预设（傻瓜下拉自动配好参数） ===== */
 const PRESETS = {
+  draft320:   { size:'320', steps:6,  fast:true,  speed:'balanced' },
   fast480:    { size:'480', steps:6,  fast:true,  speed:'balanced' },
   fast768:    { size:'768', steps:6,  fast:true,  speed:'balanced' },
   quality480: { size:'480', steps:12, fast:false, speed:'max' },
@@ -794,7 +797,8 @@ function paintRanges(){
 $$('input[type=range]').forEach(el => el.addEventListener('input', paintRanges));
 
 /* ===== 预估与真实输出 ===== */
-const SIZE = { '480':{ base:46.6, land:'640×384', port:'384×640', sq:'640×640', vram8:8, vramInt8:14 },
+const SIZE = { '320':{ base:30.3, land:'512×320', port:'320×512', sq:'448×448', vram8:6, vramInt8:11 },
+               '480':{ base:46.6, land:'640×384', port:'384×640', sq:'640×640', vram8:8, vramInt8:14 },
                '768':{ base:268,  land:'1312×736', port:'736×1312', sq:'992×992', vram8:12, vramInt8:19 } };
 const SPEEDF = { max:0.62, balanced:0.85, safe:1.0 };
 const QUANTF = { auto:1.25, int8:1.0, int4:1.25, stream:1.6 };
@@ -822,7 +826,8 @@ function recalc(){
   $('#vidResActual').innerHTML = '实际输出 <b style="color:var(--text-2)">' + st + '</b> · ' + e.frames + ' 帧 · <b style="color:var(--text-2)">' + e.real.toFixed(2) + ' 秒</b>' +
     (Math.abs(e.real - sec) > 0.05 ? ' <span style="color:var(--warn)">（引擎按 24 帧/秒、帧数 5+17 对齐，所以不是正好 ' + sec + ' 秒）</span>' : '') +
     ' · 预计 <b style="color:#a8bdff">' + fmtTime((e.per + e.load) * e.n) + '</b>' +
-    ' · 显存约 ' + ($('#vidQuant').value === 'int8' ? e.size.vramInt8 : e.size.vram8 + 2) + 'GB';
+    ' · 显存约 ' + ($('#vidQuant').value === 'int8' ? e.size.vramInt8 : e.size.vram8 + 2) + 'GB' +
+    ($('#vidSize').value === '320' ? ' <span style="color:var(--warn)">· 草稿档：挑好画面和种子后，换 480/768 出成品（同一句话换清晰度不用重新编码文本）</span>' : '');
   $('#vidBadge').textContent = fmtTime(e.real) + ' · ' + e.frames + ' 帧';
   paintRanges();
   infoIdle(e);
