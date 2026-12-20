@@ -12,11 +12,11 @@ import { constants } from 'node:fs';
 import { join } from 'node:path';
 
 export const telaDefaults = {
-  binary: 'D:\\AI\\tela\\v0.4.27\\bin\\tela.exe',
+  binary: 'D:\\AI\\tela\\v0.5.25-sm75-cu134\\bin\\tela.exe',
   models: 'D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models',
-  cache: 'D:\\AI\\tela\\v0.4.27\\cache',
-  outputDir: 'D:\\AI\\tela\\v0.4.27\\out',
-  cudaLib: 'D:\\AI\\tela\\v0.4.27\\cudalib',
+  cache: 'D:\\AI\\tela\\v0.5.25-sm75-cu134\\cache',
+  outputDir: 'D:\\AI\\tela\\v0.5.25-sm75-cu134\\out',
+  cudaLib: 'D:\\AI\\tela\\v0.5.25-sm75-cu134\\bin',
   ffmpegDir: 'D:\\AI\\ffmpeg\\ffmpeg-master-latest-win64-gpl-shared\\bin',
   vramBudget: 'auto'
 };
@@ -283,7 +283,7 @@ export async function render({
     'render',
     '--checkpoint', checkpoint.file,
     '--quant', 'dit=w4a8',
-    '--quant', 'text=int4',
+    '--quant', 'text=int8',
     '--quant', 'vae-video-dec=int8',
     '--spark', spec.spark ? 'on' : 'off',
     '--lora', ...loraArgs,
