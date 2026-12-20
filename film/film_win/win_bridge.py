@@ -74,13 +74,13 @@ if FILM_DIR not in sys.path:
 
 import bridge as _bridge  # noqa: E402
 
-# BUG WORKAROUND: the bundled bridge.py declares DIMS["480"] = (864, 480) but
-# the tela/H3 engine actually emits 832x480 (turbo480). This mismatch is
-# cross-platform, not Windows-specific; it breaks materialize()'s dimension
-# check. Patch only the 480 entry here at the shim layer — bundled files stay
-# untouched. 768 is also mismatched (engine 1312x736 vs bundled 1344x768), but
-# we leave it as a documented finding until a 768 film is actually attempted.
-_bridge.DIMS["480"] = (832, 480)
+# BUG WORKAROUND: the bundled bridge.py declares DIMS["480"] = (864, 480) and
+# DIMS["768"] = (1344, 768), but this plugin's H3 presets emit 640x384 (480)
+# and 1312x736 (768) — see video/tela.js. This mismatch breaks materialize()'s
+# dimension check. Patch both entries at the shim layer; bundled files stay
+# untouched.
+_bridge.DIMS["480"] = (640, 384)
+_bridge.DIMS["768"] = (1312, 736)
 
 # B-plan narration patches: keep H3 native audio, off-screen voice-over in prompt.
 try:
