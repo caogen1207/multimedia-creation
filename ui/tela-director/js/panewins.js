@@ -199,6 +199,7 @@
 			if (t.axis === "h" && t.id === "tags") px = hr.bottom - ev.clientY; // 标签库在右列尾端，同样反算
 			px = Math.max(t.min, Math.min(px, t.maxRatio * hostSize(host, t.axis)));
 			if (extMode) {
+				S.tracks[t.id] = px / hostSize(host, t.axis); // 即时保存比例：否则 layoutExtTracks 会把网格拉回旧比例，拖了等于没拖
 				const m = document.querySelector(".main");
 				if (t.id === "right") m.style.gridTemplateColumns = "1fr " + Math.round(px) + "px";
 				else m.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(px) + "px";
