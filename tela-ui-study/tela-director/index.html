@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tela-H3-Director（交互复刻版）</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/timeline.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ 左导航条 ============ -->
+  <div class="rail">
+    <div class="item on" data-nav="run"><span class="ic">&#9654;</span>运行与导演</div>
+    <div class="item" data-nav="tl"><span class="ic">&#9776;</span>时间轴</div>
+    <div class="item" data-nav="media"><span class="ic">&#128444;</span>媒体架</div>
+    <div class="item" data-nav="fx"><span class="ic">&#10024;</span>特效台</div>
+    <div class="item" data-nav="lib"><span class="ic">&#128218;</span>素材库</div>
+    <div class="item" data-nav="proj"><span class="ic">&#128193;</span>工程</div>
+    <div class="spacer"></div>
+    <div class="mon">GPU<b id="mGpu">--%</b></div>
+    <div class="mon">显存<b id="mVram">--/22G</b></div>
+    <div class="mon">CPU<b id="mCpu">--%</b></div>
+    <div class="badge" id="runBadge">空闲</div>
+    <div class="item" data-act="settings"><span class="ic">&#9881;</span>设置</div>
+    <div class="item" data-act="log"><span class="ic">&#128462;</span>日志</div>
+  </div>
+
+  <div class="main">
+    <div class="leftcol">
+
+      <!-- ============ 上半：媒体架 + 监视器 ============ -->
+      <div class="toprow">
+        <div class="media" id="panelMedia">
+          <div class="phead">&#128444; 媒体架 <span class="cnt" id="mediaCnt">段 0</span></div>
+          <div class="filters">
+            <button class="on" data-f="all">全部</button>
+            <button data-f="img">图片</button>
+            <button data-f="vid">视频</button>
+            <button data-f="aud">音频</button>
+            <span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span>
+          </div>
+          <div class="mediascroll">
+            <div class="subhead"><span>参考图片 · 本段用 <b id="refUse">0</b></span><span>最多 9 张</span></div>
+            <div class="grid" id="refGrid"></div>
+            <div class="subhead" style="margin-top:12px;"><span>全部素材</span><span class="add" id="addAll">＋ 添加</span></div>
+            <div class="grid" id="allGrid"></div>
+          </div>
+          <div class="loraBar">
+            <span>风格与 LoRA</span><span class="seg">段 0</span><span class="seg">副 LoRA 0</span>
+            <span style="margin-left:auto;color:var(--dim2);cursor:pointer">＋</span>
+          </div>
+        </div>
+
+        <div class="center" id="panelRun">
+          <div class="runbar">
+            <span class="title">&#9654; 运行与导演</span>
+            <span class="st" id="runState">已完成 · 当前：二采</span>
+            <span style="flex:1"></span>
+            <button class="btn" id="btnExport">&#8681; 导出</button>
+            <button class="btn" id="btnExportAll">&#8681; 合并导出</button>
+            <select id="selMode"><option>覆盖</option><option>续接</option><option>首尾帧</option></select>
+            <select id="selStart"><option>当前段开始</option><option>从头开始</option></select>
+            <select id="selRole"><option>角色</option><option>无角色</option></select>
+            <button class="btn primary" id="btnRun">&#9654; 运行</button>
+          </div>
+          <div class="stage" id="stage">
+            <div class="ph" id="stagePh">监视器<br><span style="font-size:11px">选择参考图或点「运行」生成预览</span></div>
+            <span class="meta" id="stageMeta" style="display:none">分辨率：1920×1088</span>
+            <span class="steps" id="stageSteps" style="display:none">步数：0/6</span>
+            <div class="overlay" id="overlay">
+              <div style="color:var(--dim)">TELA 运行中…</div>
+              <div class="bar"><i id="ovBar"></i></div>
+              <div class="log" id="ovLog"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 下半：时间轴（1:1 复刻） ============ -->
+      <div class="bottomrow">
+        <div class="timeline" id="panelTl">
+
+          <!-- A 行：控制器条 -->
+          <div class="tl-a">
+            <span class="tl-title"><span class="burger" id="tlBurger" title="折叠">&#9776;</span>时间轴控制器</span>
+            <span class="proj-chip" id="projChip">测试2</span>
+            <span class="pass-toggle">
+              <button id="pass1">1采</button><button id="pass2" class="on">2采</button>
+            </span>
+            <span class="tl-info">段 <b id="segIdx">4/5</b></span>
+            <span class="tl-info">净时长: <b id="netDur">00:42.00</b></span>
+            <span class="tl-info">第 <b id="frameNo">0</b> 帧 · <b id="timeSec">0.00s</b></span>
+            <span style="flex:1"></span>
+            <span class="tl-win"><span title="折叠面板">&#9671;</span><span title="最小化">&minus;</span></span>
+          </div>
+
+          <!-- B 行：参数条 -->
+          <div class="tl-b" id="paramRow">
+            <label>画布:</label>
+            <select id="selCanvas">
+              <option>0.5 MP · 16:9 (960 x 544)</option>
+              <option>1 MP · 16:9 (1280 x 720)</option>
+              <option>2 MP · 16:9 (1920 x 1088)</option>
+            </select>
+            <label>时长 (17n+5):</label>
+            <span class="spin">
+              <input id="inpDur" type="number" value="260" min="22" step="17">
+              <span class="spinbtns"><button id="durUp" tabindex="-1">&#9650;</button><button id="durDn" tabindex="-1">&#9660;</button></span>
+            </span>
+            <span class="tl-info">帧 <b id="durSec">10.833</b> 秒</span>
+            <label>种子:</label><span class="seed" id="seedVal">770712983</span>
+            <select id="selFix"><option>固定</option><option>随机</option></select>
+            <select id="selImg"><option>图象: 默认</option><option>图象: 翻拍</option></select>
+            <select id="selView"><option>视角: 官方上限</option><option>视角: 自由</option></select>
+            <select id="selJoin"><option value="39">&#9670; 39 帧</option><option value="24">&#9670; 24 帧</option><option value="0">&#9670; 0 帧</option></select>
+          </div>
+
+          <!-- 二采锁定横幅 -->
+          <div class="tl-banner" id="passBanner">&#128274; 二采模式已锁定一采参数（切回 1采 可修改）</div>
+
+          <!-- 主体：左槽 + 滚动画布 -->
+          <div class="tl-body">
+            <div class="tl-gutter">
+              <div class="g-zoom">
+                <button id="zoomOut" title="缩小时间轴（也可用滚轮）">&#9664;</button>
+                <button id="zoomIn" title="放大时间轴（也可用滚轮）">&#9654;</button>
+              </div>
+              <div class="g-tracks">
+                <button id="btnPlay" title="播放 / 暂停（空格）">&#9654;</button>
+                <button id="btnPrevSeg" title="跳到上一段">&#9664;|</button>
+                <button id="btnNextSeg" title="跳到下一段">|&#9654;</button>
+                <button id="btnSnap" title="截取当前已生成的帧">&#128247;</button>
+              </div>
+              <div class="g-aud"><button id="btnAudHead" title="音频轨">&#128266;</button></div>
+            </div>
+
+            <div class="tl-scroll" id="tlScroll">
+              <div class="tl-canvas" id="tlCanvas">
+                <div class="tl-ruler" id="tlRuler"></div>
+                <div class="tl-vtrack" id="vTrack"></div>
+                <div class="tl-atrack" id="aTrack"><canvas id="waveCv"></canvas></div>
+                <div class="tl-playhead" id="playhead"><span class="ph-cap"></span></div>
+              </div>
+            </div>
+
+            <!-- 标尺行右端工具（不随内容滚动） -->
+            <div class="tl-tools">
+              <button id="toolVer" title="文件夹：选择当前段已生成的版本（或点片段上的 V）">&#128193;</button>
+              <button id="toolDup" title="复制：复制当前段的素材和提示词，加到当前段后">&#11041;</button>
+              <button id="toolAdd" title="加号：在当前段后添加一段">&#65291;</button>
+              <button id="toolDel" title="垃圾桶：删除当前段">&#128465;</button>
+              <button id="toolAud" title="音符：在播放头位置添加音频素材（可多段，音频跟素材走）">&#127925;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 右列：文案台 + 快捷标签库 ============ -->
+    <div class="rightcol">
+      <div class="script" id="panelScript">
+        <div class="tabs">
+          <button class="on">文案台</button><button>我的</button><button>AI 导演</button><button>备角</button><button>术语</button>
+        </div>
+        <textarea id="scriptBox" spellcheck="false"></textarea>
+      </div>
+      <div class="taglib" id="panelTags">
+        <div class="phead">&#127991; 快捷标签库 <span class="cnt" id="tagCnt">枚 #4</span>
+          <span style="margin-left:auto;color:var(--dim2)">&#9728;</span>
+        </div>
+        <div class="tagcats" id="tagCats"></div>
+        <div class="chips" id="tagChips"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal" id="modal">
+  <div class="box">
+    <div class="bh">&#9881; 系统设置 <span class="x" id="modalX">&#10005;</span></div>
+    <div class="bb">
+      <div style="color:var(--dim);margin-bottom:8px">本地依赖（双击「启动后端.bat」自动检测）</div>
+      <div class="dep"><span class="ok">&#10003;</span><span class="nm">FFmpeg</span><span class="pth">内置便携版</span><button class="btn">检测</button></div>
+      <div class="dep"><span class="ok">&#10003;</span><span class="nm">Python</span><span class="pth">内置便携版</span><button class="btn">检测</button></div>
+      <div class="dep"><span class="ok">&#10003;</span><span class="nm">llama-server</span><span class="pth">TELA-H3-Director\bin\llama\llama-server.exe</span><button class="btn">检测</button></div>
+      <div style="color:var(--dim);margin:12px 0 8px">模型（点「定位」复用 ComfyUI 模型，或一键下载）</div>
+      <div id="modelList"></div>
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn primary" id="btnDownloadAll">&#11015; 一键下载缺失项</button>
+        <button class="btn" id="btnPickDir">&#128193; 选择目录</button>
+        <button class="btn" id="btnFillParams">&#9889; 一键填参数</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="filePick" multiple accept="image/*,video/*,audio/*" style="display:none">
+
+<script src="js/state.js"></script>
+<script src="js/media.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/run.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

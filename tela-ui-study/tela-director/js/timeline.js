@@ -1,0 +1,334 @@
+'use strict';
+/* ================= 时间轴（核心，1:1 复刻） ================= */
+
+/* ---------- 总布局 ---------- */
+function layout(){
+  S.total = Math.max(50, S.clips.reduce((m, c) => Math.max(m, c.start + c.dur), 0));
+  $('tlCanvas').style.width = (S.total * S.zoom) + 'px';
+  renderRuler();
+  renderClips();
+  drawWave();
+  positionPlayhead();
+  updateInfo();
+}
+
+/* ---------- 标尺 ---------- */
+function renderRuler(){
+  const r = $('tlRuler');
+  r.innerHTML = '';
+  let step = 5;
+  if(S.zoom >= 40) step = 1;
+  else if(S.zoom >= 20) step = 2;
+  else if(S.zoom < 8) step = 10;
+  for(let t = 0; t <= S.total; t += step){
+    const m = document.createElement('span');
+    m.className = 'tick';
+    m.style.left = (t * S.zoom) + 'px';
+    m.textContent = fmtClock(t);
+    r.appendChild(m);
+  }
+}
+
+/* ---------- 片段轨 ---------- */
+function renderClips(){
+  const v = $('vTrack');
+  v.innerHTML = '';
+  S.clips.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty');
+    d.style.left = (c.start * S.zoom) + 'px';
+    d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
+    let inner = '';
+    if(c.gen && c.versions.length) inner += '<img src="' + c.versions[c.cur] + '">';
+    inner += '<span class="cnum">' + (i + 1) + '</span>';
+    inner += '<span class="clab">' + (c.gen ? 'v' + (c.cur + 1) + '/' + c.versions.length : 'v0/0') + '</span>';
+    if(c.gen && c.versions.length > 1) inner += '<span class="cv" title="切换版本（V）">V</span>';
+    if(!c.gen) inner += '<span class="miss">缺1采</span>';
+    if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
+    d.innerHTML = inner;
+    d.onclick = () => selectClip(c.id);
+    d.ondblclick = () => { if(c.gen) previewClip(c); };
+    v.appendChild(d);
+
+    // 接帧条（两段都已生成且接帧数>0 时显示）
+    if(i < S.clips.length - 1){
+      const nxt = S.clips[i + 1];
+      if(c.join > 0 && c.gen && nxt.gen){
+        const j = document.createElement('div');
+        j.className = 'join';
+        j.style.left = (nxt.start * S.zoom - 5) + 'px';
+        j.title = '接帧 ' + c.join + ' 帧 @ ' + fmtClock(nxt.start);
+        j.innerHTML = '<span class="jlb">' + c.join + 'f</span>';
+        v.appendChild(j);
+      }
+    }
+  });
+}
+
+/* ---------- 音频波形轨 ---------- */
+function drawWave(){
+  const cv = $('waveCv');
+  const w = Math.max(S.total * S.zoom, 10);
+  cv.width = w; cv.height = 48;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, w, 48);
+
+  // 每段音频画波形
+  S.auds.forEach(a => {
+    const rnd = mulberry32(a.seedn);
+    const x0 = a.start * S.zoom, x1 = (a.start + a.dur) * S.zoom;
+    const mid = 24;
+    g.fillStyle = 'rgba(52,211,153,.85)';
+    for(let x = x0; x < x1; x += 3){
+      const env = Math.sin((x - x0) / Math.max(x1 - x0, 1) * Math.PI);
+      const amp = (0.2 + rnd() * 0.8) * env * 20;
+      g.fillRect(x, mid - amp, 2, amp * 2);
+    }
+    g.strokeStyle = 'rgba(52,211,153,.4)';
+    g.strokeRect(x0 + .5, 4.5, x1 - x0 - 1, 39);
+  });
+
+  // 无音频区域画虚线框
+  const sorted = [...S.auds].sort((a, b) => a.start - b.start);
+  const gaps = [];
+  let cur = 0;
+  sorted.forEach(a => {
+    if(a.start > cur + 0.01) gaps.push([cur, a.start]);
+    cur = Math.max(cur, a.start + a.dur);
+  });
+  if(cur < S.total - 0.01) gaps.push([cur, S.total]);
+  g.strokeStyle = 'rgba(29,74,44,.9)';
+  g.setLineDash([4, 4]);
+  gaps.forEach(gp => {
+    g.strokeRect(gp[0] * S.zoom + .5, 4.5, (gp[1] - gp[0]) * S.zoom - 1, 39);
+  });
+  g.setLineDash([]);
+}
+
+/* ---------- 播放头与信息 ---------- */
+function positionPlayhead(){
+  $('playhead').style.left = (S.playT * S.zoom) + 'px';
+}
+
+function updateInfo(){
+  const idx = S.clips.findIndex(c => c.sel);
+  $('segIdx').textContent = (idx >= 0 ? idx + 1 : '-') + '/' + S.clips.length;
+  const net = S.clips.filter(c => c.gen).reduce((s, c) => s + c.dur, 0);
+  $('netDur').textContent = fmtDur(net);
+  $('frameNo').textContent = Math.round(S.playT * FPS);
+  $('timeSec').textContent = S.playT.toFixed(2) + 's';
+  const fr = parseInt($('inpDur').value, 10) || 0;
+  $('durSec').textContent = (fr / FPS).toFixed(3);
+}
+
+function selectClip(id){
+  S.clips.forEach(c => c.sel = (c.id === id));
+  renderClips();
+  updateInfo();
+}
+function selectedClip(){
+  return S.clips.find(c => c.sel) || null;
+}
+
+function previewClip(c){
+  const st = $('stage');
+  st.querySelectorAll('img,video').forEach(n => n.remove());
+  $('stagePh').style.display = 'none';
+  $('stageMeta').style.display = 'block';
+  $('stageSteps').style.display = 'block';
+  $('stageSteps').textContent = '步数：6/6';
+  const im = document.createElement('img');
+  im.src = c.versions[c.cur];
+  st.appendChild(im);
+}
+
+/* ---------- 缩放 ---------- */
+function setZoom(z){
+  S.zoom = Math.max(4, Math.min(80, z));
+  layout();
+}
+$('zoomIn').onclick = () => setZoom(S.zoom * 1.25);
+$('zoomOut').onclick = () => setZoom(S.zoom / 1.25);
+$('tlScroll').addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = $('tlScroll').getBoundingClientRect();
+  const localX = e.clientX - rect.left;
+  const tAtCursor = ($('tlScroll').scrollLeft + localX) / S.zoom;
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  setZoom(S.zoom * factor);
+  $('tlScroll').scrollLeft = tAtCursor * S.zoom - localX;
+}, { passive: false });
+
+/* ---------- 播放 / 暂停 ---------- */
+let _raf = null, _lastT = 0;
+function setPlayT(t){
+  S.playT = Math.max(0, Math.min(S.total, t));
+  positionPlayhead();
+  updateInfo();
+}
+function togglePlay(){
+  S.playing = !S.playing;
+  $('btnPlay').innerHTML = S.playing ? '&#10074;&#10074;' : '&#9654;';
+  if(S.playing){
+    _lastT = performance.now();
+    _raf = requestAnimationFrame(tick);
+  } else {
+    cancelAnimationFrame(_raf);
+  }
+}
+function tick(now){
+  if(!S.playing) return;
+  const dt = (now - _lastT) / 1000;
+  _lastT = now;
+  let t = S.playT + dt;
+  if(t >= S.total){ t = S.total; S.playing = false; $('btnPlay').innerHTML = '&#9654;'; }
+  setPlayT(t);
+  if(S.playing) _raf = requestAnimationFrame(tick);
+}
+$('btnPlay').onclick = togglePlay;
+
+/* ---------- 拖动播放头 ---------- */
+function startScrub(e){
+  const rect = $('tlCanvas').getBoundingClientRect();
+  const set = ev => setPlayT((ev.clientX - rect.left) / S.zoom);
+  set(e);
+  const move = ev => set(ev);
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+$('tlRuler').addEventListener('pointerdown', startScrub);
+$('vTrack').addEventListener('pointerdown', e => {
+  if(e.target.closest('.clip') || e.target.closest('.join')) return;
+  startScrub(e);
+});
+
+/* ---------- 上/下一段 ---------- */
+function jumpSeg(dir){
+  const bounds = S.clips.map(c => c.start);
+  let target = null;
+  if(dir > 0){
+    target = bounds.find(b => b > S.playT + 0.01);
+  } else {
+    const prev = bounds.filter(b => b < S.playT - 0.01);
+    target = prev.length ? prev[prev.length - 1] : 0;
+  }
+  if(target != null) setPlayT(target);
+}
+$('btnPrevSeg').onclick = () => jumpSeg(-1);
+$('btnNextSeg').onclick = () => jumpSeg(1);
+
+/* ---------- 截帧 ---------- */
+$('btnSnap').onclick = () => {
+  const c = selectedClip();
+  if(c && c.gen) toast('已截取当前帧到剪贴板（演示）');
+  else toast('当前段尚未生成，无法截帧');
+};
+
+/* ---------- 版本切换（文件夹 / V） ---------- */
+function cycleVersion(){
+  const c = selectedClip();
+  if(!c) return toast('未选中片段');
+  if(!c.gen || !c.versions.length) return toast('当前段无已生成版本');
+  c.cur = (c.cur + 1) % c.versions.length;
+  renderClips();
+  toast('已切换到 v' + (c.cur + 1) + '/' + c.versions.length);
+}
+$('toolVer').onclick = cycleVersion;
+
+/* ---------- 复制段 ---------- */
+$('toolDup').onclick = () => {
+  const c = selectedClip();
+  if(!c) return toast('未选中片段');
+  const i = S.clips.indexOf(c);
+  const copy = {
+    id: uid(), start: c.start + c.dur, dur: c.dur,
+    versions: c.versions.slice(), cur: c.cur, gen: c.gen,
+    join: c.join, tags: c.tags.slice(), sel: true
+  };
+  S.clips.forEach(x => x.sel = false);
+  S.clips.splice(i + 1, 0, copy);
+  for(let j = i + 2; j < S.clips.length; j++){
+    const need = S.clips[j - 1].start + S.clips[j - 1].dur;
+    if(S.clips[j].start < need) S.clips[j].start = need;
+  }
+  layout();
+  toast('已复制当前段（素材+提示词）到其后');
+};
+
+/* ---------- 添加空段 ---------- */
+$('toolAdd').onclick = () => {
+  const c = selectedClip();
+  const i = c ? S.clips.indexOf(c) : S.clips.length - 1;
+  const start = c ? c.start + c.dur : S.total;
+  S.clips.forEach(x => x.sel = false);
+  const nc = { id: uid(), start, dur: 10, versions: [], cur: -1, gen: false, join: 39, tags: [], sel: true };
+  S.clips.splice(i + 1, 0, nc);
+  for(let j = i + 2; j < S.clips.length; j++){
+    const need = S.clips[j - 1].start + S.clips[j - 1].dur;
+    if(S.clips[j].start < need) S.clips[j].start = need;
+  }
+  layout();
+  toast('已在当前段后添加一段');
+};
+
+/* ---------- 删除段 ---------- */
+$('toolDel').onclick = () => {
+  const i = S.clips.findIndex(c => c.sel);
+  if(i < 0) return toast('未选中片段');
+  S.clips.splice(i, 1);
+  if(S.clips.length) S.clips[Math.min(i, S.clips.length - 1)].sel = true;
+  layout();
+  toast('已删除当前段');
+};
+
+/* ---------- 添加音频 ---------- */
+$('toolAud').onclick = () => {
+  S.auds.push({ id: uid(), start: S.playT, dur: 6, seedn: uid() * 7919 });
+  drawWave();
+  toast('已在播放头处添加音频（音频跟素材走）');
+};
+$('btnAudHead').onclick = () => toast('音频轨：音频会直接跟素材走');
+
+/* ---------- 1采/2采 切换 ---------- */
+function setPass(p){
+  S.pass = p;
+  $('pass1').classList.toggle('on', p === 1);
+  $('pass2').classList.toggle('on', p === 2);
+  $('passBanner').classList.toggle('show', p === 2);
+  $('paramRow').classList.toggle('locked', p === 2);
+  $('runState').textContent = '已完成 · 当前：' + (p === 2 ? '二采' : '一采');
+}
+$('pass1').onclick = () => setPass(1);
+$('pass2').onclick = () => setPass(2);
+
+/* ---------- 时长微调（17n+5） ---------- */
+function stepDur(dir){
+  const inp = $('inpDur');
+  let v = parseInt(inp.value, 10) || 260;
+  v = Math.max(22, v + dir * 17);
+  inp.value = v;
+  updateInfo();
+}
+$('durUp').onclick = () => stepDur(1);
+$('durDn').onclick = () => stepDur(-1);
+$('inpDur').oninput = updateInfo;
+
+/* ---------- 接帧数 ---------- */
+$('selJoin').onchange = () => {
+  const c = selectedClip();
+  const v = parseInt($('selJoin').value, 10);
+  if(c){ c.join = v; renderClips(); }
+};
+
+/* ---------- 快捷键 ---------- */
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+  if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if(e.key === 'v' || e.key === 'V'){ cycleVersion(); }
+  else if(e.key === 'Delete' || e.key === 'Backspace'){ $('toolDel').click(); }
+});

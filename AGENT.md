@@ -152,3 +152,5 @@
 - **2026-12-19** · 文件系统整理：删 `_archive` 备份（73 个）与 `docs\verification` 测试图（10 张）；`系统文档`/`.blueprint` 元数据合并回工作区。
 - **2026-12-19** · 多图参考隐藏"参考方式"：`ui/studio.html` 给字段加 `imgRefModeField` id，`syncRefModeUi` 在多图模式时 `display:none`（内部仍固定 `edit`）。纯 UI，刷新页面生效。
 - **2026-12-19** · 模型预设持久化修复：`ui/studio.html` 三处 values 对象补 `imgModelPreset`；各模式 `config/*.json` 补写 `imgModelPreset`。纯 UI，刷新页面生效。
+
+- **2026-12-23** · Tela-H3-Director 交互复刻（多文件版）：新建 `tela-ui-study/tela-director/`（index.html + css/base.css + css/timeline.css + js/state·media·timeline·run·settings·main.js）。时间轴 1:1 复刻：控制器条（≡/测试2/1采2采/段4·5/净时长/帧号）、参数条（画布/时长17n+5/帧秒/种子/固定/图象/视角/接帧39帧）、二采锁定黄条、左槽（◀▶缩放·播放·上下一段·截帧·音频）、标尺右端（📁选版本 ⧉复制 ＋加段 🗑删段 🎵加音频）、片段轨（vN/M·缺1采红框斜纹·接帧灰条·选中蓝框）、绿色波形轨+虚线空段、蓝色播放头；快捷键空格播放/V切版本/Del删除；去掉顶部浏览器条。纯静态，双击 index.html 即可运行。

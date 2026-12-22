@@ -1,0 +1,69 @@
+'use strict';
+/* ================= 运行（本地模拟） ================= */
+$('btnRun').onclick = () => {
+  if(S.running) return;
+  S.running = true;
+  $('runBadge').textContent = '运行中';
+  $('runBadge').style.color = 'var(--amber)';
+  $('runState').textContent = '运行中…';
+  $('btnRun').disabled = true;
+  $('overlay').classList.add('show');
+  $('ovBar').style.width = '0%';
+  $('ovLog').innerHTML = '';
+  $('stageSteps').style.display = 'block';
+
+  const steps = 6;
+  let done = 0, prog = 0;
+  const logLines = [
+    '[tela] 加载 MiniMax-H3_Singularity_ref2va_Pruned_v1.3_int8.safetensors',
+    '[tela] 32/50 blocks 3.8 s/it · -6 s',
+    '[tela] 43/50 blocks 5.3 s/it · -6 s',
+    '[tela] VAE decode (16bit enc / 8bit dec)',
+    '[tela] 二采加速 LoRA 已挂载',
+    '[tela] 输出 1920×1088 @ 24fps',
+  ];
+  const timer = setInterval(() => {
+    prog += 2 + Math.random() * 3;
+    if(prog > 100) prog = 100;
+    $('ovBar').style.width = prog + '%';
+    $('stageSteps').textContent = '步数：' + Math.min(steps, Math.floor(prog / 100 * steps)) + '/' + steps;
+    if(done < logLines.length && prog >= (done + 1) * 100 / logLines.length){
+      const l = document.createElement('div');
+      l.textContent = logLines[done];
+      $('ovLog').appendChild(l);
+      $('ovLog').scrollTop = 1e9;
+      done++;
+    }
+    if(prog >= 100){
+      clearInterval(timer);
+      S.running = false;
+      $('overlay').classList.remove('show');
+      $('btnRun').disabled = false;
+      $('runBadge').textContent = '空闲';
+      $('runBadge').style.color = '';
+      $('runState').textContent = '已完成 · 当前：' + (S.pass === 2 ? '二采' : '一采');
+      // 结果放进监视器
+      const url = placeholder(640, 360, '#123a2a', '生成结果');
+      const st = $('stage');
+      st.querySelectorAll('img,video').forEach(n => n.remove());
+      $('stagePh').style.display = 'none';
+      $('stageMeta').style.display = 'block';
+      $('stageSteps').textContent = '步数：6/6';
+      const im = document.createElement('img');
+      im.src = url;
+      st.appendChild(im);
+      // 若当前段未生成，则补上
+      const c = selectedClip();
+      if(c && !c.gen){
+        c.versions = [url];
+        c.cur = 0;
+        c.gen = true;
+        renderClips();
+        updateInfo();
+      }
+      toast('生成完成（演示占位，真实出片需连接本地后端）');
+    }
+  }, 120);
+};
+$('btnExport').onclick = () => toast('导出当前段（演示）');
+$('btnExportAll').onclick = () => toast('合并导出全部片段（演示）');
