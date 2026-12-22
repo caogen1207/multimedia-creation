@@ -193,10 +193,11 @@
 		const extMode = !!S.tlExt && (t.id === "tl" || t.id === "right"); // 拉长模式下这两根线改网格轨道而不是改面板
 		const move = (ev) => {
 			const hr = host.getBoundingClientRect();
-			const raw = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
-			let px = raw;
-			if (t.axis === "h" && t.id === "tl") px = hr.bottom - ev.clientY; // 时间轴轨道：从底部反算
-			if (t.axis === "h" && t.id === "tags") px = hr.bottom - ev.clientY; // 标签库在右列尾端，同样反算
+			let px;
+			// 统一方向规则：被调窗在容器尾侧（右列/时间轴/标签库）→ 从右缘/底缘反算；头侧（媒体架）→ 从左缘正算
+			if (t.id === "right") px = hr.right - ev.clientX;
+			else if (t.id === "tl" || t.id === "tags") px = hr.bottom - ev.clientY;
+			else px = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
 			px = Math.max(t.min, Math.min(px, t.maxRatio * hostSize(host, t.axis)));
 			if (extMode) {
 				S.tracks[t.id] = px / hostSize(host, t.axis); // 即时保存比例：否则 layoutExtTracks 会把网格拉回旧比例，拖了等于没拖
