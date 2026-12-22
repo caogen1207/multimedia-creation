@@ -51,6 +51,7 @@
     "ui/studio.html",
     "ui/studio-config.json",
     "ui/tela-director/**/*",
+    "ui/panels/**/*",
     "bin/*.mjs",
     "scripts/prepare.mjs",
     "AGENT.md",
