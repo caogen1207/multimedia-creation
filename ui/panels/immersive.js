@@ -1,13 +1,13 @@
-/* immersive.js — 沉浸创作模式 v2（2026-12-23）
- * 目标：开关打开时收起 DSH 宿主的左栏与右栏，创作工作台占满整屏；离开/关闭/pagehide 自动恢复。
- * v1 教训：宿主外框是三列网格（sidebarCol | centerCol | rightbarCol，列宽是 frame 行内样式），
- *          只藏栏内内容会留下空列黑条。v2 改为"网格列归零"：把 frame 行内 grid-template-columns
- *          覆写成 0px minmax(0,1fr) 0px —— 官方自身折叠时也写 0 宽列（合法路径），列本身
- *          min-width:0 + overflow:hidden，归零不会有布局毛刺。
- * 找 frame 的运行时启发式：行内样式含 grid-template-columns、且子孙里有 sidebarCol/rightbarCol 特征列。
- * 官方升级最坏情况 = 匹配不到 frame（开关无效），不会破坏界面。窄屏抽屉模式（data-sidebar-drawer）自动跳过。
- * 恢复：removeProperty 行内 important 后，React 写的原行内值自动生效。
- * 形态：单个经典脚本 IIFE，仅暴露 window.Immersive；开关存 localStorage["qstudio.immersive"]（默认开）。
+/* immersive.js — 沉浸创作 v3（2026-12-23）：进入创作视图自动全屏，左上「切回 DSH」返回
+ * 交互（仿 Blueprint）：
+ *   - 侧栏「多模态创作」入口 → 创作整页视图 → 本模块自动把宿主外框两栏归零（全屏）；
+ *   - 创作页左上标题区「↩ 切回 DSH」→ 恢复两栏 → 点击侧栏当前激活的面板入口（官方 toggle 语义退出面板视图）；
+ *     若 toggle 未生效，重试一次；仍失败则至少保证外框已恢复（用户可自行点侧栏回去）。
+ * 全屏机制（v2 结论保留）：宿主外框为三列网格（sidebarCol|centerCol|rightbarCol，列宽在 frame 行内
+ *   grid-template-columns），运行时找到该 frame 覆写为 0px minmax(0,1fr) 0px（important），恢复 removeProperty。
+ *   官方折叠也走 0 宽列（合法路径）。官方升级最坏 = 匹配不到 frame（全屏无效），不会破坏界面。窄屏抽屉跳过。
+ * 应急后门：localStorage["qstudio.immersive"]="0" 可整体停用本模块（调试用，界面上无开关）。
+ * 形态：单个经典脚本 IIFE，仅暴露 window.Immersive。
  */
 (function () {
 	"use strict";
@@ -15,8 +15,8 @@
 	const KEY = "qstudio.immersive";
 	const ZERO = "0px minmax(0, 1fr) 0px";
 	let enabled = localStorage.getItem(KEY) !== "0";
-	const saved = new Map(); // frame 元素 -> 原行内 grid-template-columns（"" 表示原本没有）
-	let observer = null, reTimer = 0;
+	const saved = new Map(); // frame 元素 -> 原行内 grid-template-columns
+	let observer = null, reTimer = 0, suppress = false; // suppress：本 iframe 生命周期内用户已表达"切回"意图，不再自动全屏；重新进入创作页（新 iframe）自动复位
 
 	const inFrame = () => { try { return !!window.parent && window.parent !== window; } catch { return false; } };
 	const pdoc = () => { try { return window.parent.document; } catch { return null; } };
@@ -29,7 +29,7 @@
 				if (el.querySelector('[class*="sidebarCol"]') && (el.querySelector('[class*="rightbarCol"]') || el.querySelector('[class*="centerCol"]'))) out.push(el);
 			}
 		} catch { }
-		if (!out.length) { // 后备：从列往上找同时含两种列的网格父级
+		if (!out.length) {
 			try {
 				for (const col of d.querySelectorAll('[class*="sidebarCol"]')) {
 					const p = col.parentElement;
@@ -40,7 +40,7 @@
 		return out;
 	}
 	function apply() {
-		if (!enabled || !inFrame()) return;
+		if (!enabled || suppress || !inFrame()) return;
 		const d = pdoc(); if (!d || !d.body) return;
 		for (const f of findFrames(d)) {
 			if (!saved.has(f)) saved.set(f, f.style.getPropertyValue("grid-template-columns"));
@@ -73,23 +73,37 @@
 	}
 	setInterval(() => {
 		if (saved.size && !visible()) restore();
-		else if (enabled && saved.size === 0 && visible()) apply();
+		else if (enabled && saved.size === 0 && visible() && !suppress) apply();
 	}, 800);
 
-	const btn = document.getElementById("immersiveBtn");
-	function paint() {
-		if (!btn) return;
-		btn.style.background = enabled ? "rgba(94,140,255,.28)" : "";
-		btn.style.outline = enabled ? "1px solid rgba(94,140,255,.65)" : "";
-		btn.title = enabled ? "沉浸创作已开：创作时收起宿主两侧栏，点击恢复外围" : "沉浸创作已关：点击让创作占满全屏";
+	// —— 切回 DSH：恢复外框，再点侧栏当前激活面板入口（官方 toggle 退出面板视图） ——
+	function clickActivePanelEntry(d) {
+		const entry = d.querySelector('[class*="panelEntryActive"]');
+		if (!entry) return false;
+		const btnEl = (entry.closest && entry.closest("button")) || (entry.querySelector && entry.querySelector("button")) || entry;
+		try { btnEl.click(); return true; } catch { return false; }
 	}
-	if (btn) btn.addEventListener("click", () => {
-		enabled = !enabled;
-		try { localStorage.setItem(KEY, enabled ? "1" : "0"); } catch { }
-		if (enabled) apply(); else restore();
-		paint();
-	});
+	function backToDsh() {
+		const d = pdoc();
+		if (!d) return;
+		suppress = true; // 防止自动全屏把"切回"吞回去；若 toggle 未生效，外框保持恢复态供用户手动导航
+		const entryFound = clickActivePanelEntry(d); // 先不恢复也试试（有些布局恢复后入口会重渲染）
+		restore();
+		setTimeout(() => {
+			if (!entryFound) { try { clickActivePanelEntry(d); } catch { } }
+			setTimeout(() => { // 兜底：若还停在创作视图，恢复后入口应已重渲染，再点一次
+				if (visible()) { try { clickActivePanelEntry(d); } catch { } }
+			}, 700);
+		}, 80);
+	}
+
+	const st = document.createElement("style");
+	st.textContent = ".back-dsh{margin-top:8px;padding:5px 10px;font-size:12px;border-radius:8px;border:1px solid rgba(148,180,255,.4);background:rgba(94,140,255,.16);color:#dfe7ff;cursor:pointer}.back-dsh:hover{background:rgba(94,140,255,.3)}";
+	document.head.appendChild(st);
+	const back = document.getElementById("backToDshBtn");
+	if (back) back.addEventListener("click", backToDsh);
+
 	window.addEventListener("pagehide", restore);
-	paint(); apply(); watch();
-	window.Immersive = { isOn: () => enabled, frames: () => saved.size, refresh: () => { restore(); apply(); } };
+	apply(); watch();
+	window.Immersive = { isOn: () => enabled, frames: () => saved.size, back: backToDsh, refresh: () => { restore(); apply(); } };
 })();
