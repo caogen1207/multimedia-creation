@@ -50,6 +50,7 @@
     "lib/maintenance.js",
     "ui/studio.html",
     "ui/studio-config.json",
+    "ui/tela-director/**/*",
     "bin/*.mjs",
     "scripts/prepare.mjs",
     "AGENT.md",
