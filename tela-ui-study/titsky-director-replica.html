@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Tela-H3-Director 界面复刻（1:1）</title>
+<style>
+  :root{
+    --bg:#0b0b0b; --chrome:#232323; --panel:#161616; --panel2:#1a1a1a;
+    --line:#2a2a2a; --line2:#333; --txt:#d6d6d6; --dim:#8a8a8a; --dim2:#666;
+    --blue:#2f7bff; --teal:#18b39a; --green:#2fae6e; --red:#c0392b;
+    --yellow:#d8b62a; --purple:#8a6ad8; --orange:#c87a3a; --sky:#3aa0d8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#000;color:var(--txt);
+    font:12px/1.45 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  #stage{position:relative;width:1280px;height:720px;background:var(--bg);
+    overflow:hidden;transform-origin:0 0}
+  .abs{position:absolute}
+  .row{display:flex;align-items:center}
+  .col{display:flex;flex-direction:column}
+  .grow{flex:1}
+  .dim{color:var(--dim)} .dim2{color:var(--dim2)}
+  .btn{background:#232323;border:1px solid var(--line2);border-radius:3px;
+    color:var(--txt);padding:2px 8px;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:#2c2c2c}
+  .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.blue:hover{background:#4a8dff}
+  .chip{border:1px solid var(--line2);border-radius:3px;padding:1px 8px;
+    background:#1d1d1d;cursor:pointer;white-space:nowrap}
+  .chip.on{background:#2b2b2b;border-color:#4a4a4a;color:#fff}
+  .panel{position:absolute;background:var(--panel);border:1px solid var(--line);
+    border-radius:4px;overflow:hidden}
+  .phead{display:flex;align-items:center;gap:6px;height:26px;padding:0 8px;
+    border-bottom:1px solid var(--line);background:var(--panel2);font-weight:600}
+  .phead .t{font-size:12px}
+  .phead .n{color:var(--dim2);font-weight:400;font-size:11px}
+  .phead .sp{flex:1}
+  .phead .ic{color:var(--dim);cursor:pointer;font-size:12px}
+  .phead .ic:hover{color:#fff}
+
+  /* ===== 浏览器条（视频里连浏览器框一起录进去了，照搬） ===== */
+  #browser{left:0;top:0;width:1280px;height:30px;background:var(--chrome);
+    display:flex;align-items:center;gap:10px;padding:0 10px;color:#bbb}
+  #browser .nav{color:#999;font-size:14px;cursor:pointer}
+  #urlbar{flex:0 0 250px;height:20px;background:#1a1a1a;border-radius:10px;
+    display:flex;align-items:center;gap:6px;padding:0 10px;color:#ccc;font-size:11px}
+  #browser .ext{color:#999;font-size:13px;cursor:pointer}
+  #chatbtn{display:flex;align-items:center;gap:4px;background:#2d2d2d;
+    border-radius:4px;padding:2px 8px;color:#ddd}
+
+  /* ===== 左侧功能栏 ===== */
+  #rail{left:0;top:30px;width:30px;height:690px;background:#141414;
+    border-right:1px solid var(--line);display:flex;flex-direction:column;
+    align-items:center;padding-top:6px;gap:2px}
+  #rail .back{color:#999;font-size:14px;margin-bottom:6px;cursor:pointer}
+  .ritem{width:28px;padding:5px 0;display:flex;flex-direction:column;
+    align-items:center;gap:2px;color:var(--dim);cursor:pointer;border-radius:3px}
+  .ritem:hover{background:#1f1f1f;color:#ccc}
+  .ritem.on{background:#242424;color:#fff}
+  .ritem .g{font-size:13px;line-height:1}
+  .ritem .l{font-size:9px;transform:scale(.9);white-space:nowrap}
+  #rail .sp{flex:1}
+  #resbox{width:28px;font-size:8px;color:var(--dim2);text-align:center;
+    line-height:1.3;padding:4px 0}
+  #runbadge{width:26px;height:22px;background:#222;border:1px solid var(--line2);
+    border-radius:3px;color:#fff;font-size:10px;display:flex;align-items:center;
+    justify-content:center;margin:4px 0}
+
+  /* ===== 左侧素材面板 ===== */
+  #left{left:32px;top:76px;width:268px;height:382px}
+  #filters{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line);
+    align-items:center;flex-wrap:wrap}
+  #counts{padding:4px 8px;color:var(--dim);font-size:11px;
+    border-bottom:1px solid var(--line);display:flex}
+  #cards{padding:8px;display:flex;gap:6px}
+  .card{width:82px;border:1px solid var(--line2);border-radius:3px;
+    background:#111;overflow:hidden;position:relative}
+  .card img{width:100%;height:52px;object-fit:cover;display:block}
+  .card .no{position:absolute;left:3px;top:3px;background:#000a;color:#fff;
+    font-size:10px;padding:0 4px;border-radius:2px}
+  .card .nm{display:flex;align-items:center;padding:2px 4px;font-size:11px}
+  .card .nm .x{margin-left:auto;color:var(--dim2);cursor:pointer}
+  .card .nm .x:hover{color:#fff}
+  #addcard{margin:2px 8px 6px;width:86px;height:64px;border:1px dashed var(--line2);
+    border-radius:3px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;color:var(--dim);gap:2px;cursor:pointer}
+  #addcard:hover{border-color:#555;color:#bbb}
+  #vidrow{display:flex;padding:4px 8px;color:var(--dim);font-size:11px;
+    border-top:1px solid var(--line)}
+  .addrow{margin:0 8px 6px;height:30px;border:1px dashed var(--line2);
+    border-radius:3px;display:flex;align-items:center;justify-content:center;
+    color:var(--dim);cursor:pointer;font-size:11px}
+  .addrow:hover{border-color:#555;color:#bbb}
+
+  /* ===== 中栏 ===== */
+  #midtop{left:308px;top:76px;width:620px;height:24px;display:flex;
+    align-items:center;gap:8px;padding:0 4px}
+  #midtop .ttl{font-weight:600}
+  #controls{left:308px;top:104px;width:620px;height:26px;display:flex;
+    align-items:center;gap:6px}
+  #spin{display:flex;flex-direction:column;line-height:.8;color:var(--dim);
+    font-size:9px;cursor:pointer}
+  select{background:#232323;color:var(--txt);border:1px solid var(--line2);
+    border-radius:3px;padding:2px 4px;font-size:11px}
+  #inspector{left:308px;top:134px;width:620px;height:22px;display:flex;
+    align-items:center;gap:8px;color:var(--dim)}
+  #inspector .ttl{color:var(--txt);font-weight:600}
+  #resline{left:308px;top:156px;width:620px;display:flex;color:var(--dim);
+    font-size:11px;padding:0 2px}
+  #preview{left:308px;top:172px;width:620px;height:330px;background:#000;
+    border:1px solid var(--line);border-radius:3px;display:flex;
+    align-items:center;justify-content:center;overflow:hidden}
+  #preview img{width:100%;height:100%;object-fit:contain}
+  #prevfoot{left:308px;top:506px;width:620px;display:flex;color:var(--dim);
+    font-size:11px;padding:0 2px}
+
+  /* ===== 时间线面板 ===== */
+  #timeline{left:32px;top:534px;width:896px;height:180px}
+  #tlhead{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;
+    border-bottom:1px solid var(--line);background:var(--panel2);font-size:11px}
+  #tlhead .ttl{font-weight:600;font-size:12px}
+  #ruler{position:relative;height:20px;border-bottom:1px solid var(--line);
+    background:#141414}
+  .tick{position:absolute;top:0;height:100%;border-left:1px solid #333;
+    color:var(--dim2);font-size:9px;padding:2px 0 0 3px}
+  #rtools{position:absolute;right:6px;top:2px;display:flex;gap:4px}
+  #rtools .btn{padding:0 6px;font-size:11px}
+  #tracks{position:relative;height:136px;background:#101010}
+  #tracks img{position:absolute;left:0;top:0;width:898px;height:178px}
+  #playhead{position:absolute;left:459px;top:0;width:2px;height:100%;
+    background:var(--blue);z-index:5}
+  #playhead::before{content:"";position:absolute;top:-1px;left:-4px;
+    border:5px solid transparent;border-top:6px solid var(--blue)}
+  #hscroll{position:absolute;left:0;bottom:0;width:100%;height:8px;background:#161616}
+  #hscroll div{position:absolute;left:2px;top:2px;height:4px;width:60%;
+    background:#3a3a3a;border-radius:2px}
+
+  /* ===== 右栏 ===== */
+  #righttop{left:936px;top:76px;width:336px;height:24px;display:flex;
+    align-items:center;gap:2px}
+  .rtab{padding:2px 8px;border:1px solid transparent;border-radius:3px;
+    color:var(--dim);cursor:pointer;white-space:nowrap}
+  .rtab.on{background:#242424;border-color:var(--line2);color:#fff}
+  #script{left:936px;top:102px;width:336px;height:356px}
+  #scriptbody{height:330px;overflow:hidden;padding:8px 10px;font-size:11px;
+    line-height:1.55;color:#c9c9c9;white-space:pre-wrap}
+  #scriptfoot{display:flex;align-items:center;height:26px;padding:0 8px;
+    border-top:1px solid var(--line);background:var(--panel2);font-size:11px;
+    color:var(--dim)}
+  #scriptfoot .ok{color:var(--green);margin-left:auto}
+  #tags{left:936px;top:466px;width:336px;height:248px}
+  #tagrows{padding:8px;display:flex;flex-direction:column;gap:6px}
+  .tagrow{display:flex;gap:6px;flex-wrap:wrap}
+  .tag{border-radius:3px;padding:2px 8px;font-size:11px;border:1px solid;
+    cursor:pointer;white-space:nowrap}
+  .tag.teal{color:#39d6c0;border-color:#18b39a;background:#12332e}
+  .tag.teal.on{background:#18b39a;color:#04211d}
+  .tag.sky{color:#6cc4ef;border-color:#3aa0d8;background:#122733}
+  .tag.yellow{color:#e8ce5a;border-color:#d8b62a;background:#332c12}
+  .tag.green{color:#5fd39a;border-color:#2fae6e;background:#12331f}
+  .tag.purple{color:#b39ae8;border-color:#8a6ad8;background:#241a33}
+  .tag.orange{color:#e8a56c;border-color:#c87a3a;background:#332212}
+  .tag .x{margin-left:6px;opacity:.7}
+
+  /* ===== 系统设置弹窗 ===== */
+  #modalMask{left:0;top:0;width:1280px;height:720px;background:#000a;
+    display:none;z-index:50}
+  #modal{left:250px;top:60px;width:780px;height:600px;background:#181818;
+    border:1px solid #333;border-radius:6px;display:flex;flex-direction:column;
+    box-shadow:0 10px 40px #000c}
+  #mhead{display:flex;align-items:center;height:34px;padding:0 12px;
+    border-bottom:1px solid var(--line);font-weight:600}
+  #mtabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  #mbody{flex:1;overflow:auto;padding:10px 12px}
+  #mfoot{display:flex;align-items:center;gap:8px;padding:8px 12px;
+    border-top:1px solid var(--line);background:var(--panel2)}
+  #mfoot .path{color:var(--dim);font-size:11px;margin-right:auto}
+  .msec{border:1px solid var(--line);border-radius:4px;margin-bottom:8px;
+    background:#141414}
+  .msec .h{padding:6px 10px;font-weight:600;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:6px}
+  .msec .b{padding:8px 10px}
+  .dep{background:#101010;border:1px solid var(--line);border-radius:3px;
+    padding:6px 8px;margin-bottom:6px;font-size:11px}
+  .dep .t{color:#fff;font-weight:600}
+  .dep .d{color:var(--dim);word-break:break-all}
+  .mrow{display:flex;align-items:center;gap:8px;padding:5px 0;
+    border-bottom:1px solid #222;font-size:11px}
+  .mrow:last-child{border-bottom:none}
+  .mrow .tri{color:var(--dim);cursor:pointer}
+  .mrow .nm{font-weight:600}
+  .badge{border-radius:2px;padding:0 5px;font-size:10px;border:1px solid}
+  .badge.req{color:#e88;border-color:#a55;background:#2a1515}
+  .badge.opt{color:#8be;border-color:#369;background:#12202a}
+  .badge.ok{color:#6d6;border-color:#393;background:#122a12}
+  .mrow .file{margin-left:auto;color:var(--dim);font-size:10px;max-width:340px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .field{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px}
+  .field label{color:var(--dim);white-space:nowrap}
+  .field input,.field select{flex:1;background:#101010;border:1px solid var(--line2);
+    border-radius:3px;color:var(--txt);padding:3px 6px;font-size:11px}
+  input[type=range]{flex:1;accent-color:var(--blue)}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 浏览器外框 -->
+  <div id="browser" class="abs">
+    <span class="nav">←</span><span class="nav">→</span><span class="nav">⟳</span><span class="nav">⌂</span>
+    <div id="urlbar">🔒 127.0.0.1:8765</div>
+    <div class="grow"></div>
+    <span class="ext">🗔</span><span class="ext">☆</span><span class="ext" style="color:#5a5">🛡</span>
+    <span class="ext">💚</span><span class="ext">⬡</span><span class="ext">♻</span>
+    <span class="ext">🧩</span><span class="ext">♪</span><span class="ext">☆</span>
+    <span class="ext">👤</span>
+    <div id="chatbtn"><span style="color:#7ab">◪</span> 聊天</div>
+  </div>
+
+  <!-- 左侧功能栏 -->
+  <div id="rail" class="abs">
+    <div class="back">←</div>
+    <div class="ritem on"><span class="g">▷</span><span class="l">运行与导演</span></div>
+    <div class="ritem"><span class="g">☰</span><span class="l">时间轴</span></div>
+    <div class="ritem"><span class="g">⊞</span><span class="l">媒体库</span></div>
+    <div class="ritem"><span class="g">🏷</span><span class="l">快捷标签</span></div>
+    <div class="ritem"><span class="g">▣</span><span class="l">文案台</span></div>
+    <div class="ritem"><span class="g">🖥</span><span class="l">预览</span></div>
+    <div class="sp"></div>
+    <div id="resbox">GPU 1.0/2<br>VRAM 13.2/6<br>CPU 12%</div>
+    <div id="runbadge">运行</div>
+    <div class="ritem"><span class="g">🗎</span><span class="l">新工程</span></div>
+    <div class="ritem"><span class="g">🗿</span><span class="l">开工程</span></div>
+    <div class="ritem"><span class="g">↺</span><span class="l">恢复</span></div>
+    <div class="ritem"><span class="g">✳</span><span class="l">设置</span></div>
+  </div>
+
+  <!-- 左侧素材面板 -->
+  <div id="left" class="panel">
+    <div class="phead"><span>⊞</span><span class="t">媒体库</span><span class="n">段 84</span>
+      <span class="sp"></span><span class="ic">—</span></div>
+    <div id="filters">
+      <span class="chip on">全部</span><span class="chip">图片</span>
+      <span class="chip">视频</span><span class="chip">音频</span>
+      <span class="dim" style="font-size:10px;margin-left:4px">段 3/9 · 视频 0/3 · 音频 0/3</span>
+    </div>
+    <div id="counts"><span>参考图片 · 本段用 3</span><span class="grow"></span><span>最多 9 张</span></div>
+    <div id="cards">
+      <img src="hd/cards_row.png" alt="" style="width:252px;height:66px;object-fit:cover;border:1px solid var(--line2);border-radius:3px">
+    </div>
+    <div id="addcard"><span>＋ 添加图片</span><span class="dim2">(3/9)</span></div>
+    <div id="vidrow"><span>参考视频 · 本段用 0</span><span class="grow"></span><span>最多 3 个</span></div>
+    <div class="addrow">＋ 添加视频 (0/3)</div>
+    <div class="addrow">＋ 生成视频 (0/3)</div>
+  </div>
+
+  <!-- 中栏 -->
+  <div id="midtop" class="abs">
+    <span class="ttl">▷ 运行与导演</span><span class="dim">镜头：二采</span>
+    <span class="grow"></span><span class="dim" style="cursor:pointer">≡ 日志</span><span class="dim" style="cursor:pointer">—</span>
+  </div>
+  <div id="controls" class="abs">
+    <div id="spin">▴<span style="color:#555">1</span>▾</div>
+    <button class="btn blue">▶ 运行</button>
+    <select><option>一采</option><option>二采</option></select>
+    <button class="btn">⊕ 当前段开始</button>
+    <select><option>向右</option><option>向左</option></select>
+    <span class="grow"></span>
+    <button class="btn">⇧ 导出</button>
+    <button class="btn">⊞ 合并导出</button>
+  </div>
+  <div id="inspector" class="abs">
+    <span class="ttl">⊞ 检视器</span><span>段 84 · 时长轴：2采 · 帧 707</span>
+    <span class="grow"></span><span style="cursor:pointer;color:#bbb">▶ 逐立预览</span><span class="dim">☀</span><span class="dim">—</span>
+  </div>
+  <div id="resline" class="abs"><span>分辨率：1920×1088</span><span class="grow"></span><span>步数：0/6</span></div>
+  <div id="preview" class="abs"><img src="hd/prev_frame.png" alt="预览画面"></div>
+  <div id="prevfoot" class="abs"><span>上步：0.00s · 总计：0.00s</span></div>
+
+  <!-- 时间线 -->
+  <div id="timeline" class="panel">
+    <div id="tlhead">
+      <span class="ttl">≡ 时间轴控制器</span>
+      <span class="chip on" style="font-size:10px">清理 ▾</span>
+      <span class="chip" style="font-size:10px">1采</span><span class="chip" style="font-size:10px">2采</span>
+      <span class="dim">段 4/5</span><span class="dim">时长: 00:42.00</span>
+      <span class="dim">帧 707</span><span class="dim">⨯ 29.47%</span>
+      <span class="grow"></span><span class="dim">上步: 0.00s · 总计: 0.00s</span>
+    </div>
+    <div id="ruler">
+      <span class="tick" style="left:0%">00:00</span><span class="tick" style="left:10%">00:05</span>
+      <span class="tick" style="left:20%">00:10</span><span class="tick" style="left:30%">00:15</span>
+      <span class="tick" style="left:40%">00:20</span><span class="tick" style="left:50%">00:25</span>
+      <span class="tick" style="left:60%">00:30</span><span class="tick" style="left:70%">00:35</span>
+      <span class="tick" style="left:80%">00:40</span><span class="tick" style="left:90%">00:45</span>
+      <span class="tick" style="left:97%">00:50</span>
+      <div id="rtools"><button class="btn">🗀</button><button class="btn">＋</button><button class="btn">🗑</button></div>
+    </div>
+    <div id="tracks">
+      <img src="hd/tl_tracks.png" alt="时间线片段与波形">
+      <div id="playhead"></div>
+    </div>
+    <div id="hscroll"><div></div></div>
+  </div>
+
+  <!-- 右栏 -->
+  <div id="righttop" class="abs">
+    <span class="rtab on">文案台</span><span class="rtab">我的</span>
+    <span class="rtab">AI 导演</span><span class="rtab">备份</span>
+    <span class="rtab">副本</span>
+    <span class="grow"></span><span class="dim" style="padding-right:6px">☀</span><span class="dim">—</span>
+  </div>
+  <div id="script" class="panel">
+    <div class="phead"><span class="t">subject_definitions:</span></div>
+    <div id="scriptbody">&lt;男主&gt;：来自&lt;Picture 1&gt;，身着深色战术夹克与黑色战术背心，黑色作战靴，短发，神情冷峻，右手腕与手头包裹着半透明发光的幽蓝色能量力场。
+
+&lt;场景 2&gt;：来自&lt;Picture 2&gt;，赛博朋克风格地下酒吧内部，木质吧台、高脚凳、红蓝霓虹灯牌、烟雾缭绕、昏暗暖调灯箱。
+
+&lt;Picture 3&gt;包含3个角色，分别为：
+&lt;角色 A&gt;：穿黑色皮衣，面部有疤痕，神情凶狠；
+&lt;角色 B&gt;：穿红色机械义体，右手握拳，姿态充满攻击性；
+&lt;角色 C&gt;：穿黑色风衣，身材高大，面容冷峻。
+
+summary:
+[reference_generation] 冷色调电影质感，24fps，手持镜头微晃动，浅景深霓虹光斑与暗部颗粒感，高动态范围，酒吧氛围光效。
+
+[0-84帧] 画面从暗处切入，男主站在酒吧门口，霓虹灯光映在他的脸上，他缓缓抬头，右手腕的幽蓝色能量力场闪烁了一下。镜头缓慢推进，营造紧张氛围。
+
+[84-149帧] 男主走进酒吧，环顾四周，吧台后的酒保在擦杯子，几个客人在角落里交谈。男主的目光扫过全场，最后停在角落的一个卡座。
+
+[149-192帧] 男主走向卡座，角色A站起身，两人对视，气氛剑拔弩张。角色B从阴影中走出，挡在男主面前，红色机械义体反射着霓虹灯光。</div>
+    <div id="scriptfoot"><span>字数: 1116</span><span>备份</span>
+      <span class="ok">✓ 已保存 14:23:46</span><span style="margin-left:8px;color:var(--dim)">✓ 运行正常</span></div>
+  </div>
+  <div id="tags" class="panel">
+    <div class="phead"><span>🏷</span><span class="t">快捷标签库</span><span class="n">段 84</span>
+      <span class="sp"></span><span class="ic">☀</span><span class="ic">—</span></div>
+    <div id="tagrows">
+      <div class="tagrow">
+        <span class="tag teal on">全部</span><span class="tag sky">媒体引用</span>
+        <span class="tag yellow">角色/实体</span><span class="tag green">对白/台词</span>
+        <span class="tag purple">画面风格</span><span class="tag orange">动作/镜头</span>
+      </div>
+      <div class="tagrow">
+        <span class="tag yellow">&lt;角色A&gt;<span class="x">×</span></span>
+        <span class="tag yellow">&lt;场景A&gt;<span class="x">×</span></span>
+        <span class="tag teal">&lt;d&gt;对白/台词&lt;/d&gt;<span class="x">×</span></span>
+      </div>
+      <div class="tagrow">
+        <span class="tag purple">35mm胶片感<span class="x">×</span></span>
+        <span class="tag green">赛博朋克<span class="x">×</span></span>
+        <span class="tag orange">&lt;推镜A&gt;<span class="x">×</span></span>
+        <span class="tag orange">慢动作特写<span class="x">×</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 系统设置弹窗（点左栏 ✳ 打开） -->
+  <div id="modalMask" class="abs">
+    <div id="modal" class="abs">
+      <div id="mhead">⚙ 系统设置<span class="grow"></span><span class="dim" style="cursor:pointer" onclick="document.getElementById('modalMask').style.display='none'">✕</span></div>
+      <div id="mtabs">
+        <span class="chip on">路径与模型</span><span class="chip">一采参数</span>
+        <span class="chip">二采参数</span><span class="chip">扩展与 CLI</span>
+      </div>
+      <div id="mbody">
+        <div class="msec"><div class="h">🩺 一、运行环境与依赖</div><div class="b">
+          <div class="dep"><div class="t">✔ FFmpeg / FFprobe 环境检测</div>
+            <div class="d">ffmpeg version 2023-06-11-git-09621fd7d9-full_build-www.gyan.dev Copyright (c) 2000-2023 the FFmpeg developers</div></div>
+          <div class="dep"><div class="t">✔ Python 核心依赖库</div>
+            <div class="d">Python 3.12.9 · 已装齐：fastapi, uvicorn, pydantic, numpy, Pillow</div></div>
+          <div class="dep"><div class="t">✔ 本地 AI 推理引擎 (llama-server · 备用)</div>
+            <div class="d">已检测到并配置：E:/AI/运行与导演/TELA-H3-Director/bin/llama/llama-server.exe（当前未启用 → 由云端 API 接管）</div></div>
+        </div></div>
+        <div class="msec"><div class="h">📦 二、H3 模型包与组件检测（已找到=绿，缺失=红）</div><div class="b">
+          <div class="field"><label>模型根目录</label><input value="D:/Comfy-Desktop/ComfyUI-Shared/models"><button class="btn">检测</button><button class="btn">选择目录</button></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">DiT 主模型</span><span class="badge req">必需 · Pruned 推荐</span><span class="file">minimax_h3_singularity_ref2va_pruned_v1.1_int8.safetensors (15.2 GB)</span></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">文本编码器 Qwen3-VL 32B</span><span class="badge ok">已找到</span><span class="file">qwen3vl_32b_minimax_h3_ultra_uncensored_heretic_int4_convrot.safetensors</span></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">Video VAE 编解码</span><span class="badge ok">已找到</span><span class="file">minimax_h3_video_vae_fp16.safetensors ｜ minimax_h3_video...</span></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">Audio VAE 编解码</span><span class="badge ok">已找到</span><span class="file">minimax_h3_audio_vae_fp16.safetensors (577.2 MB)</span></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">一采/首尾帧 LoRA</span><span class="badge opt">推荐 · 可选</span><span class="file">pika_h3_first_ref2va_v1_bf16.safetensors (1.82 GB)</span></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">二采 3D 潜空间放大器</span><span class="badge opt">可选</span><span class="file">minimax_h3_latent_upscaler_3d_bf16.safetensors (658.6 MB)</span></div>
+          <div class="mrow"><span class="tri">▸</span><span class="nm">3D 运镜控制 LoRA (TAH3)</span><span class="badge opt">可选 · 9.3MB</span><span class="file">运镜 LoRA（纯 PyTorch 环境已装 · 无需下载 ~140MB）</span></div>
+        </div></div>
+        <div style="text-align:right"><button class="btn blue">⚡ 一键安装缺失</button></div>
+      </div>
+      <div id="mfoot"><span class="path">模型根目录: D:/Comfy-Desktop/ComfyUI-Shared/models</span>
+        <button class="btn">查看 CLI 命令</button><button class="btn">保存</button>
+        <button class="btn" style="background:#fff;color:#000;border-color:#fff">保存并关闭</button>
+        <button class="btn">应用</button></div>
+    </div>
+  </div>
+
+</div>
+<script>
+  // 自适应窗口缩放，保持 1280×720 比例
+  function fit(){
+    var s=Math.min(innerWidth/1280, innerHeight/720);
+    var st=document.getElementById('stage');
+    st.style.transform='scale('+s+')';
+    st.style.marginLeft=((innerWidth-1280*s)/2)+'px';
+    st.style.marginTop=((innerHeight-720*s)/2)+'px';
+  }
+  addEventListener('resize',fit);fit();
+  // 左栏 ✳ 设置 → 打开系统设置弹窗
+  document.querySelectorAll('#rail .ritem').forEach(function(el){
+    if(el.textContent.indexOf('设置')>=0){
+      el.onclick=function(){document.getElementById('modalMask').style.display='block';};
+    }
+  });
+</script>
+</body>
+</html>
