@@ -105,17 +105,20 @@
 		guttersOf().forEach((g) => g.remove());
 		const ext = !!S.tlExt;
 		for (const t of TRACKS) {
-			if (ext && (t.id === "tl" || t.id === "right")) continue; // 拉长模式下这两条边界由网格接管，拖拽条不占格
 			const target = document.querySelector(t.target);
 			const host = target && target.parentElement; // 真实父容器，不靠猜
 			if (!target || !host) continue;
 			const g = document.createElement("div");
 			g.className = "pw-gut " + (t.axis === "w" ? "pw-gut-v" : "pw-gut-h");
 			g.dataset.track = t.id;
-			// 拖拽条放在被调面板与邻居的边界上：target 不是组内第一个 → 放它前面；是第一个 → 放它后面
-			const sibs = [...host.children].filter((c) => !c.classList.contains("pw-gut"));
-			if (sibs.indexOf(target) > 0) host.insertBefore(g, target);
-			else host.insertBefore(g, target.nextSibling);
+			if (ext && (t.id === "tl" || t.id === "right")) {
+				const m = document.querySelector(".main"); if (m) m.appendChild(g); // 拉长模式：绝对定位在边界上（不占网格格），坐标由 layoutExtTracks 跟随
+			} else {
+				// 拖拽条放在被调面板与邻居的边界上：target 不是组内第一个 → 放它前面；是第一个 → 放它后面
+				const sibs = [...host.children].filter((c) => !c.classList.contains("pw-gut"));
+				if (sibs.indexOf(target) > 0) host.insertBefore(g, target);
+				else host.insertBefore(g, target.nextSibling);
+			}
 			g.addEventListener("pointerdown", (e) => startTrackDrag(t, g, e));
 		}
 		const bottom = document.querySelector(".bottomrow"); // 时间轴右边框专属线（永远贴在时间轴区右缘）
@@ -164,6 +167,11 @@
 		const tlPx = Math.max(60, Math.min((typeof S.tracks.tl === "number" ? S.tracks.tl : 0.25) * mh, 0.62 * mh));
 		main.style.gridTemplateColumns = "1fr " + Math.round(rightPx) + "px";
 		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
+		// 绝对定位的两根拖拽线跟随边界：竖线只跨上排（文案台|监视器边界），横线贴在时间轴上缘
+		const gR = document.querySelector('.pw-gut[data-track="right"]');
+		if (gR) { gR.style.position = "absolute"; gR.style.margin = "0"; gR.style.width = "7px"; gR.style.height = "auto"; gR.style.top = "0"; gR.style.bottom = tlPx + "px"; gR.style.left = "auto"; gR.style.right = (rightPx - 3) + "px"; }
+		const gT = document.querySelector('.pw-gut[data-track="tl"]');
+		if (gT) { gT.style.position = "absolute"; gT.style.margin = "0"; gT.style.height = "7px"; gT.style.width = "100%"; gT.style.left = "0"; gT.style.right = "0"; gT.style.top = "auto"; gT.style.bottom = (tlPx - 3) + "px"; }
 	}
 	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
 	function applyTrack(t) {
@@ -182,13 +190,21 @@
 		const target = document.querySelector(t.target);
 		const host = target && target.parentElement;
 		if (!target || !host) return;
+		const extMode = !!S.tlExt && (t.id === "tl" || t.id === "right"); // 拉长模式下这两根线改网格轨道而不是改面板
 		const move = (ev) => {
 			const hr = host.getBoundingClientRect();
 			const raw = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
-			let px = t.axis === "w" ? raw : raw; // gutter 紧贴 target 前：直接按指针到容器边缘算 target 尺寸
-			if (t.axis === "h" && t.id === "tl") px = hr.bottom - ev.clientY; // 时间轴轨道：target 在容器尾端，从底部反算
+			let px = raw;
+			if (t.axis === "h" && t.id === "tl") px = hr.bottom - ev.clientY; // 时间轴轨道：从底部反算
 			if (t.axis === "h" && t.id === "tags") px = hr.bottom - ev.clientY; // 标签库在右列尾端，同样反算
 			px = Math.max(t.min, Math.min(px, t.maxRatio * hostSize(host, t.axis)));
+			if (extMode) {
+				const m = document.querySelector(".main");
+				if (t.id === "right") m.style.gridTemplateColumns = "1fr " + Math.round(px) + "px";
+				else m.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(px) + "px";
+				layoutExtTracks(); // 网格轨道与两根绝对定位拖拽线一起跟随
+				return;
+			}
 			target.style.flex = "0 0 auto";
 			if (t.axis === "w") target.style.width = px + "px"; else target.style.height = px + "px";
 		};
