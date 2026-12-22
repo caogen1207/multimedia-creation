@@ -95,3 +95,4 @@
 - **2026-12-23** · **沉浸模式 v3（仿 Blueprint 交互）**：进创作视图自动全屏（无按钮）；创作页左上「↩ 切回 DSH」按钮 → 恢复外框两栏并点击侧栏激活面板入口切回原视图（toggle 语义，含 2 层兜底与 suppress 防吞循环，重进创作自动复位）。删顶栏 ⛶ 开关；ui\studio.html 标题区+1 行、顶栏-1 行；ui\panels\immersive.js 重写。纯 UI 刷新即生效；调试后门 localStorage qstudio.immersive=0。
 - **2026-12-23** · **切回 DSH v3.1**：截图反馈切回只恢复了外框、视图没切走（入口 toggle 语义不可靠），且按钮压住副标题。改用官方侧栏「解除固定」panelUnpin 按钮作首选退出动作（entry 内→父级内两级查找，再退回 toggle）；按钮从 brand 内层移到 brand 直接子级（标题右侧同行），样式改 align-self:center。文件：ui\panels\immersive.js、ui\studio.html。纯 UI 刷新生效。
 - **2026-12-23** · **沉浸 v4 加自检诊断**：截图显示左栏未收（右栏 0 宽可能是官方默认，不能作证据）。findFrames 加第二层兜底（从列向上 4 层找网格祖先）；观察器改为「即时修复被冲掉的归零 + 防抖补挂新 frame」；归零后 500ms 实测左列宽度，结果写进切回按钮文案（未生效时显示「全屏未生效」或「全屏被覆盖」，便于小白截图回传）；800ms 周期幂等重扫。文件 ui\panels\immersive.js。纯 UI 刷新生效。
+- **2026-12-23** · **应用户要求回退到 v2 行为**：git checkout b22ac30 恢复 ui\panels\immersive.js 与 ui\studio.html——自动全屏 + 顶栏 ⛶ 开关；撤销 v3/v4 的「切回 DSH」按钮与诊断版查找逻辑（实机反馈全屏不稳）。若日后重做切回交互，从 changelog 本条之前的 d0f1810/f774660/e826bc8 取参考。
