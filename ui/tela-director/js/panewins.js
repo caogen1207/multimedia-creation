@@ -1,0 +1,174 @@
+/* panewins.js — Tela 导演台面板窗系统化（PR 式：调大小 / 折叠 / 换位 / 记忆）2026-12-23
+ * 作用对象（导演台 iframe 内部）：媒体架 #panelMedia · 监视器 #panelRun · 时间轴 #panelTl · 文案台 #panelScript · 标签库 #panelTags
+ * 给每个面板加统一窗标题条（⠿ 把手 + 名称 + ▾ 折叠钮），并在四轨道插拖拽条：
+ *   media(媒体架宽) · right(右列宽) · tl(时间轴区高) · tags(标签库高) —— 拖轨道实时调宽/高，比例记忆；
+ *   ▾ 折叠：面板缩成只剩标题条（宽度列缩成 34px 竖条、高度列缩成 28px 横条，名称竖排），再点展开，轨道一并收紧/还原；
+ *   ⠿ 换位：按住把手拖到同组另一面板的标题条上放手 → 两窗位置互换（本期限同组互换：媒体架↔监视器、文案台↔标签库；跨大区域互换风险高，验证好用后再扩）；
+ *   全部状态存 localStorage["qstudio.pw.tela.v1"]（轨道比例/折叠集合/组内顺序），窗口缩放自适应。
+ * 形态：经典脚本 IIFE，仅暴露 window.PaneWins；不改导演台既有 js。
+ */
+(function () {
+	"use strict";
+	if (window.PaneWins) return;
+	const LS = "qstudio.pw.tela.v1";
+	const NAMES = { panelMedia: "媒体架", panelRun: "监视器·运行", panelTl: "时间轴", panelScript: "文案台", panelTags: "标签库" };
+	const TRACKS = [
+		{ id: "media", host: ".toprow", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
+		{ id: "right", host: ".wrap", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.55 },
+		{ id: "tl", host: ".leftcol", target: ".bottomrow", axis: "h", min: 30, maxRatio: 0.62 },
+		{ id: "tags", host: ".rightcol", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
+	];
+	const $ = (s, r) => (r || document).querySelector(s);
+	let S = { tracks: {}, collapsed: [], slots: {} };
+	try { Object.assign(S, JSON.parse(localStorage.getItem(LS)) || {}); } catch { }
+	const persist = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { } };
+	const collapsed = new Set(S.collapsed || []);
+
+	function panelsIn(hostEl) {
+		return [...hostEl.children].filter((c) => c.id && NAMES[c.id]);
+	}
+	function barFor(p) {
+		if ($(":scope > .pw-bar", p)) return;
+		const bar = document.createElement("div");
+		bar.className = "pw-bar";
+		bar.draggable = true;
+		bar.innerHTML = '<span class="pw-grip" title="按住拖动，可与同组另一面板交换位置">⠿</span><span class="pw-name">' + (NAMES[p.id] || p.id) + '</span><button type="button" class="pw-c" title="折叠 / 展开">' + "▾</button>";
+		p.insertBefore(bar, p.firstChild);
+		$(".pw-c", bar).addEventListener("click", () => toggleCollapse(p));
+		bar.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", p.id); e.dataTransfer.effectAllowed = "move"; });
+		bar.addEventListener("dragover", (e) => { const src = e.dataTransfer ? e.dataTransfer.types.includes("text/plain") : true; if (src && p.parentElement && panelsIn(p.parentElement).length > 1) { e.preventDefault(); bar.classList.add("pw-drop"); } });
+		bar.addEventListener("dragleave", () => bar.classList.remove("pw-drop"));
+		bar.addEventListener("drop", (e) => {
+			e.preventDefault(); bar.classList.remove("pw-drop");
+			const srcId = e.dataTransfer.getData("text/plain"); const src = srcId && document.getElementById(srcId);
+			if (src && src !== p && src.parentElement === p.parentElement) swapPanels(src, p);
+		});
+	}
+	function swapPanels(a, b) {
+		const aNext = a.nextSibling, bNext = b.nextSibling;
+		if (aNext === b) a.parentElement.insertBefore(b, a);
+		else if (bNext === a) b.parentElement.insertBefore(a, b);
+		else { a.parentElement.insertBefore(b, aNext); b.parentElement.insertBefore(a, bNext); }
+		saveSlots(); buildGutters(); persist();
+	}
+	function saveSlots() {
+		for (const t of TRACKS) {
+			const host = $(t.host); if (!host) continue;
+			const list = panelsIn(host);
+			if (list.length > 1) S.slots[t.host] = list.map((p) => p.id);
+		}
+		// 监视器与媒体架同在 toprow；文案台与标签库同在 rightcol——上面循环按轨道 host 记录已覆盖
+	}
+	function applySlots() {
+		for (const [hostSel, order] of Object.entries(S.slots || {})) {
+			const host = $(hostSel); if (!host) continue;
+			for (const id of order) { const el = document.getElementById(id); if (el && el.parentElement === host) host.appendChild(el); }
+		}
+	}
+
+	function axisOf(el) { try { return getComputedStyle(el.parentElement).flexDirection === "column" ? "h" : "w"; } catch { return "w"; } }
+	function trackFor(p) { return TRACKS.find((t) => t.target === "#" + p.id || (p.closest && p.closest(t.target))); }
+	function toggleCollapse(p) {
+		const axis = axisOf(p);
+		if (!collapsed.has(p.id)) {
+			datasetSave(p);
+			const tr = trackFor(p);
+			if (tr) { S.tracks[tr.id + "_prev"] = S.tracks[tr.id] != null ? S.tracks[tr.id] : null; S.tracks[tr.id] = 0; } // 轨道收紧
+			collapsed.add(p.id); p.classList.add("pw-collapsed");
+			if (axis === "w") { p.style.flex = "0 0 auto"; p.style.width = "34px"; p.style.minWidth = "34px"; }
+			else { p.style.flex = "0 0 auto"; p.style.height = "28px"; p.style.minHeight = "28px"; }
+			if (tr) applyTrack(tr);
+		} else {
+			collapsed.delete(p.id); p.classList.remove("pw-collapsed");
+			datasetRestore(p);
+			const tr = trackFor(p);
+			if (tr) { S.tracks[tr.id] = S.tracks[tr.id + "_prev"] != null ? S.tracks[tr.id + "_prev"] : S.tracks[tr.id] || (axis === "w" ? 0.24 : 0.22); delete S.tracks[tr.id + "_prev"]; applyTrack(tr); }
+		}
+		S.collapsed = [...collapsed]; persist();
+	}
+	function datasetSave(p) { p.dataset.ow = p.style.width || ""; p.dataset.oh = p.style.height || ""; p.dataset.of = p.style.flex || ""; }
+	function datasetRestore(p) {
+		p.style.width = p.dataset.ow || ""; p.style.height = p.dataset.oh || ""; p.style.flex = p.dataset.of || "";
+		p.style.minWidth = ""; p.style.minHeight = ""; delete p.dataset.ow; delete p.dataset.oh; delete p.dataset.of;
+	}
+
+	function guttersOf() { return [...document.querySelectorAll(".pw-gut")]; }
+	function buildGutters() {
+		guttersOf().forEach((g) => g.remove());
+		for (const t of TRACKS) {
+			const host = $(t.host), target = $(t.target, host || document);
+			if (!host || !target || target.parentElement !== host) continue;
+			const g = document.createElement("div");
+			g.className = "pw-gut " + (t.axis === "w" ? "pw-gut-v" : "pw-gut-h");
+			g.dataset.track = t.id;
+			host.insertBefore(g, target); // 拖拽条贴在被调面板边界前
+			g.addEventListener("pointerdown", (e) => startTrackDrag(t, g, e));
+		}
+	}
+	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
+	function applyTrack(t) {
+		const host = $(t.host), target = $(t.target, host || document);
+		if (!host || !target) return;
+		const r = S.tracks[t.id];
+		if (typeof r !== "number") return;
+		const px = Math.max(t.min, Math.min(r * hostSize(host, t.axis), t.maxRatio * hostSize(host, t.axis)));
+		target.style.flex = "0 0 auto";
+		if (t.axis === "w") { target.style.width = px + "px"; target.style.minWidth = "0"; }
+		else { target.style.height = px + "px"; target.style.minHeight = "0"; }
+	}
+	function startTrackDrag(t, g, e) {
+		g.setPointerCapture(e.pointerId);
+		const host = $(t.host), target = $(t.target, host);
+		const move = (ev) => {
+			const hr = host.getBoundingClientRect();
+			const raw = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
+			let px = t.axis === "w" ? raw : raw; // gutter 紧贴 target 前：直接按指针到容器边缘算 target 尺寸
+			if (t.axis === "h" && t.id === "tl") px = hr.bottom - ev.clientY; // 时间轴轨道：target 在容器尾端，从底部反算
+			if (t.axis === "h" && t.id === "tags") px = hr.bottom - ev.clientY; // 标签库在右列尾端，同样反算
+			px = Math.max(t.min, Math.min(px, t.maxRatio * hostSize(host, t.axis)));
+			target.style.flex = "0 0 auto";
+			if (t.axis === "w") target.style.width = px + "px"; else target.style.height = px + "px";
+		};
+		const up = () => {
+			g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up);
+			const px = t.axis === "w" ? target.getBoundingClientRect().width : target.getBoundingClientRect().height;
+			S.tracks[t.id] = px / hostSize(host, t.axis);
+			persist();
+		};
+		g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+		e.preventDefault();
+	}
+
+	const css = document.createElement("style");
+	css.textContent = [
+		".pw-bar{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--line,#2a2a33);background:#17171d;font-size:11px;color:#aab3c5;user-select:none}",
+		".pw-grip{cursor:grab;padding:0 4px;opacity:.7}.pw-grip:active{cursor:grabbing}",
+		".pw-name{font-weight:600;letter-spacing:.5px}",
+		".pw-c{margin-left:auto;border:1px solid var(--line,#2a2a33);background:transparent;color:#aab3c5;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px}",
+		".pw-c:hover{border-color:#6c8cff;color:#eaf0ff}",
+		".pw-bar.pw-drop{outline:2px dashed #6c8cff;outline-offset:-2px;background:rgba(108,140,255,.14)}",
+		".pw-collapsed>*:not(.pw-bar){display:none!important}",
+		".pw-collapsed{border:1px solid var(--line,#2a2a33)}",
+		".pw-collapsed .pw-bar{border-bottom:none;padding:6px 4px;justify-content:center}",
+		".pw-collapsed .pw-name{writing-mode:vertical-rl;text-orientation:upright}",
+		".pw-collapsed .pw-c{margin-left:0}",
+		".pw-gut{position:relative;z-index:7;touch-action:none;flex:0 0 7px}",
+		".pw-gut-v{cursor:col-resize;margin:0 -3px}.pw-gut-h{cursor:row-resize;margin:-3px 0}",
+		'.pw-gut::after{content:"";position:absolute;background:#3a3a45;transition:background .12s,width .12s,height .12s}',
+		".pw-gut-v::after{left:3px;top:0;bottom:0;width:1px}.pw-gut-h::after{top:3px;left:0;right:0;height:1px}",
+		".pw-gut:hover::after,.pw-gut:active::after{background:#6c8cff}",
+		".pw-gut-v:hover::after{width:3px;left:2px}.pw-gut-h:hover::after{height:3px;top:2px}",
+	].join("");
+	document.head.appendChild(css);
+
+	const boot = () => {
+		for (const p of Object.keys(NAMES)) { const el = document.getElementById(p); if (el) barFor(el); }
+		applySlots(); buildGutters();
+		for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t);
+		for (const id of collapsed) { const el = document.getElementById(id); if (el) toggleCollapse(el); }
+		window.addEventListener("resize", () => { for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); });
+	};
+	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+
+	window.PaneWins = { TRACKS, swap: swapPanels, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); } };
+})();
