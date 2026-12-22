@@ -119,7 +119,7 @@
 	function buildTlxGutter(bottom) {
 		const g = document.createElement("div");
 		g.className = "pw-gut pw-gut-v pw-gut-tlx";
-		g.title = "往右拖：时间轴横贯底部、标签库收起 · 往左拖：回缩 · 双击也可切换";
+		g.title = "往右拖：时间轴横贯底部（右列文案台变整列，标签库是其内子窗）· 往左拖：回缩 · 双击也可切换";
 		bottom.appendChild(g);
 		g.addEventListener("pointerdown", (e) => {
 			g.setPointerCapture(e.pointerId);
@@ -222,8 +222,7 @@
 		".bottomrow{position:relative}",
 		".main.tl-ext{display:grid;grid-template-columns:1fr 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
 		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;border-left:1px solid var(--line,#2a2a33)}",
-		".main.tl-ext .bottomrow{grid-column:1/3;width:auto}",
-		".main.tl-ext #panelTags{display:none!important}",
+		".main.tl-ext .bottomrow{grid-column:1/3;width:auto}", // 拉长时右列=文案台整窗；标签库仍在其下方作子窗，不隐藏
 	].join("");
 	document.head.appendChild(css);
 
