@@ -76,10 +76,13 @@
 		else if (enabled && saved.size === 0 && visible() && !suppress) apply();
 	}, 800);
 
-	// —— 切回 DSH：恢复外框，再点侧栏当前激活面板入口（官方 toggle 退出面板视图） ——
+	// —— 切回 DSH：优先点官方侧栏的「解除固定」(panelUnpin)——官方明确的退出面板视图动作；再退而求其次 toggle 入口 ——
 	function clickActivePanelEntry(d) {
-		const entry = d.querySelector('[class*="panelEntryActive"]');
+		const entry = d.querySelector('[class*="panelEntryActive"]') || d.querySelector('[class*="panelEntry"]');
 		if (!entry) return false;
+		// 官方面板入口尾部有 panelUnpin（解除固定）按钮：点击即清除 activePanelId，回 conversation 视图
+		const unpin = entry.querySelector('[class*="panelUnpin"]') || (entry.parentElement && entry.parentElement.querySelector('[class*="panelUnpin"]'));
+		if (unpin) { try { unpin.click(); return true; } catch { } }
 		const btnEl = (entry.closest && entry.closest("button")) || (entry.querySelector && entry.querySelector("button")) || entry;
 		try { btnEl.click(); return true; } catch { return false; }
 	}
@@ -98,7 +101,7 @@
 	}
 
 	const st = document.createElement("style");
-	st.textContent = ".back-dsh{margin-top:8px;padding:5px 10px;font-size:12px;border-radius:8px;border:1px solid rgba(148,180,255,.4);background:rgba(94,140,255,.16);color:#dfe7ff;cursor:pointer}.back-dsh:hover{background:rgba(94,140,255,.3)}";
+	st.textContent = ".back-dsh{align-self:center;margin-left:14px;padding:5px 10px;font-size:12px;border-radius:8px;border:1px solid rgba(148,180,255,.4);background:rgba(94,140,255,.16);color:#dfe7ff;cursor:pointer;white-space:nowrap}.back-dsh:hover{background:rgba(94,140,255,.3)}";
 	document.head.appendChild(st);
 	const back = document.getElementById("backToDshBtn");
 	if (back) back.addEventListener("click", backToDsh);
