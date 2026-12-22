@@ -101,7 +101,10 @@
 			const g = document.createElement("div");
 			g.className = "pw-gut " + (t.axis === "w" ? "pw-gut-v" : "pw-gut-h");
 			g.dataset.track = t.id;
-			host.insertBefore(g, target); // 拖拽条贴在被调面板边界前
+			// 拖拽条放在被调面板与邻居的边界上：target 不是组内第一个 → 放它前面；是第一个 → 放它后面
+			const sibs = [...host.children].filter((c) => !c.classList.contains("pw-gut"));
+			if (sibs.indexOf(target) > 0) host.insertBefore(g, target);
+			else host.insertBefore(g, target.nextSibling);
 			g.addEventListener("pointerdown", (e) => startTrackDrag(t, g, e));
 		}
 	}
