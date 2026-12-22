@@ -241,5 +241,5 @@
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-	window.PaneWins = { TRACKS, swap: swapPanels, tlExt: (v) => setTlExt(!!v), refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); } };
+	window.PaneWins = { TRACKS, swap: swapPanels, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); } };
 })();
