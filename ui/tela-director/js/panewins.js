@@ -98,7 +98,9 @@
 	function guttersOf() { return [...document.querySelectorAll(".pw-gut")]; }
 	function buildGutters() {
 		guttersOf().forEach((g) => g.remove());
+		const ext = !!S.tlExt;
 		for (const t of TRACKS) {
+			if (ext && (t.id === "tl" || t.id === "right")) continue; // 拉长模式下这两条边界由网格接管，拖拽条不占格
 			const target = document.querySelector(t.target);
 			const host = target && target.parentElement; // 真实父容器，不靠猜
 			if (!target || !host) continue;
@@ -111,6 +113,52 @@
 			else host.insertBefore(g, target.nextSibling);
 			g.addEventListener("pointerdown", (e) => startTrackDrag(t, g, e));
 		}
+		const bottom = document.querySelector(".bottomrow"); // 时间轴右边框专属线（永远贴在时间轴区右缘）
+		if (bottom) buildTlxGutter(bottom);
+	}
+	function buildTlxGutter(bottom) {
+		const g = document.createElement("div");
+		g.className = "pw-gut pw-gut-v pw-gut-tlx";
+		g.title = "往右拖：时间轴横贯底部、标签库收起 · 往左拖：回缩 · 双击也可切换";
+		bottom.appendChild(g);
+		g.addEventListener("pointerdown", (e) => {
+			g.setPointerCapture(e.pointerId);
+			const sx = e.clientX; let done = false;
+			const move = (ev) => {
+				if (done) return;
+				const dx = ev.clientX - sx;
+				if (dx > 30 && !S.tlExt) { done = true; setTlExt(true); }
+				else if (dx < -30 && S.tlExt) { done = true; setTlExt(false); }
+				else return;
+				g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up);
+			};
+			const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); };
+			g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+			e.preventDefault();
+		});
+		g.addEventListener("dblclick", () => setTlExt(!S.tlExt));
+	}
+	function setTlExt(on) {
+		const main = $(".main"), leftcol = $(".leftcol"), bottom = $(".bottomrow");
+		if (!main || !leftcol || !bottom) return;
+		if (on) {
+			if (bottom.parentElement !== main) main.appendChild(bottom); // 时间轴区升格为主区全宽行
+			main.classList.add("tl-ext"); S.tlExt = true;
+		} else {
+			if (bottom.parentElement !== leftcol) leftcol.appendChild(bottom);
+			main.classList.remove("tl-ext"); main.style.gridTemplateColumns = ""; main.style.gridTemplateRows = "";
+			S.tlExt = false;
+		}
+		layoutExtTracks(); persist(); buildGutters();
+		setTimeout(() => window.dispatchEvent(new Event("resize")), 30); // 提示时间轴画布重排
+	}
+	function layoutExtTracks() {
+		const main = $(".main"); if (!main || !main.classList.contains("tl-ext")) return;
+		const mw = main.getBoundingClientRect().width || 1, mh = main.getBoundingClientRect().height || 1;
+		const rightPx = Math.max(240, Math.min((typeof S.tracks.right === "number" ? S.tracks.right : 0.24) * mw, 0.55 * mw));
+		const tlPx = Math.max(60, Math.min((typeof S.tracks.tl === "number" ? S.tracks.tl : 0.25) * mh, 0.62 * mh));
+		main.style.gridTemplateColumns = "1fr " + Math.round(rightPx) + "px";
+		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
 	}
 	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
 	function applyTrack(t) {
@@ -168,6 +216,14 @@
 		".pw-gut-v::after{left:3px;top:0;bottom:0;width:1px}.pw-gut-h::after{top:3px;left:0;right:0;height:1px}",
 		".pw-gut:hover::after,.pw-gut:active::after{background:#6c8cff}",
 		".pw-gut-v:hover::after{width:3px;left:2px}.pw-gut-h:hover::after{height:3px;top:2px}",
+		".pw-gut-tlx{position:absolute;right:0;top:0;bottom:0;width:7px;flex:none;cursor:ew-resize;z-index:8}",
+		".pw-gut-tlx::after{left:3px;top:0;bottom:0;width:2px;background:#4a5878}",
+		".pw-gut-tlx:hover::after{width:4px;left:2px;background:#6c8cff}",
+		".bottomrow{position:relative}",
+		".main.tl-ext{display:grid;grid-template-columns:1fr 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
+		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;border-left:1px solid var(--line,#2a2a33)}",
+		".main.tl-ext .bottomrow{grid-column:1/3;width:auto}",
+		".main.tl-ext #panelTags{display:none!important}",
 	].join("");
 	document.head.appendChild(css);
 
@@ -175,10 +231,11 @@
 		for (const p of Object.keys(NAMES)) { const el = document.getElementById(p); if (el) barFor(el); }
 		applySlots(); buildGutters();
 		for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t);
+		if (S.tlExt) setTlExt(true);
 		for (const id of collapsed) { const el = document.getElementById(id); if (el) toggleCollapse(el); }
-		window.addEventListener("resize", () => { for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); });
+		window.addEventListener("resize", () => { for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); layoutExtTracks(); });
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-	window.PaneWins = { TRACKS, swap: swapPanels, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); } };
+	window.PaneWins = { TRACKS, swap: swapPanels, tlExt: (v) => setTlExt(!!v), refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); } };
 })();
