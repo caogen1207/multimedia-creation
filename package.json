@@ -32,6 +32,7 @@
   },
   "files": [
     "lib/index.js",
+    "lib/modules/**/*",
     "lib/client.js",
     "lib/types/**/*.d.ts",
     "cordis.patch.yml",
