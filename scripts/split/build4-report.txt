@@ -1,0 +1,73 @@
+common.js 可变块 240 个 / 3867 行；固定文件块 74 个
+COMMON: 91 块 / 1386 行 / 80.3KB
+UPLOAD: 9 块 / 176 行 / 7.3KB
+ASSETS: 5 块 / 1322 行 / 53.8KB
+VID: 135 块 / 983 行 / 48.1KB
+可变块行合计 3867 vs common 3867 ✓
+输出文件语法: OK
+完整性(每块恰好一个文件): [{"s":1755,"cnt":2},{"s":1756,"cnt":2}]
+残留跨页加载期冲突: 无
+审计归位调整 (63):
+  dur (common行22) → COMMON
+  recalc (common行796) → COMMON
+  ORIENT_RATIO (common行27) → COMMON
+  imgOrient (common行29) → COMMON
+  imgMp (common行30) → COMMON
+  imgCustom (common行31) → COMMON
+  customOn (common行70) → COMMON
+  RATIO_SIZES (common行72) → COMMON
+  SIZE_NOTE (common行83) → COMMON
+  rebuildSizeSel (common行95) → COMMON
+  vidPromptMode (common行138) → COMMON
+  VID_MODE_META (common行303) → COMMON
+  vidMode (common行312) → COMMON
+  IMG_MODE_META (common行347) → COMMON
+  IMG_MODEL_PRESETS (common行439) → COMMON
+  imgRefList (common行454) → COMMON
+  imgRefId (common行455) → COMMON
+  canvasPrevRefCount (common行487) → COMMON
+  replaceTarget (common行582) → COMMON
+  renderImgDrop (common行477) → COMMON
+  imgCnId (common行588) → COMMON
+  imgCnName (common行589) → COMMON
+  __toastTimer (common行599) → COMMON
+  api (common行900) → COMMON
+  API (common行898) → COMMON
+  recalcTimeline (common行762) → COMMON
+  studioBusy (common行862) → COMMON
+  __stopFns (common行875) → COMMON
+  loraList (common行920) → COMMON
+  imgPoll (common行1256) → COMMON
+  loadImgBlobUrl (common行1263) → COMMON
+  refImageUrl (common行464) → COMMON
+  frameTarget (common行1493) → UPLOAD
+  frameFile (common行1494) → UPLOAD
+  renderFrameSlot (common行1496) → UPLOAD
+  stopClick (common行878) → COMMON
+  MUS_API (common行1747) → COMMON
+  musPoll (common行1748) → COMMON
+  setImgMode (common行420) → COMMON
+  refreshStatus (common行909) → COMMON
+  loadLoras (common行922) → COMMON
+  showToast (common行600) → COMMON
+  showImage (common行1289) → COMMON
+  renderThumbStrip (common行1267) → COMMON
+  uploadImgRefFile (common行552) → COMMON
+  openImgRefDlg (common行583) → COMMON
+  renderCnPreview (common行590) → COMMON
+  randomSeed (common行748) → COMMON
+  setStudioBusy (common行863) → COMMON
+  armStop (common行876) → COMMON
+  disarmStop (common行877) → COMMON
+  applyShow (common行314) → COMMON
+  setFieldVal (common行402) → COMMON
+  syncFirstRef (common行456) → COMMON
+  refTileHtml (common行468) → COMMON
+  updateImgDropCount (common行457) → COMMON
+  isLibRefId (common行463) → COMMON
+  renderLora (common行940) → COMMON
+  estImage (common行788) → COMMON
+  estVideo (common行770) → COMMON
+  IMG_MODE_VARS (common行447) → COMMON
+  _imgVarStore (common行452) → COMMON
+  _imgVarMode (common行451) → COMMON

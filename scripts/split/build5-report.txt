@@ -1,0 +1,92 @@
+regions 89，抽出 1 块 → 1 个模块文件
+  resolved-config.js: 1 region / 42 行 / 导出 2 个名字 | lib/types/resolved-config.js
+留核心 88 块：
+  固定 24行 \0rolldown/runtime.js  引用外: key<-lib/types/invocations.js [用import.meta/require]
+  否 25行 lib/types/gallery-snapshot.js  引用外: id<-lib/types/presets.js
+  否 30行 node_modules/isexe/windows.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 30行 node_modules/isexe/mode.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 42行 node_modules/isexe/index.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 78行 node_modules/which/which.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 11行 node_modules/path-key/index.js  引用外: key<-lib/types/invocations.js, __commonJSMin<-\0rolldown/runtime.js
+  否 31行 node_modules/cross-spawn/lib/util/resolveCommand.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 20行 node_modules/cross-spawn/lib/util/escape.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 5行 node_modules/shebang-regex/index.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 13行 node_modules/shebang-command/index.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 18行 node_modules/cross-spawn/lib/util/readShebang.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 61行 node_modules/cross-spawn/lib/parse.js  引用外: __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 39行 node_modules/cross-spawn/lib/enoent.js  引用外: __commonJSMin<-\0rolldown/runtime.js, apply<-lib/types/index.js
+  否 66行 lib/types/commands.js  引用外: __toESM<-\0rolldown/runtime.js, __commonJSMin<-\0rolldown/runtime.js, __require<-\0rolldown/runtime.js [用import.meta/require]
+  否 23行 node_modules/semver/internal/constants.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 5行 node_modules/semver/internal/debug.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 79行 node_modules/semver/internal/re.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 12行 node_modules/semver/internal/parse-options.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 19行 node_modules/semver/internal/identifiers.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 173行 node_modules/semver/classes/semver.js  引用外: __commonJSMin<-\0rolldown/runtime.js, id<-lib/types/presets.js
+  否 15行 node_modules/semver/functions/parse.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 10行 node_modules/semver/functions/valid.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 10行 node_modules/semver/functions/clean.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 18行 node_modules/semver/functions/inc.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 28行 node_modules/semver/functions/diff.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/major.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/minor.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/patch.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 10行 node_modules/semver/functions/prerelease.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/compare.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/rcompare.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/compare-loose.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 11行 node_modules/semver/functions/compare-build.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/sort.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/rsort.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/gt.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/lt.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/eq.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/neq.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/gte.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/functions/lte.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 32行 node_modules/semver/functions/cmp.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 32行 node_modules/semver/functions/coerce.js  引用外: __commonJSMin<-\0rolldown/runtime.js, exec<-lib/types/scoring.js
+  否 33行 node_modules/semver/internal/lrucache.js  引用外: __commonJSMin<-\0rolldown/runtime.js, key<-lib/types/invocations.js
+  否 277行 node_modules/semver/classes/range.js  引用外: __commonJSMin<-\0rolldown/runtime.js, id<-lib/types/presets.js
+  否 72行 node_modules/semver/classes/comparator.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 14行 node_modules/semver/functions/satisfies.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/ranges/to-comparators.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 26行 node_modules/semver/ranges/max-satisfying.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 26行 node_modules/semver/ranges/min-satisfying.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 40行 node_modules/semver/ranges/min-version.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 13行 node_modules/semver/ranges/valid.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 53行 node_modules/semver/ranges/outside.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/ranges/gtr.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 7行 node_modules/semver/ranges/ltr.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 11行 node_modules/semver/ranges/intersects.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 30行 node_modules/semver/ranges/simplify.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 99行 node_modules/semver/ranges/subset.js  引用外: __commonJSMin<-\0rolldown/runtime.js
+  否 260行 lib/types/assets.js  引用外: __commonJSMin<-\0rolldown/runtime.js, require_re<-node_modules/semver/internal/re.js, require_constants<-node_modules/semver/internal/constants.js [用import.meta/require]
+  否 11行 lib/types/shared.js
+  否 368行 lib/types/storage.js  引用外: id<-lib/types/presets.js, key<-lib/types/invocations.js, active<-lib/types/shared.js
+  否 414行 lib/types/updates.js  引用外: limit<-lib/types/image-import.js, headers<-lib/types/remote.js, runCommand<-lib/types/commands.js [用import.meta/require]
+  否 25行 lib/types/config.js
+  否 36行 lib/types/invocations.js  引用外: id<-lib/types/presets.js
+  否 367行 lib/types/resources.js  引用外: loraRoots<-lib/types/resolved-config.js, id<-lib/types/presets.js, key<-lib/types/invocations.js
+  否 241行 lib/types/remote-protocol.js  引用外: key<-lib/types/invocations.js, id<-lib/types/presets.js, validId<-lib/types/storage.js
+  否 236行 lib/types/remote.js  引用外: key<-lib/types/invocations.js, requiredFeatures<-lib/types/remote-protocol.js, id<-lib/types/presets.js
+  否 20行 lib/types/worker-upgrade.js
+  否 263行 lib/types/remote-lifecycle.js  引用外: active<-lib/types/shared.js, key<-lib/types/invocations.js
+  否 680行 lib/types/worker.js  引用外: RemoteQueue<-lib/types/remote.js, resolveConfig<-lib/types/resolved-config.js, key<-lib/types/invocations.js [用import.meta/require]
+  否 96行 lib/types/generation-parameters.js  引用外: id<-lib/types/presets.js, output<-lib/types/reroll-tool.js
+  否 127行 lib/types/client/creation-draft.js  引用外: id<-lib/types/presets.js
+  否 278行 lib/types/presets.js  引用外: draftDefaults<-lib/types/client/creation-draft.js, key<-lib/types/invocations.js, exec<-lib/types/scoring.js
+  否 60行 lib/types/image-dns.js  引用外: headers<-lib/types/remote.js
+  否 171行 lib/types/image-import.js  引用外: headers<-lib/types/remote.js
+  否 369行 lib/types/workspace-tools.js  引用外: generationParameters<-lib/types/generation-parameters.js, draftDefaults<-lib/types/client/creation-draft.js, generationPayload$1<-lib/types/client/creation-draft.js
+  否 120行 lib/types/status-tool.js  引用外: id<-lib/types/presets.js, active<-lib/types/shared.js, output<-lib/types/reroll-tool.js
+  否 369行 lib/types/gallery-tool.js  引用外: active<-lib/types/shared.js, id<-lib/types/presets.js, limit<-lib/types/image-import.js
+  否 62行 lib/types/generation-request.js  引用外: key<-lib/types/invocations.js, id<-lib/types/presets.js
+  否 96行 lib/types/batch-tool.js  引用外: active<-lib/types/shared.js, id<-lib/types/presets.js, limit<-lib/types/image-import.js
+  否 17行 lib/types/scoring.js  引用外: id<-lib/types/presets.js [用import.meta/require]
+  否 90行 lib/types/score-tool.js  引用外: output<-lib/types/reroll-tool.js, id<-lib/types/presets.js, resolveConfig<-lib/types/resolved-config.js
+  否 131行 lib/types/reroll-tool.js  引用外: exec<-lib/types/scoring.js, id<-lib/types/presets.js, resolveConfig<-lib/types/resolved-config.js
+  否 122行 lib/types/tools.js  引用外: registerStatusTool<-lib/types/status-tool.js, registerWorkspaceTools<-lib/types/workspace-tools.js, registerGalleryTools<-lib/types/gallery-tool.js
+  否 34行 lib/types/skill.js  引用外: summary<-lib/types/gallery-tool.js [用import.meta/require]
+  否 81行 lib/types/connection-tools.js  引用外: API<-lib/types/shared.js, key<-lib/types/invocations.js, output<-lib/types/reroll-tool.js
+  固定 1291行 lib/types/index.js  引用外: installedPaths<-lib/types/updates.js, limit<-lib/types/image-import.js, Worker<-lib/types/worker.js [用import.meta/require]
+搬出行数 42；核心行数 8242；模块行数合计 42

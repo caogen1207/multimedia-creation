@@ -8,3 +8,8 @@ node_modules/
 *.bak
 *.bak-*
 __pycache__/
+
+# 本地工作区与运行时数据，不进仓库
+workspace/
+config/
+

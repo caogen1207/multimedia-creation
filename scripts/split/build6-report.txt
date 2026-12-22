@@ -1,0 +1,21 @@
+顶层 generic 声明（过滤安全性）: key@lib/types/invocations.js, id@lib/types/presets.js, name@lib/types/index.js
+  候选差一点 lib/types/commands.js (66行) external=require_parse$1<-nm:cross-spawn/lib/parse.js | require_enoent<-nm:cross-spawn/lib/enoent.js
+  候选差一点 lib/types/storage.js (368行) external=active<-lib/types/shared.js
+  候选差一点 lib/types/updates.js (414行) external=limit<-lib/types/image-import.js | runCommand<-lib/types/commands.js | import_semver<-lib/types/assets.js
+  候选差一点 lib/types/resources.js (367行) external=loraRoots<-lib/types/resolved-config.js | resolveConfig<-lib/types/resolved-config.js
+  候选差一点 lib/types/remote-protocol.js (241行) external=validId<-lib/types/storage.js | headers<-lib/types/remote.js | resolveConfig<-lib/types/resolved-config.js
+  候选差一点 lib/types/remote.js (236行) external=requiredFeatures<-lib/types/remote-protocol.js | validId<-lib/types/storage.js | advancedParameters<-lib/types/remote-protocol.js
+  候选差一点 lib/types/remote-lifecycle.js (263行) external=active<-lib/types/shared.js
+  候选差一点 lib/types/generation-parameters.js (96行) external=output<-lib/types/reroll-tool.js
+  候选差一点 lib/types/presets.js (278行) external=draftDefaults<-lib/types/client/creation-draft.js
+  候选差一点 lib/types/status-tool.js (120行) external=active<-lib/types/shared.js
+  候选差一点 lib/types/gallery-tool.js (369行) external=active<-lib/types/shared.js | limit<-lib/types/image-import.js | validId<-lib/types/storage.js
+  候选差一点 lib/types/score-tool.js (90行) external=resolveConfig<-lib/types/resolved-config.js
+  候选差一点 lib/types/connection-tools.js (81行) external=API<-lib/types/shared.js
+regions 89；抽出 60 块 → 5 个模块
+  [抽出] vendor-deps.js: 56 region / 1668 行 / 导出 require_parse$1, require_enoent, require_constants, require_re, require_identifiers, require_semver$1, require_parse, require_valid$1…
+  [抽出] resolved-config.js: 1 region / 42 行 / 导出 resolveConfig, loraRoots
+  [抽出] client_creation-draft.js: 1 region / 127 行 / 导出 draftDefaults, generationPayload$1
+  [抽出] image-import.js: 1 region / 171 行 / 导出 limit
+  [抽出] generation-request.js: 1 region / 62 行 / 导出 validateGeneration, newJobId, generationPayload
+搬出 2070 行；新 index.js 6218 行（原 8283）
