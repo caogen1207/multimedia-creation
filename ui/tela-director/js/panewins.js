@@ -71,10 +71,13 @@
 
 	function axisOf(el) { try { return getComputedStyle(el.parentElement).flexDirection === "column" ? "h" : "w"; } catch { return "w"; } }
 	function trackFor(p) { return TRACKS.find((t) => t.target === "#" + p.id || (p.closest && p.closest(t.target))); }
-	function toggleCollapse(p) {
+	// 折叠时：同组兄弟面板自动 flex:1 填满腾出的空间（官方 .taglib 是固定高度窗，不补位会留大片空白）；展开时还原兄弟原样
+	function siblingsFor(p) { return p.parentElement ? [...p.parentElement.children].filter((c) => c !== p && c.id && NAMES[c.id]) : []; }
+	function applyCollapse(p, on) {
 		const axis = axisOf(p);
-		if (!collapsed.has(p.id)) {
+		if (on) {
 			datasetSave(p);
+			for (const s of siblingsFor(p)) { s.dataset.sf = s.style.flex || ""; s.style.flex = "1 1 auto"; } // 兄弟补位
 			const tr = trackFor(p);
 			if (tr) { S.tracks[tr.id + "_prev"] = S.tracks[tr.id] != null ? S.tracks[tr.id] : null; S.tracks[tr.id] = 0; } // 轨道收紧
 			collapsed.add(p.id); p.classList.add("pw-collapsed");
@@ -84,11 +87,13 @@
 		} else {
 			collapsed.delete(p.id); p.classList.remove("pw-collapsed");
 			datasetRestore(p);
+			for (const s of siblingsFor(p)) { s.style.flex = s.dataset.sf || ""; delete s.dataset.sf; } // 兄弟归位
 			const tr = trackFor(p);
 			if (tr) { S.tracks[tr.id] = S.tracks[tr.id + "_prev"] != null ? S.tracks[tr.id + "_prev"] : S.tracks[tr.id] || (axis === "w" ? 0.24 : 0.22); delete S.tracks[tr.id + "_prev"]; applyTrack(tr); }
 		}
 		S.collapsed = [...collapsed]; persist();
 	}
+	function toggleCollapse(p) { applyCollapse(p, !collapsed.has(p.id)); }
 	function datasetSave(p) { p.dataset.ow = p.style.width || ""; p.dataset.oh = p.style.height || ""; p.dataset.of = p.style.flex || ""; }
 	function datasetRestore(p) {
 		p.style.width = p.dataset.ow || ""; p.style.height = p.dataset.oh || ""; p.style.flex = p.dataset.of || "";
@@ -231,7 +236,7 @@
 		applySlots(); buildGutters();
 		for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t);
 		if (S.tlExt) setTlExt(true);
-		for (const id of collapsed) { const el = document.getElementById(id); if (el) toggleCollapse(el); }
+		for (const id of collapsed) { const el = document.getElementById(id); if (el) applyCollapse(el, true); } // 刷新后直接恢复折叠态（原 toggle 写法会反向展开）
 		window.addEventListener("resize", () => { for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); layoutExtTracks(); });
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
