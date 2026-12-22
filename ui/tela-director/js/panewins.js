@@ -13,10 +13,10 @@
 	const LS = "qstudio.pw.tela.v1";
 	const NAMES = { panelMedia: "媒体架", panelRun: "监视器·运行", panelTl: "时间轴", panelScript: "文案台", panelTags: "标签库" };
 	const TRACKS = [
-		{ id: "media", host: ".toprow", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
-		{ id: "right", host: ".wrap", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.55 },
-		{ id: "tl", host: ".leftcol", target: ".bottomrow", axis: "h", min: 30, maxRatio: 0.62 },
-		{ id: "tags", host: ".rightcol", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
+		{ id: "media", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
+		{ id: "right", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.55 },
+		{ id: "tl", target: ".bottomrow", axis: "h", min: 30, maxRatio: 0.62 },
+		{ id: "tags", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
 	];
 	const $ = (s, r) => (r || document).querySelector(s);
 	let S = { tracks: {}, collapsed: [], slots: {} };
@@ -52,16 +52,19 @@
 		saveSlots(); buildGutters(); persist();
 	}
 	function saveSlots() {
-		for (const t of TRACKS) {
-			const host = $(t.host); if (!host) continue;
-			const list = panelsIn(host);
-			if (list.length > 1) S.slots[t.host] = list.map((p) => p.id);
+		const groups = new Map();
+		for (const id of Object.keys(NAMES)) {
+			const el = document.getElementById(id); if (!el || !el.parentElement) continue;
+			const key = (el.parentElement.className || "default").split(/\s+/)[0];
+			if (!groups.has(key)) groups.set(key, []);
+			groups.get(key).push(id);
 		}
-		// 监视器与媒体架同在 toprow；文案台与标签库同在 rightcol——上面循环按轨道 host 记录已覆盖
+		for (const [key, list] of groups) if (list.length > 1) S.slots[key] = list;
 	}
 	function applySlots() {
-		for (const [hostSel, order] of Object.entries(S.slots || {})) {
-			const host = $(hostSel); if (!host) continue;
+		for (const [key, order] of Object.entries(S.slots || {})) {
+			const cls = String(key).replace(/^\./, "").split(/\s+/)[0];
+			const host = document.querySelector("." + cls); if (!host) continue;
 			for (const id of order) { const el = document.getElementById(id); if (el && el.parentElement === host) host.appendChild(el); }
 		}
 	}
@@ -96,8 +99,9 @@
 	function buildGutters() {
 		guttersOf().forEach((g) => g.remove());
 		for (const t of TRACKS) {
-			const host = $(t.host), target = $(t.target, host || document);
-			if (!host || !target || target.parentElement !== host) continue;
+			const target = document.querySelector(t.target);
+			const host = target && target.parentElement; // 真实父容器，不靠猜
+			if (!target || !host) continue;
 			const g = document.createElement("div");
 			g.className = "pw-gut " + (t.axis === "w" ? "pw-gut-v" : "pw-gut-h");
 			g.dataset.track = t.id;
@@ -110,7 +114,8 @@
 	}
 	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
 	function applyTrack(t) {
-		const host = $(t.host), target = $(t.target, host || document);
+		const target = document.querySelector(t.target);
+		const host = target && target.parentElement;
 		if (!host || !target) return;
 		const r = S.tracks[t.id];
 		if (typeof r !== "number") return;
@@ -121,7 +126,9 @@
 	}
 	function startTrackDrag(t, g, e) {
 		g.setPointerCapture(e.pointerId);
-		const host = $(t.host), target = $(t.target, host);
+		const target = document.querySelector(t.target);
+		const host = target && target.parentElement;
+		if (!target || !host) return;
 		const move = (ev) => {
 			const hr = host.getBoundingClientRect();
 			const raw = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
