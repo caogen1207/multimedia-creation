@@ -221,3 +221,15 @@
 - 文件：ui\tela-director\css\base.css、js\clipkit.js。
 - 生效方式：纯前端，刷新即生效。
 - 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 20/20——≫ 断言升级为强断言：默认宽下三个收纳钮预挂载；收窄至 860×640 后标签条真实横向溢出 → ≫ display 出现、点击弹出下拉、收纳 2 个隐藏标签、scrollWidth>clientWidth 实测为真（未溢出的行 ≫ 正确保持隐藏）。
+
+## 2026-12-23 批次A实装（v3 窗口布局改造）：每窗=顶行菜单+主显示区 · 五窗圆角卡片 · 2px 窗缝
+- 全局规则落实：①每窗顶部一行就是它的菜单，其余全是主显示区；菜单排不下走 ≫ 收纳 ②五窗圆角卡片（1px 描边 + border-radius 8px），窗间缝隙 2px——由拖拽线净宽提供（margin -3→-2.5px），旧 1px 边框线分隔撤除 ③取消窗口文字名：pw-bar 改 inline（⠿把手+▾折叠钮）嵌进各窗顶行菜单尾部（panewins MENU 映射），窗型只留小图标字 ▣◉▤¶◈ 作折叠窄条上的身份标记。
+- 素材窗：顶行=上图标下名字 5 类标签格（图|视频|音频|LoRA|风格 #mTabs）×左列状态过滤（全部|已用|未用 #mFunnel）两维正交（state.js filter 拆 cat/st 两维；再点已选类标签=取消看全部）；旧 loraBar/phead 撤除；mediaCnt 计数迁顶行尾。
+- 监视器窗：旧 runbar 撤除 → 顶行纯图标条 .cbar（⬇导出当前段 · ⤓合并导出 · ⛁覆写钮点击循环 覆盖→续接→首尾帧，替代原「运行方式」下拉 · 蓝色「运行」主钮——批次B 起迁时间轴顶行）；其余整窗=预览区。
+- 时间轴窗：窗名「时间轴控制器」/左侧 gutter 图标列/常驻参数条/常驻 pass 横幅全部撤除 → 顶行菜单 = 播放组(播放|上段|下段|吸附)｜缩放组｜轨道组(主|轨2|音频|字幕——tlFit 折叠哪条哪钮置灰留位)｜工具组(版本/追加/复制/删除/音频) + 项目胶囊 + 名字胶囊 + 段·净时长·帧·时间信息(runState 迁入) + 缩放% + ⌄轨道折叠钮(迁入) + ⋮参数面板钮；参数条(画布/时长/种子/1采2采) + 起播位置/角色下拉 + 通道横幅收进 ⋮ 弹出面板 #tlMenuPanel（点外部自动关）；tl 轨道最小高 190→160（顶行菜单省出的高度：最小高时折叠序实测「⌄2」音频→字幕，轨道2 可保住——主轨必留硬规则不变）。
+- 标签库窗：phead 撤除；tagCnt 计数迁 tagcats 行尾。
+- clipkit：≫ 收纳监视列表扩到各窗顶行菜单（.m-tabs/.tl-a/.cbar 加入共 7 行）——窄窗菜单溢出项收进 ≫ 下拉；收纳窗把手时下拉条目自动转发点它的折叠钮。
+- 修复记录（诊断实录）：barFor 重构后把手全部失踪——创建的 bar 是游离节点，placeBar 用 p.querySelector 找未入 DOM 的节点找不到即 return（appendChild/innerHTML 拦截器定位）；修复=barFor 先 insertBefore 落位、placeBar 再按折叠态安置。
+- 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\state.js, js\media.js, js\main.js, js\tdmenu.js, js\timeline.js, js\run.js, js\panewins.js, js\clipkit.js}。
+- 生效方式：纯前端，导演台页面刷新即生效。
+- 测试：tdcdp 24/24（各缝隙断言实测 2.0）· audit_four 76/76（新增 2 项：五窗圆角≥8px描边、四对窗间缝隙∈[1,3]px 实测 2.0）· shrink_audit 30/30 · smoke 21/21（新增 v3 骨架断言组：圆角/旧头部撤除/参数入面板/把手落位/缝净宽2px；P2 漏斗断言改两维正交：顶行 5 标签再点取消×左列 3 状态×检索；折叠断言适配 min160 新行为「⌄2」）。

@@ -20,6 +20,10 @@ function renderTagCats(){
     };
     box.appendChild(b);
   });
+  // v3：标签库顶行菜单尾部计数（旧「快捷标签库」名字头部已撤；renderTagChips 继续刷新此 span）
+  const cnt = document.createElement('span');
+  cnt.className = 'tg-cnt'; cnt.id = 'tagCnt'; cnt.textContent = '枚 #' + TAGS.length;
+  box.appendChild(cnt);
 }
 function renderTagChips(){
   const box = $('tagChips');

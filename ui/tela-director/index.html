@@ -33,17 +33,22 @@
       <!-- ============ 上半：媒体架 + 监视器 ============ -->
       <div class="toprow">
         <div class="media" id="panelMedia">
-          <div class="phead">&#128444; 媒体架 <span class="cnt" id="mediaCnt">段 0</span></div>
-          <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="第一层：按名字检索"></div>
+          <!-- v3：窗口顶行菜单 = 剪映式「上图标下名字」类型标签格（图/视频/音频/LoRA/风格）；再点已选标签 = 看全部类型 -->
+          <div class="m-tabs" id="mTabs">
+            <button type="button" class="mt" data-cat="img" title="图片素材"><span class="mi">&#9635;</span><span>图</span></button>
+            <button type="button" class="mt" data-cat="vid" title="视频素材"><span class="mi">&#9655;</span><span>视频</span></button>
+            <button type="button" class="mt" data-cat="aud" title="音频素材"><span class="mi">&#9834;</span><span>音频</span></button>
+            <button type="button" class="mt" data-cat="lora" title="LoRA 包"><span class="mi">&#10022;</span><span>LoRA</span></button>
+            <button type="button" class="mt" data-cat="style" title="风格预设"><span class="mi">&#10055;</span><span>风格</span></button>
+            <span class="tb-cnt" id="mediaCnt">段 0</span>
+          </div>
+          <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="检索层：按名字过滤"></div>
           <div class="m-body">
-            <div class="m-funnel" id="mFunnel" title="第二/三层：状态与类型漏斗（单选互斥）">
-              <button class="on" data-f="all">全部</button>
-              <button data-f="used">已用</button>
-              <button data-f="unused">未用</button>
-              <span class="mf-sep"></span>
-              <button data-f="img" title="图片">图</button>
-              <button data-f="vid" title="视频">视频</button>
-              <button data-f="aud" title="音频">音频</button>
+            <!-- v3：左侧竖向列 = 状态过滤（全部/已用/未用），与顶行类型标签正交成「类型 × 状态」两维漏斗 -->
+            <div class="m-funnel" id="mFunnel" title="状态漏斗：全部 / 已用 / 未用（与顶行类型正交）">
+              <button type="button" class="on" data-st="all">全部</button>
+              <button type="button" data-st="used">已用</button>
+              <button type="button" data-st="unused">未用</button>
             </div>
             <div class="mediascroll">
               <div class="subhead"><span>参考图片 · 本段用 <b id="refUse">0</b></span><span>最多 9 张</span></div>
@@ -52,26 +57,19 @@
               <div class="grid" id="allGrid"></div>
             </div>
           </div>
-          <div class="loraBar">
-            <span>风格与 LoRA</span><span class="seg">段 0</span><span class="seg">副 LoRA 0</span>
-            <span style="margin-left:auto;color:var(--dim2);cursor:pointer">＋</span>
-          </div>
         </div>
 
         <div class="center" id="panelRun">
-          <div class="runbar">
-            <span class="title">&#9654; 运行与导演</span>
-            <span class="st" id="runState">已完成 · 当前：二采</span>
+          <!-- v3：监视器顶行 = 纯图标动作钮（悬停出名）；「运行」搬家到时间轴顶行末尾（批次B） -->
+          <div class="cbar">
+            <button type="button" class="tb-ic" id="btnExport" title="保存：导出当前段">&#11015;</button>
+            <button type="button" class="tb-ic" id="btnExportAll" title="合并导出全部片段">&#10548;</button>
+            <button type="button" class="tb-ic" id="btnMode" title="覆写（点击切换：覆盖 → 续接 → 首尾帧）">&#9935;</button>
             <span style="flex:1"></span>
-            <button class="btn" id="btnExport">&#8681; 导出</button>
-            <button class="btn" id="btnExportAll">&#8681; 合并导出</button>
-            <select id="selMode"><option>覆盖</option><option>续接</option><option>首尾帧</option></select>
-            <select id="selStart"><option>当前段开始</option><option>从头开始</option></select>
-            <select id="selRole"><option>角色</option><option>无角色</option></select>
-            <button class="btn primary" id="btnRun">&#9654; 运行</button>
+            <button type="button" class="btn primary tb-run" id="btnRun">&#9654; 运行</button>
           </div>
           <div class="stage" id="stage">
-            <div class="ph" id="stagePh">监视器<br><span style="font-size:11px">选择参考图或点「运行」生成预览</span></div>
+            <div class="ph" id="stagePh"><span style="font-size:12px">选择参考图或点「运行」生成预览</span></div>
             <span class="meta" id="stageMeta" style="display:none">分辨率：1920×1088</span>
             <span class="steps" id="stageSteps" style="display:none">步数：0/6</span>
             <div class="overlay" id="overlay">
@@ -87,83 +85,83 @@
       <div class="bottomrow">
         <div class="timeline" id="panelTl">
 
-          <!-- A 行：控制器条 -->
+          <!-- v3：窗口顶行菜单 = 纯图标工具组 + 原左侧轨道图标列全部上移 + 名字胶囊 + 缩放% + ⋮ 参数面板；菜单行以下只有刻度尺+轨道区 -->
           <div class="tl-a">
-            <span class="tl-title"><span class="burger" id="tlBurger" title="折叠">&#9776;</span>时间轴控制器</span>
-            <span class="proj-chip" id="projChip">测试2</span>
-            <span class="proj-chip" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或文案台属性面可改">时间轴 1</span>
-            <span class="pass-toggle">
-              <button id="pass1">1采</button><button id="pass2" class="on">2采</button>
+            <span class="tb-group">
+              <button type="button" class="tb-ic" id="btnPlay" title="播放 / 暂停（空格）">&#9654;</button>
+              <button type="button" class="tb-ic" id="btnPrevSeg" title="跳到上一段">&#9198;</button>
+              <button type="button" class="tb-ic" id="btnNextSeg" title="跳到下一段">&#9197;</button>
+              <button type="button" class="tb-ic" id="btnSnap" title="截取当前已生成的帧">&#128247;</button>
             </span>
+            <span class="tb-group">
+              <button type="button" class="tb-ic" id="zoomOut" title="缩小时间轴（也可用滚轮）">&#8722;</button>
+              <button type="button" class="tb-ic" id="zoomIn" title="放大时间轴（也可用滚轮）">&#65291;</button>
+            </span>
+            <span class="tb-group">
+              <button type="button" class="tb-ic" id="tkMain" title="主视频轨（1）">1</button>
+              <button type="button" class="tb-ic" id="tk2" title="轨道 2（次视频轨）：媒体架素材拖到其空轨槽自动落段">2</button>
+              <button type="button" class="tb-ic" id="btnAudHead" title="音频轨：音频直接跟素材走">&#9834;</button>
+              <button type="button" class="tb-ic" id="tkSub" title="字幕轨：点小块在提示词窗弹出字幕面；高度不够自动折叠">&#25991;</button>
+            </span>
+            <span class="tb-group">
+              <button type="button" class="tb-ic" id="toolVer" title="文件夹：选择当前段已生成的版本（或点片段上的 V）">&#128193;</button>
+              <button type="button" class="tb-ic" id="toolDup" title="复制：复制当前段的素材和提示词，加到当前段后（Ctrl+D）">&#11041;</button>
+              <button type="button" class="tb-ic" id="toolAdd" title="加号：在当前段后添加一段">&#65291;</button>
+              <button type="button" class="tb-ic" id="toolDel" title="垃圾桶：删除当前段（Del）">&#128465;</button>
+              <button type="button" class="tb-ic" id="toolAud" title="音符：在播放头位置添加音频素材（可多段，音频跟素材走）">&#127925;</button>
+            </span>
+            <span class="proj-chip" id="projChip">测试2</span>
+            <span class="proj-chip" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或提示词窗属性面可改">时间轴 1</span>
             <span class="tl-info">段 <b id="segIdx">4/5</b></span>
             <span class="tl-info">净时长: <b id="netDur">00:42.00</b></span>
             <span class="tl-info">第 <b id="frameNo">0</b> 帧 · <b id="timeSec">0.00s</b></span>
-            <span class="tl-info">缩放 <b id="zoomPct">100%</b></span>
+            <span class="tl-info" id="runState">已完成 · 当前：二采</span>
             <span style="flex:1"></span>
-            <span class="tl-win"><span title="折叠面板">&#9671;</span><span title="最小化">&minus;</span></span>
+            <span class="tl-info">缩放 <b id="zoomPct">100%</b></span>
+            <button type="button" class="tb-ic tl-fold" id="tlFoldBtn" style="display:none" title="轨道折叠指示"></button>
+            <button type="button" class="tb-ic" id="tlMenuBtn" title="参数面板：画布 / 时长 / 种子 / 接帧 / 1采2采 / 起播 / 角色">&#8942;</button>
           </div>
 
-          <!-- B 行：参数条 -->
-          <div class="tl-b" id="paramRow">
-            <label>画布:</label>
-            <select id="selCanvas">
-              <option>0.5 MP · 16:9 (960 x 544)</option>
-              <option>1 MP · 16:9 (1280 x 720)</option>
-              <option>2 MP · 16:9 (1920 x 1088)</option>
-            </select>
-            <label>时长 (17n+5):</label>
-            <span class="spin">
-              <input id="inpDur" type="number" value="260" min="22" step="17">
-              <span class="spinbtns"><button id="durUp" tabindex="-1">&#9650;</button><button id="durDn" tabindex="-1">&#9660;</button></span>
-            </span>
-            <span class="tl-info">帧 <b id="durSec">10.833</b> 秒</span>
-            <label>种子:</label><span class="seed" id="seedVal">770712983</span>
-            <select id="selFix"><option>固定</option><option>随机</option></select>
-            <select id="selImg"><option>图象: 默认</option><option>图象: 翻拍</option></select>
-            <select id="selView"><option>视角: 官方上限</option><option>视角: 自由</option></select>
-            <select id="selJoin"><option value="39">&#9670; 39 帧</option><option value="24">&#9670; 24 帧</option><option value="0">&#9670; 0 帧</option></select>
-          </div>
-
-          <!-- 二采锁定横幅 -->
-          <div class="tl-banner" id="passBanner">&#128274; 二采模式已锁定一采参数（切回 1采 可修改）</div>
-
-          <!-- 主体：左槽 + 滚动画布 -->
-          <div class="tl-body">
-            <div class="tl-gutter">
-              <div class="g-zoom">
-                <button id="zoomOut" title="缩小时间轴（也可用滚轮）">&#9664;</button>
-                <button id="zoomIn" title="放大时间轴（也可用滚轮）">&#9654;</button>
-              </div>
-              <div class="g-tracks">
-                <button id="btnPlay" title="播放 / 暂停（空格）">&#9654;</button>
-                <button id="btnPrevSeg" title="跳到上一段">&#9664;|</button>
-                <button id="btnNextSeg" title="跳到下一段">|&#9654;</button>
-                <button id="btnSnap" title="截取当前已生成的帧">&#128247;</button>
-              </div>
-              <div class="g-tracks2" id="gTracks2" title="轨道 2（次视频轨）：媒体架素材拖到其空轨槽自动落段">&#8203;2</div>
-              <div class="g-aud"><button id="btnAudHead" title="音频轨">&#128266;</button></div>
-              <div class="g-strack" id="gStrack" title="字幕轨：点小块在文案台弹出字幕面编辑；高度不够时自动折叠">&#25991;</div>
+          <!-- v3：「⋮」参数面板：原参数条内容 + 1采/2采 + 起播/角色 + 二采锁定提示 -->
+          <div class="tl-menu" id="tlMenuPanel" hidden>
+            <div class="tl-b" id="paramRow">
+              <label>画布:</label>
+              <select id="selCanvas">
+                <option>0.5 MP · 16:9 (960 x 544)</option>
+                <option>1 MP · 16:9 (1280 x 720)</option>
+                <option>2 MP · 16:9 (1920 x 1088)</option>
+              </select>
+              <label>时长 (17n+5):</label>
+              <span class="spin">
+                <input id="inpDur" type="number" value="260" min="22" step="17">
+                <span class="spinbtns"><button id="durUp" tabindex="-1">&#9650;</button><button id="durDn" tabindex="-1">&#9660;</button></span>
+              </span>
+              <span class="tl-info">帧 <b id="durSec">10.833</b> 秒</span>
+              <label>种子:</label><span class="seed" id="seedVal">770712983</span>
+              <select id="selFix"><option>固定</option><option>随机</option></select>
+              <select id="selImg"><option>图象: 默认</option><option>图象: 翻拍</option></select>
+              <select id="selView"><option>视角: 官方上限</option><option>视角: 自由</option></select>
+              <select id="selJoin"><option value="39">&#9670; 39 帧</option><option value="24">&#9670; 24 帧</option><option value="0">&#9670; 0 帧</option></select>
             </div>
+            <div class="tl-menu-row">
+              <span class="pass-toggle"><button id="pass1">1采</button><button id="pass2" class="on">2采</button></span>
+              <label>起播:</label><select id="selStart"><option>当前段开始</option><option>从头开始</option></select>
+              <label>角色:</label><select id="selRole"><option>角色</option><option>无角色</option></select>
+            </div>
+            <div class="tl-banner" id="passBanner">&#128274; 二采模式已锁定一采参数（切回 1采 可修改）</div>
+          </div>
 
+          <!-- 主体：滚动画布（v3：左侧图标列已并入顶行；菜单行以下只有刻度尺+轨道区） -->
+          <div class="tl-body">
             <div class="tl-scroll" id="tlScroll">
               <div class="tl-canvas" id="tlCanvas">
                 <div class="tl-ruler" id="tlRuler"></div>
                 <div class="tl-vtrack" id="vTrack"></div>
                 <div class="tl-vtrack2" id="vTrack2" title="轨道 2：空轨槽——拖素材自动落段；高度不够时会自动折叠（可展开）"></div>
                 <div class="tl-atrack" id="aTrack"><canvas id="waveCv"></canvas></div>
-                <div class="tl-strack" id="sTrack" title="字幕轨（P6）：逐句小块；点小块 → 文案台字幕面；右键空白 → 添加字幕"></div>
+                <div class="tl-strack" id="sTrack" title="字幕轨（P6）：逐句小块；点小块 → 提示词窗字幕面；右键空白 → 添加字幕"></div>
                 <div class="tl-playhead" id="playhead"><span class="ph-cap"></span></div>
               </div>
-            </div>
-
-            <!-- 标尺行右端工具（不随内容滚动） -->
-            <div class="tl-tools">
-              <button id="toolVer" title="文件夹：选择当前段已生成的版本（或点片段上的 V）">&#128193;</button>
-              <button id="toolDup" title="复制：复制当前段的素材和提示词，加到当前段后">&#11041;</button>
-              <button id="toolAdd" title="加号：在当前段后添加一段">&#65291;</button>
-              <button id="toolDel" title="垃圾桶：删除当前段">&#128465;</button>
-              <span class="tl-sep"></span>
-              <button id="toolAud" title="音符：在播放头位置添加音频素材（可多段，音频跟素材走）">&#127925;</button>
             </div>
           </div>
         </div>
@@ -180,9 +178,6 @@
         <div class="pface" id="paramFace" hidden></div>
       </div>
       <div class="taglib" id="panelTags">
-        <div class="phead">&#127991; 快捷标签库 <span class="cnt" id="tagCnt">枚 #4</span>
-          <span style="margin-left:auto;color:var(--dim2)">&#9728;</span>
-        </div>
         <div class="tagcats" id="tagCats"></div>
         <div class="chips" id="tagChips"></div>
       </div>

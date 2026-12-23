@@ -1,11 +1,9 @@
 /* ================= 时间轴（1:1 复刻） ================= */
 .timeline{flex:1; display:flex; flex-direction:column; min-width:0; background:var(--panel);}
 
-/* ---- A 行：控制器条 ---- */
-.tl-a{ display:flex; align-items:center; gap:10px; padding:0 12px; height:34px;
-  border-bottom:1px solid var(--line); flex:none; }
-.tl-title{font-weight:600; display:flex; align-items:center; gap:7px; white-space:nowrap;}
-.tl-title .burger{cursor:pointer; color:var(--dim); font-size:14px;}
+/* ---- v3：窗口顶行菜单（就是窗口头部；溢出收纳批次C接线） ---- */
+.tl-a{ display:flex; align-items:center; gap:8px; padding:0 8px; height:34px;
+  border-bottom:1px solid var(--line); flex:none; overflow:hidden; position:relative; }
 .proj-chip{ background:#1c1c22; border:1px solid var(--line); border-radius:6px;
   padding:2px 10px; font-size:12px; color:var(--dim); white-space:nowrap; }
 .pass-toggle{ display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; flex:none; }
@@ -14,13 +12,10 @@
 .pass-toggle button.on{background:#2a2a32; color:var(--txt);}
 .tl-info{color:var(--dim); font-size:12px; white-space:nowrap;}
 .tl-info b{color:var(--txt); font-weight:600;}
-.tl-win{display:flex; gap:12px; color:var(--dim); cursor:pointer; font-size:13px;}
 
-/* ---- B 行：参数条 ---- */
-.tl-b{ display:flex; align-items:center; gap:8px; padding:0 12px; height:32px;
-  border-bottom:1px solid var(--line); color:var(--dim); font-size:12px; flex:none;
-  white-space:nowrap; overflow-x:auto; overflow-y:hidden; }
-.tl-b::-webkit-scrollbar{height:0;}
+/* ---- 参数行（v3：装进「⋮」参数面板，不再常驻窗口） ---- */
+.tl-b{ display:flex; align-items:center; gap:8px; padding:2px 0; color:var(--dim); font-size:12px;
+  flex:none; white-space:nowrap; }
 .tl-b label{color:var(--dim);}
 .tl-b select{padding:2px 6px; font-size:12px;}
 .spin{display:inline-flex; align-items:center;}
@@ -33,27 +28,20 @@
 .tl-b.locked select,.tl-b.locked input,.tl-b.locked .spinbtns button{opacity:.45; pointer-events:none;}
 
 /* ---- 二采锁定横幅 ---- */
-.tl-banner{ display:none; align-items:center; gap:6px; padding:4px 12px; font-size:12px;
-  background:#2a2008; color:var(--amber); border-bottom:1px solid #54401a; flex:none; }
+.tl-banner{ display:none; align-items:center; gap:6px; padding:5px 9px; font-size:12px;
+  background:#2a2008; color:var(--amber); border:1px solid #54401a; border-radius:6px; flex:none; }
 .tl-banner.show{display:flex;}
 
-/* ---- 主体：左槽 + 滚动画布 ---- */
-.tl-body{flex:1; min-height:0; display:flex; position:relative; align-items:flex-start;}
-.tl-gutter{ width:46px; flex:none; border-right:1px solid var(--line); background:#101013;
-  display:flex; flex-direction:column; height:100%; position:relative; }
-.g-zoom{ height:var(--rulerH); display:flex; align-items:center; justify-content:center; gap:2px;
-  border-bottom:1px solid var(--line); }
-.g-zoom button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
-  width:18px; height:18px; border-radius:4px; font-size:9px; cursor:pointer; padding:0; }
-.g-zoom button:hover{color:var(--txt); border-color:var(--dim2);}
-.g-tracks{ height:var(--vtrackH); display:flex; flex-direction:column; align-items:center;
-  justify-content:center; gap:4px; border-bottom:1px solid var(--line); padding:4px 0; }
-.g-tracks button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
-  width:28px; height:19px; border-radius:4px; font-size:10px; cursor:pointer; padding:0; }
-.g-tracks button:hover{color:var(--txt); border-color:var(--dim2);}
-.g-aud{ height:var(--atrackH); display:flex; align-items:center; justify-content:center; }
-.g-aud button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
-  width:28px; height:19px; border-radius:4px; font-size:10px; cursor:pointer; padding:0; }
+/* ---- 主体：滚动画布（v3：左侧图标列已并入顶行菜单） ---- */
+.tl-body{flex:1; min-height:0; display:flex; position:relative; align-items:stretch;}
+
+/* ---- v3：「⋮」参数面板（画布/时长/种子/接帧/1采2采/起播/角色/锁定提示） ---- */
+.tl-menu{ position:absolute; left:8px; top:38px; z-index:60; background:#14151b; border:1px solid #303647;
+  border-radius:9px; padding:9px 11px; display:flex; flex-direction:column; gap:7px;
+  box-shadow:0 10px 26px rgba(0,0,0,.5); max-width:min(620px,82%); }
+.tl-menu[hidden]{display:none;}
+.tl-menu .tl-b{ flex-wrap:wrap; white-space:normal; }
+.tl-menu-row{ display:flex; align-items:center; gap:8px; color:var(--dim); font-size:12px; flex-wrap:wrap; }
 
 /* ---- 滚动区与画布 ---- */
 .tl-scroll{flex:1; height:100%; overflow-x:auto; overflow-y:hidden; position:relative;}
@@ -107,34 +95,21 @@
 .tl-playhead .ph-cap{ position:absolute; top:0; left:-4px; width:10px; height:10px;
   background:var(--blue); border-radius:2px 2px 5px 5px; }
 
-/* ---- 标尺行右端工具（固定，不随内容滚动） ---- */
-.tl-tools{ position:absolute; right:10px; top:2px; display:flex; gap:6px; z-index:6; }
-.tl-tools button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
-  width:24px; height:20px; border-radius:5px; font-size:11px; cursor:pointer; padding:0; }
-.tl-tools button:hover{color:var(--txt); border-color:var(--dim2);}
-/* P7/P22：工具条竖线分组 + 不适用按钮置灰留位（剪映式：置灰但不消失） */
-.tl-tools .tl-sep{ width:1px; background:var(--line); margin:2px 1px; }
-.tl-tools button.off{opacity:.32;}
+/* P7/P22：工具钮分组随顶行菜单 tb-group（base.css）；不适用按钮置灰留位（剪映式：置灰但不消失）→ .tb-ic.off */
 /* P18：空时间轴引导（剪映式"拖素材开始"） */
 .tl-guide{ position:absolute; inset:4px; border:1.5px dashed #3a3a45; border-radius:8px;
   display:flex; align-items:center; justify-content:center; color:var(--dim2); font-size:13px;
   pointer-events:none; z-index:1; text-align:center; padding:0 12px; }
 /* P17：轨道 2（次视频轨）+ 空轨槽 + 拖入高亮 */
 .tl-vtrack2{ height:var(--vtrack2H,44px); position:relative; border-bottom:1px solid var(--line); background:#0e0e13; }
-.g-tracks2{ height:var(--vtrack2H,44px); display:flex; align-items:center; justify-content:center;
-  border-bottom:1px solid var(--line); color:var(--dim2); font-size:11px; }
 .tl-empty-slot{ position:absolute; inset:3px; border:1.5px dashed #3a3a45; border-radius:7px;
   display:flex; align-items:center; justify-content:center; gap:7px; color:#565662; font-size:12px; }
 .tl-vtrack.tl-drop-hot,.tl-vtrack2.tl-drop-hot{ outline:2px dashed var(--cyan); outline-offset:-3px; background:rgba(34,211,238,.05); }
-/* P27：折叠指示钮（tlFit 折叠次级轨后出现；绝对定位不占轨高预算） */
-.tl-fold{ display:none; position:absolute; left:4px; right:4px; bottom:4px; z-index:6;
-  align-items:center; justify-content:center;
-  background:#1c1c22; border:1px solid var(--line); color:var(--amber); border-radius:5px;
-  font-size:10px; padding:3px 2px; cursor:pointer; }
+/* P27：折叠指示钮（v3：常驻顶行菜单尾部） */
+.tl-fold{ display:none; align-items:center; justify-content:center; color:var(--amber); font-size:11px; }
 .tl-fold:hover{ color:var(--cyan); border-color:var(--cyan); }
 /* P6：字幕轨（逐句小块；行高 26 计入 tlFit 折叠账，折叠序 音频→字幕→次级视频） */
 .tl-strack{ height:26px; position:relative; }
-.g-strack{ height:26px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--line); color:var(--dim2); font-size:11px; }
 .tl-sub-chunk{ position:absolute; top:3px; bottom:3px; background:#1f2a33; border:1px solid #2f4756; border-radius:5px; color:#bcd6e4;
   font-size:11px; display:flex; align-items:center; padding:0 6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }
 .tl-sub-chunk:hover{ border-color:var(--cyan); color:#e8f6fb; }

@@ -33,15 +33,17 @@ body{
 .main{flex:1; display:flex; min-width:0;}
 .leftcol{flex:1; display:flex; flex-direction:column; min-width:0;}
 .toprow{flex:1; display:flex; min-height:0;}
-.bottomrow{flex:none; display:flex; border-top:1px solid var(--line);}
-.rightcol{width:352px; display:flex; flex-direction:column; border-left:1px solid var(--line); min-width:0; flex:none;}
+.bottomrow{flex:none; display:flex;}
+.rightcol{width:352px; display:flex; flex-direction:column; min-width:0; flex:none;}
+/* v3：窗口卡片化——每个窗 = 圆角8px描边卡片；窗间 2px 缝隙由拖拽线净宽提供（panewins pw-gut 净宽 2px），不再用边框线分隔窗口 */
+.media,.center,.timeline,.script,.taglib{ border:1px solid var(--line); border-radius:8px; overflow:hidden; }
 
 .phead{ padding:8px 12px; border-bottom:1px solid var(--line); display:flex;
   align-items:center; gap:8px; font-weight:600; }
 .phead .cnt{color:var(--dim); font-weight:400; font-size:11px;}
 
 /* ---------- 媒体架 ---------- */
-.media{ width:300px; border-right:1px solid var(--line); background:var(--panel);
+.media{ width:300px; background:var(--panel);
   display:flex; flex-direction:column; min-width:0; flex:none; }
 .filters{display:flex; gap:6px; padding:8px 12px; border-bottom:1px solid var(--line); flex-wrap:wrap;}
 .filters button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
@@ -62,6 +64,22 @@ body{
 .m-funnel button:hover{color:#cfe3ea; background:#1a1f24}
 .m-funnel button.on{background:rgba(34,211,238,.14); color:var(--cyan); box-shadow:inset 2px 0 0 var(--cyan)}
 .mf-sep{height:1px; background:var(--line); margin:4px 2px}
+
+/* v3：窗口顶行菜单通用件——纯图标动作钮（悬停出名）·分组竖线·计数·上图标下名字标签格（剪映式） */
+.tb-ic{ background:#1c1c22; border:1px solid var(--line); color:#aab3c5; min-width:24px; height:22px; border-radius:5px; font-size:12px; cursor:pointer; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; flex:none; }
+.tb-ic:hover{ color:#fff; border-color:var(--dim2); }
+.tb-ic.off{ opacity:.32; }
+.tb-ic:disabled{ opacity:.3; cursor:default; }
+.tb-ic.on{ background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan); }
+.tb-group{ display:inline-flex; align-items:center; gap:3px; border-right:1px solid var(--line); padding-right:7px; }
+.tb-cnt{ color:var(--dim); font-size:11px; white-space:nowrap; align-self:center; }
+.m-tabs{ display:flex; align-items:center; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
+.mt{ flex:none; width:52px; background:transparent; border:1px solid transparent; border-radius:7px; color:var(--dim); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 2px; font-size:11px; }
+.mt .mi{ font-size:15px; line-height:1.1; }
+.mt:hover{ color:#cfe3ea; background:#1a1f24; }
+.mt.on{ background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan); }
+.cbar{ display:flex; align-items:center; gap:5px; padding:6px 10px; border-bottom:1px solid var(--line); background:var(--panel); flex:none; overflow:hidden; position:relative; }
+.tb-run{ height:24px; font-size:12px; }
 .mediascroll{flex:1; min-width:0; overflow:auto; padding:10px 12px}
 .card{ position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden;
   background:#000; aspect-ratio:3/4; cursor:pointer; }
@@ -133,9 +151,11 @@ select,input[type=text],input[type=number]{
   font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; min-height:0; }
 
 /* ---------- 快捷标签库 ---------- */
-.taglib{height:200px; border-top:1px solid var(--line); background:var(--panel);
+.taglib{height:200px; background:var(--panel);
   display:flex; flex-direction:column; flex:none;}
 .tagcats{display:flex; gap:6px; padding:8px 12px 0; flex-wrap:nowrap; overflow:hidden; position:relative;} /* P10：单行裁切（换行会让 ≫ 收纳失效——溢出永不发生） */
+/* v3：标签库顶行菜单 = 分类钮行（无窗口名头部）；枚数计数行尾由 renderTagCats 追加 */
+.tagcats .tg-cnt{margin-left:auto; color:var(--dim); font-size:11px; align-self:center; flex:none;}
 .tagcats button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
   border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; }
 .tagcats button.on{background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan);}

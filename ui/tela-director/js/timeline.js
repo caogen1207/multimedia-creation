@@ -394,6 +394,13 @@ $('toolAud').onclick = () => {
 };
 $('btnAudHead').onclick = () => toast('音频轨：音频会直接跟素材走');
 
+/* v3：顶行「⋮」参数面板开合（原参数条 + 1采2采 + 起播/角色收进面板；点面板外自动关） */
+$('tlMenuBtn').onclick = (e) => { e.stopPropagation(); const m = $('tlMenuPanel'); m.hidden = !m.hidden; };
+document.addEventListener('click', (e) => {
+  const m = $('tlMenuPanel');
+  if(!m.hidden && !m.contains(e.target) && e.target !== $('tlMenuBtn')) m.hidden = true;
+});
+
 /* ---------- 1采/2采 切换 ---------- */
 function setPass(p){
   S.pass = p;

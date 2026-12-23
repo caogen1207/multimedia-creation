@@ -10,7 +10,8 @@ const S = {
   subs: [],    // P6：字幕逐句小块 {id,start,dur,text,sel}
   refs: [],    // {id,url,name,sel}
   all: [],     // {id,url,name,kind}
-  filter: 'all',
+  cat: 'all',   // v3 类型维：all / img / vid / aud / lora / style（顶行标签）
+  st: 'all',    // v3 状态维：all / used / unused（左列漏斗）；两维正交
   zoom: 18,    // 像素/秒
   playT: 0,
   playing: false,

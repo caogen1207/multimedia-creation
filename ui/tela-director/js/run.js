@@ -67,3 +67,13 @@ $('btnRun').onclick = () => {
 };
 $('btnExport').onclick = () => toast('导出当前段（演示）');
 $('btnExportAll').onclick = () => toast('合并导出全部片段（演示）');
+
+/* v3：监视器顶行「覆写」图标钮——点击循环 覆盖→续接→首尾帧（原运行条上的「运行方式」下拉收进这里） */
+const RUN_MODES = ['覆盖', '续接', '首尾帧'];
+if(!S.runMode) S.runMode = 0;
+$('btnMode').onclick = () => {
+  S.runMode = (S.runMode + 1) % RUN_MODES.length;
+  $('btnMode').title = '覆写（点击切换：' + RUN_MODES.join(' → ') + '）当前：' + RUN_MODES[S.runMode];
+  $('btnMode').classList.toggle('on', S.runMode !== 0);
+  toast('运行方式：' + RUN_MODES[S.runMode]);
+};

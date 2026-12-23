@@ -26,24 +26,28 @@ function renderRefs(){
   $('refUse').textContent = S.refs.filter(r => r.sel).length;
 }
 
-/* P2：三层漏斗过滤——①名字检索(S.q) ②状态(all/used/unused) ③类型(img/vid/aud)，单选互斥、检索随时叠加 */
+/* v3：两维正交漏斗——顶行类型标签(S.cat：img/vid/aud/lora/style) × 左列状态(S.st：all/used/unused) × 名字检索(S.q) */
 function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.url === a.url); } // 视频看 srcId 落段，音频看已落音频轨
 function renderAll(){
   const g = $('allGrid');
   g.innerHTML = '';
   const q = (S.q || '').trim().toLowerCase();
-  const f = S.filter || 'all';
+  const cat = S.cat || 'all', st = S.st || 'all';
   const list = S.all.filter(a => {
-    if(f === 'used' && !isUsedAsset(a)) return false;
-    if(f === 'unused' && isUsedAsset(a)) return false;
-    if((f === 'img' || f === 'vid' || f === 'aud') && a.kind !== f) return false;
+    if(cat !== 'all' && a.kind !== cat) return false;
+    if(st === 'used' && !isUsedAsset(a)) return false;
+    if(st === 'unused' && isUsedAsset(a)) return false;
     if(q && String(a.name).toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
   if(!list.length){
     const tip = document.createElement('div');
     tip.style.cssText = 'grid-column:1/-1;color:var(--dim2);font-size:12px;padding:8px 2px';
-    tip.textContent = S.all.length ? '没有符合当前漏斗条件的素材（换个筛子试试）' : '媒体架还空着 —— 点下面「＋ 添加」导入素材';
+    if(cat === 'lora' || cat === 'style'){
+      tip.textContent = '还没有' + (cat === 'lora' ? ' LoRA 包' : '风格预设') + ' —— 挂载入口在「设置」里';
+    } else {
+      tip.textContent = S.all.length ? '没有符合当前「类型 × 状态」漏斗的素材（换个筛子试试）' : '媒体架还空着 —— 点下面「＋ 添加」导入素材';
+    }
     g.appendChild(tip);
   }
   list.forEach(a => {
@@ -72,7 +76,10 @@ function renderAll(){
   const add = document.createElement('div');
   add.className = 'addcard';
   add.innerHTML = '<span style="font-size:20px">＋</span><span>添加</span>';
-  add.onclick = () => pickFiles('all');
+  add.onclick = () => { // 顶行标签停在 LoRA/风格 时，「＋」是挂载入口而不是导文件
+    if(S.cat === 'lora' || S.cat === 'style'){ toast((S.cat === 'lora' ? 'LoRA' : '风格') + '挂载入口在「设置」里（演示占位）'); return; }
+    pickFiles('all');
+  };
   g.appendChild(add);
   updateStat();
 }
@@ -86,12 +93,20 @@ function updateStat(){
   $('mediaCnt').textContent = '段 ' + (S.clips.length + S.clips2.length);
 }
 
-/* P2：漏斗竖列单选 + 检索框实时过滤 */
+/* v3：顶行类型标签（再点已选标签 = 取消筛选看全部）+ 左列状态单选 + 检索框实时过滤：两维正交 */
+document.querySelectorAll('#mTabs .mt').forEach(b => {
+  b.onclick = () => {
+    const c = b.dataset.cat;
+    S.cat = (S.cat === c) ? 'all' : c;
+    document.querySelectorAll('#mTabs .mt').forEach(x => x.classList.toggle('on', x.dataset.cat === S.cat));
+    renderAll();
+  };
+});
 document.querySelectorAll('#mFunnel button').forEach(b => {
   b.onclick = () => {
     document.querySelectorAll('#mFunnel button').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
-    S.filter = b.dataset.f;
+    S.st = b.dataset.st;
     renderAll();
   };
 });

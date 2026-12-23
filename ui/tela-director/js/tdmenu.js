@@ -42,8 +42,8 @@
 			{ t: "创作方式…（切换生成模式）", f: () => outerAction((d) => { const m = d.getElementById("vidModes"); if (!m) return false; flash(m); const badges = [].slice.call(d.querySelectorAll(".status-badge")); const cur = badges.length ? String(badges[badges.length - 1].textContent).trim() : ""; const exact = MODES_CN.find((x) => cur.indexOf(x) >= 0) || cur; const b = [].slice.call(m.querySelectorAll(".seg")).find((x) => (x.textContent || "").trim() === exact); (b || m.querySelector(".seg")).click(); toast("已跳到外层左栏：创作方式已按当前方式「" + (exact || "当前") + "」重新确认，可点选其它方式"); return true; }, "外层左栏没找到创作方式选择") },
 			{ t: "模型与采样…", f: modelSampling },
 			{ sep: true },
-			{ t: "运行方式 / 从哪开始 / 角色（运行条上）", f: () => { ["selMode", "selStart", "selRole"].forEach((id) => { const el = $(id); if (el) flash(el); }); toast("这三个下拉就在监视器上方的运行条上，已高亮给你看"); } },
-			{ t: "画布 / 时长 / 种子（本段参数）", f: () => { ["selCanvas", "inpDur", "seedVal"].forEach((id) => { const el = $(id); if (el) flash(el); }); toast("这些是时间轴面板上的每段参数，已高亮给你看"); } },
+			{ t: "起播位置 / 角色 / 1采2采（⋮ 参数面板）", f: () => { const m = $("tlMenuPanel"); if (m) { m.hidden = false; } ["selStart", "selRole", "pass1", "pass2"].forEach((id) => { const el = $(id); if (el) flash(el); }); toast("都在时间轴顶行「⋮」参数面板里，已展开并高亮；覆写模式是监视器顶行的 ⛁ 图标钮"); } },
+			{ t: "画布 / 时长 / 种子（本段参数）", f: () => { const m = $("tlMenuPanel"); if (m) { m.hidden = false; } ["selCanvas", "inpDur", "seedVal"].forEach((id) => { const el = $(id); if (el) flash(el); }); toast("这些每段参数收在时间轴顶行「⋮」参数面板里，已展开并高亮"); } },
 		] },
 		{ label: "编辑", items: [
 			{ t: "设置…", f: openSettings },
@@ -71,7 +71,7 @@
 			{ t: "沉浸全屏（创作页满屏）", f: () => outerAction((d, w) => { const b = d.getElementById("immersiveBtn"); if (!b) return false; b.click(); toast("已切换沉浸模式（再点一次或关本页可还原）"); return true; }, "外层沉浸开关不在") },
 		] },
 		{ label: "帮助", items: [
-			{ t: "使用说明", f: () => alert("导演台使用要点：\n\n· 顶部菜单集中全部功能，左侧导航已取消\n· 各窗标题条：⠿ 拖动换位（同组互换）、▾ 折叠/展开\n· 窗间拖拽线：调宽/高，自动记忆\n· 时间轴右缘竖线：往右拖时间轴拉满底部（标签库成为文案台子窗），往左拖回缩，双击也可切换\n· 菜单「工作区」：保存/载入/重置整套布局；「沉浸全屏」让创作页占满整屏\n· 生成主按钮：运行 ▶（或菜单 生成→▶ 运行）\n\n更多细节可在视频页左栏的教程窗里问我。") },
+		{ t: "使用说明", f: () => alert("导演台使用要点：\n\n· 顶部菜单集中全部功能，左侧导航已取消\n· 每个窗：顶部一行就是它的菜单（窗间是圆角卡片）；菜单行末尾 ⠿ 拖动换位（同组互换）、▾ 折叠/展开\n· 窗间拖拽线：调宽/高，自动记忆\n· 时间轴右缘竖线：往右拖时间轴拉满底部（标签库成为提示词窗子窗），往左拖回缩，双击也可切换\n· 菜单「工作区」：保存/载入/重置整套布局；「沉浸全屏」让创作页占满整屏\n· 生成主按钮：运行 ▶（时间轴顶行末尾；或菜单 生成→▶ 运行）\n\n更多细节可在视频页左栏的教程窗里问我。") },
 			{ t: "版本", f: () => toast("导演台 td-menu v1 · tela-director · 2026-12") },
 		] },
 	];
