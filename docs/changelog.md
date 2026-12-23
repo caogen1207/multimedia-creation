@@ -206,3 +206,11 @@
 - 文件：ui\tela-director\js\panewins.js、js\timeline.js、js\state.js、js\media.js、index.html、css\timeline.css、css\base.css。
 - 生效方式：纯前端脚本，页面刷新即生效；未动后端。
 - 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 15/15（拖矮时间轴→自动折叠音频/轨道2「⌄2」+主轨 vh60 必留+无纵向溢出；拖回→自动还原；拖落轨道2 编号续排+角标联动）。
+
+## 2026-12-23 批次4实装：功能层（P2/P6/P15）
+- P2 媒体架三层漏斗：顶部检索框（名字实时过滤）；左侧漏斗竖列 48px = 状态层（全部/已用/未用）+ 类型层（图/视频/音频），单选互斥、检索随时叠加；「已用」判定 = 视频素材 srcId 落段 或 音频素材已落音频轨；统计行增「已用 N」；空过滤结果给出换筛提示。
+- P6 字幕逐句小块：S.subs（seed 预置 4 句演示台词）；时间轴新增 26px 字幕行（.tl-strack：点小块 → 文案台字幕面【文本/起点/长度/增删】，仍在文案台窗内不开新窗；字幕行空白右键 → 空菜单「添加字幕」）；tlFit 把字幕行并入折叠账，折叠顺序 音频→字幕→次级视频（实测压到最小高「⌄3」三行连折、主轨 vh48 必留、无纵向溢出、拖回自动还原）。
+- P15 真波形：带 url 的真音频素材经 WebAudio decodeAudioData 一次解码、96 桶峰值缓存后重画真包络；解码失败静默退回合成伪波形；演示素材保持伪波形。
+- 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\media.js, js\timeline.js, js\clipkit.js, js\state.js, js\main.js, js\panewins.js}。
+- 生效方式：纯前端脚本，页面刷新即生效；未动后端。
+- 测试：tdcdp 24/24（一条断言按字幕行新基线适配：上拖撞 62% 占比上限属既有设计上限）· audit_four 74/74 · shrink_audit 30/30 · smoke 19/19（字幕面/添加字幕/漏斗三层/真波形 96 桶解码/折叠三行全绿）。

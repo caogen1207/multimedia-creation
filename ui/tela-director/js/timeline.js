@@ -8,6 +8,7 @@ function layout(){
   renderRuler();
   renderClips();
   drawWave();
+  renderSubs(); // P6：字幕小块随布局刷新
   positionPlayhead();
   updateInfo();
 }
@@ -92,6 +93,28 @@ function updateToolStates(){
 }
 
 /* ---------- 音频波形轨 ---------- */
+/* P15：真波形——带 url 的音频用 WebAudio 解码一次并缓存峰值（fetch/解码异步，就绪后重画；失败保持伪波形） */
+const ClipPeaks = {}; // 峰值缓存（按 aud id）
+let _actx = null;
+function requestPeaks(a){
+  try {
+    if(!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+    fetch(a.url).then(r => r.arrayBuffer())
+      .then(buf => _actx.decodeAudioData(buf))
+      .then(ac => {
+        const ch = ac.getChannelData(0), N = 96, step = Math.max(1, Math.floor(ch.length / N)), pk = new Float32Array(N);
+        for(let i = 0; i < N; i++){
+          let m = 0;
+          const s0 = i * step, s1 = Math.min(ch.length, s0 + step);
+          for(let j = s0; j < s1; j++){ const v = Math.abs(ch[j]); if(v > m) m = v; }
+          pk[i] = m;
+        }
+        ClipPeaks[a.id] = pk;
+        drawWave();
+      })
+      .catch(() => { }); // 解不了就留着合成伪波形，不报错打断界面
+  } catch { }
+}
 function drawWave(){
   const cv = $('waveCv');
   const AH = Math.max(24, parseInt((getComputedStyle(document.documentElement).getPropertyValue('--atrackH') || '48'), 10) || 48); // P12：波形高度跟随 tlFit 分配的轨高（行高恒定，多出的内容走横向滚动）
@@ -101,15 +124,25 @@ function drawWave(){
   g.clearRect(0, 0, w, AH);
   const mid = AH / 2, half = AH * 0.42;
 
-  // 每段音频画波形
+  // 每段音频画波形（P15：真素材走真峰值重绘，演示段保持合成伪波形）
   S.auds.forEach(a => {
     const rnd = mulberry32(a.seedn);
     const x0 = a.start * S.zoom, x1 = (a.start + a.dur) * S.zoom;
     g.fillStyle = 'rgba(52,211,153,.85)';
-    for(let x = x0; x < x1; x += 3){
-      const env = Math.sin((x - x0) / Math.max(x1 - x0, 1) * Math.PI);
-      const amp = (0.2 + rnd() * 0.8) * env * half;
-      g.fillRect(x, mid - amp, 2, amp * 2);
+    const pk = ClipPeaks[a.id];
+    if(pk){
+      const bw = Math.max((x1 - x0) / pk.length - 1, 1);
+      for(let i = 0; i < pk.length; i++){
+        const amp = Math.max(pk[i] * half, 1);
+        g.fillRect(x0 + (x1 - x0) * i / pk.length, mid - amp, bw, amp * 2);
+      }
+    } else {
+      for(let x = x0; x < x1; x += 3){
+        const env = Math.sin((x - x0) / Math.max(x1 - x0, 1) * Math.PI);
+        const amp = (0.2 + rnd() * 0.8) * env * half;
+        g.fillRect(x, mid - amp, 2, amp * 2);
+      }
+      if(a.url) requestPeaks(a); // 真素材：触发一次异步解码
     }
     if(a.sel){ g.strokeStyle = 'rgba(34,211,238,.95)'; g.lineWidth = 1.5; } else { g.strokeStyle = 'rgba(52,211,153,.4)'; g.lineWidth = 1; } // 选中音频段青色描边（与片段选中态同色板）
     g.strokeRect(x0 + .5, 2.5, x1 - x0 - 1, AH - 5);
@@ -134,6 +167,35 @@ function drawWave(){
 }
 
 /* ---------- 播放头与信息 ---------- */
+/* ---------- P6：字幕轨（逐句小块，点小块 → 文案台字幕面；右键空白 → 空时间轴菜单可添加字幕） ---------- */
+function renderSubs(){
+  const st = $('sTrack');
+  if(!st) return;
+  st.innerHTML = '';
+  S.subs.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'tl-sub-chunk' + (s.sel ? ' sel' : '');
+    d.style.left = (s.start * S.zoom) + 'px';
+    d.style.width = Math.max(s.dur * S.zoom - 2, 24) + 'px';
+    d.textContent = s.text || '（空字幕）';
+    d.dataset.id = s.id;
+    d.onclick = e => {
+      e.stopPropagation();
+      S.subs.forEach(x => x.sel = (x === s));
+      renderSubs();
+      if(window.ClipKit) window.ClipKit.onSubSelect(s);
+    };
+    st.appendChild(d);
+  });
+  if(!S.subs.length){
+    const tip = document.createElement('div');
+    tip.className = 'tl-guide';
+    tip.style.fontSize = '11px';
+    tip.innerHTML = '&#25991; 字幕轨是空的 · 在时间轴空白处右键 →「添加字幕」';
+    st.appendChild(tip);
+  }
+}
+
 function positionPlayhead(){
   $('playhead').style.left = (S.playT * S.zoom) + 'px';
 }

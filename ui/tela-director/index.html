@@ -34,18 +34,23 @@
       <div class="toprow">
         <div class="media" id="panelMedia">
           <div class="phead">&#128444; 媒体架 <span class="cnt" id="mediaCnt">段 0</span></div>
-          <div class="filters">
-            <button class="on" data-f="all">全部</button>
-            <button data-f="img">图片</button>
-            <button data-f="vid">视频</button>
-            <button data-f="aud">音频</button>
-            <span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span>
-          </div>
-          <div class="mediascroll">
-            <div class="subhead"><span>参考图片 · 本段用 <b id="refUse">0</b></span><span>最多 9 张</span></div>
-            <div class="grid" id="refGrid"></div>
-            <div class="subhead" style="margin-top:12px;"><span>全部素材</span><span class="add" id="addAll">＋ 添加</span></div>
-            <div class="grid" id="allGrid"></div>
+          <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="第一层：按名字检索"></div>
+          <div class="m-body">
+            <div class="m-funnel" id="mFunnel" title="第二/三层：状态与类型漏斗（单选互斥）">
+              <button class="on" data-f="all">全部</button>
+              <button data-f="used">已用</button>
+              <button data-f="unused">未用</button>
+              <span class="mf-sep"></span>
+              <button data-f="img" title="图片">图</button>
+              <button data-f="vid" title="视频">视频</button>
+              <button data-f="aud" title="音频">音频</button>
+            </div>
+            <div class="mediascroll">
+              <div class="subhead"><span>参考图片 · 本段用 <b id="refUse">0</b></span><span>最多 9 张</span></div>
+              <div class="grid" id="refGrid"></div>
+              <div class="subhead" style="margin-top:12px;"><span>全部素材</span><span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span><span class="add" id="addAll">＋ 添加</span></div>
+              <div class="grid" id="allGrid"></div>
+            </div>
           </div>
           <div class="loraBar">
             <span>风格与 LoRA</span><span class="seg">段 0</span><span class="seg">副 LoRA 0</span>
@@ -137,6 +142,7 @@
               </div>
               <div class="g-tracks2" id="gTracks2" title="轨道 2（次视频轨）：媒体架素材拖到其空轨槽自动落段">&#8203;2</div>
               <div class="g-aud"><button id="btnAudHead" title="音频轨">&#128266;</button></div>
+              <div class="g-strack" id="gStrack" title="字幕轨：点小块在文案台弹出字幕面编辑；高度不够时自动折叠">&#25991;</div>
             </div>
 
             <div class="tl-scroll" id="tlScroll">
@@ -145,6 +151,7 @@
                 <div class="tl-vtrack" id="vTrack"></div>
                 <div class="tl-vtrack2" id="vTrack2" title="轨道 2：空轨槽——拖素材自动落段；高度不够时会自动折叠（可展开）"></div>
                 <div class="tl-atrack" id="aTrack"><canvas id="waveCv"></canvas></div>
+                <div class="tl-strack" id="sTrack" title="字幕轨（P6）：逐句小块；点小块 → 文案台字幕面；右键空白 → 添加字幕"></div>
                 <div class="tl-playhead" id="playhead"><span class="ph-cap"></span></div>
               </div>
             </div>

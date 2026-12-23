@@ -132,3 +132,10 @@
   background:#1c1c22; border:1px solid var(--line); color:var(--amber); border-radius:5px;
   font-size:10px; padding:3px 2px; cursor:pointer; }
 .tl-fold:hover{ color:var(--cyan); border-color:var(--cyan); }
+/* P6：字幕轨（逐句小块；行高 26 计入 tlFit 折叠账，折叠序 音频→字幕→次级视频） */
+.tl-strack{ height:26px; position:relative; }
+.g-strack{ height:26px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--line); color:var(--dim2); font-size:11px; }
+.tl-sub-chunk{ position:absolute; top:3px; bottom:3px; background:#1f2a33; border:1px solid #2f4756; border-radius:5px; color:#bcd6e4;
+  font-size:11px; display:flex; align-items:center; padding:0 6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }
+.tl-sub-chunk:hover{ border-color:var(--cyan); color:#e8f6fb; }
+.tl-sub-chunk.sel{ border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan); }

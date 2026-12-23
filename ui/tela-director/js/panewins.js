@@ -197,10 +197,12 @@
 		const strk = brow.querySelector(".tl-strack"), gSt = brow.querySelector(".g-strack"); // 字幕轨（批次4）一并计入折叠账
 		const SUBH = strk ? 26 : 0;
 		let aShow = !!aEl && !S.tlHideAud, sShow = !!sEl && !S.tlHideSub;
-		let need = RULER + MAIN_MIN + SUBH + (aShow ? AUD_MIN : 0) + (sShow ? SUB_MIN : 0);
+		let subShow = !!strk && !S.tlHideSubs;
+		let need = RULER + MAIN_MIN + (subShow ? SUBH : 0) + (aShow ? AUD_MIN : 0) + (sShow ? SUB_MIN : 0);
 		if (bodyH < need && aShow) { aShow = false; need -= AUD_MIN; } // 折叠顺序自下而上：音频轨先收（剪映）
-		if (bodyH < need && sShow) { sShow = false; need -= SUB_MIN; }  // 再收次级视频轨；主轨永远保留（硬规则）
-		const avail = Math.max(MAIN_MIN, bodyH - RULER - SUBH);
+		if (bodyH < need && subShow) { subShow = false; need -= SUBH; } // 字幕轨第二收
+		if (bodyH < need && sShow) { sShow = false; need -= SUB_MIN; }  // 最后收次级视频轨；主轨永远保留（硬规则）
+		const avail = Math.max(MAIN_MIN, bodyH - RULER - (subShow ? SUBH : 0));
 		const mins = MAIN_MIN + (sShow ? SUB_MIN : 0) + (aShow ? AUD_MIN : 0);
 		const extra = Math.max(0, avail - mins);
 		const v = MAIN_MIN + Math.round(extra * 0.62); // 富余高度按「主轨 62% · 轨道2 22% · 音频轨其余」分配（剪映式：窗口变高轨道跟着长高）
@@ -213,18 +215,18 @@
 		if (gS) gS.style.display = sShow ? "" : "none";
 		if (aEl) aEl.style.display = aShow ? "" : "none";
 		if (gA) gA.style.display = aShow ? "" : "none";
-		if (strk) strk.style.height = SUBH ? SUBH + "px" : "";
-		if (gSt) gSt.style.height = SUBH ? SUBH + "px" : "";
+		if (strk) strk.style.display = subShow ? "" : "none";
+		if (gSt) gSt.style.display = subShow ? "" : "none";
 		// 折叠指示钮（tl-gutter 尾部、绝对定位不占轨高预算）：有轨道被折叠才出现；点它尝试全部展开，高度不够会自动保持折叠并给出提示
-		const folded = (aEl && !aShow ? 1 : 0) + (sEl && !sShow ? 1 : 0);
+		const folded = (aEl && !aShow ? 1 : 0) + (strk && !subShow ? 1 : 0) + (sEl && !sShow ? 1 : 0);
 		let btn = brow.querySelector(".tl-fold");
 		if (!btn) {
 			const gut = brow.querySelector(".tl-gutter");
 			if (gut) {
 				btn = document.createElement("button"); btn.type = "button"; btn.className = "tl-fold";
 				btn.onclick = () => {
-					S.tlHideAud = false; S.tlHideSub = false; tlFit(); persist();
-					const left = (aEl && aEl.style.display === "none" ? 1 : 0) + (sEl && sEl.style.display === "none" ? 1 : 0);
+					S.tlHideAud = false; S.tlHideSub = false; S.tlHideSubs = false; tlFit(); persist();
+					const left = (aEl && aEl.style.display === "none" ? 1 : 0) + (strk && strk.style.display === "none" ? 1 : 0) + (sEl && sEl.style.display === "none" ? 1 : 0);
 					if (left) toast("时间轴高度不够，已自动保持折叠 —— 拖时间轴上缘的横线把时间轴变高再展开");
 				};
 				gut.appendChild(btn);

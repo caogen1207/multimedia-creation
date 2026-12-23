@@ -7,6 +7,7 @@ const S = {
   clips: [],   // {id,start,dur,versions:[url],cur,gen,join,tags:[],sel}
   clips2: [],  // P17：轨道 2（次视频轨）的段，结构同 clips；空轨槽接受媒体架拖拽
   auds: [],    // {id,start,dur,seedn}
+  subs: [],    // P6：字幕逐句小块 {id,start,dur,text,sel}
   refs: [],    // {id,url,name,sel}
   all: [],     // {id,url,name,kind}
   filter: 'all',

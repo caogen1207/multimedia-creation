@@ -62,7 +62,7 @@
   document.head.appendChild(css);
 
   /* ================= P21：文案台三面换脸（窗内原位切换，不开新窗） ================= */
-  let face = 'script', curClip = null, curAud = null, tabClip = null;
+  let face = 'script', curClip = null, curAud = null, curSub = null, tabClip = null;
 
   function tabsInit(){
     const tabs = $id('scriptTabs'); if(!tabs) return;
@@ -76,7 +76,7 @@
   function markTabs(){
     const tabs = $id('scriptTabs'); if(!tabs) return;
     const bs = [...tabs.querySelectorAll('button')];
-    const clipFace = face === 'video' || face === 'audio' || face === 'props';
+    const clipFace = face === 'video' || face === 'audio' || face === 'props' || face === 'subs';
     if(tabClip) tabClip.style.display = clipFace ? '' : 'none';
     bs.forEach(b => b.classList.remove('on'));
     if(!clipFace) bs[0] && bs[0].classList.add('on'); else tabClip && tabClip.classList.add('on');
@@ -145,9 +145,28 @@
       + group('存储', '<div class="pf-note">本地自动保存 · 浏览器存储 qstudio.pw.tela.v1 / ' + TL_NAME_KEY + '（「工作区 → 保存布局」可命名多套）</div>');
   }
 
+  /* P6：字幕面（点字幕小块 → 文本 + 起终编辑 + 增删；仍在文案台窗内，不开新窗） */
+  function addSub(){
+    const s = { id: uid(), start: S.playT, dur: 4, text: '新字幕', sel: true };
+    S.subs.forEach(x => x.sel = false);
+    S.subs.push(s);
+    curSub = s;
+    renderSubs();
+    toast('已在播放头处添加字幕');
+    return s;
+  }
+  function subsFace(s){
+    if(!s) return group('字幕 · 编辑', '<div class="pf-note">点字幕轨上的字幕小块，或时间轴空白右键 →「添加字幕」。</div>');
+    let html = '<div class="pf-row"><label>文本</label><textarea data-act="subtext" rows="3" style="flex:1;min-height:56px;font-size:12px">' + esc(s.text) + '</textarea></div>';
+    html += row('起点', '<input type="number" data-act="substart" min="0" max="600" step="0.5" value="' + s.start + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+    html += row('长度', '<input type="number" data-act="subdur" min="0.5" max="120" step="0.5" value="' + s.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+    html += row('动作', '<button type="button" class="btn" data-act="subadd">＋ 加字幕</button><button type="button" class="btn" data-act="subdel">🗑 删这条</button>');
+    return group('字幕 · 第 ' + (S.subs.indexOf(s) + 1) + ' 句', html);
+  }
+
   function renderFace(){
     const pf = $id('paramFace'); if(!pf) return;
-    pf.innerHTML = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : propsFace();
+    pf.innerHTML = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
     bindFace(pf);
   }
 
@@ -179,6 +198,11 @@
       if(act === 'audname'){ el.onchange = () => { if(!curAud) return; curAud.name = el.value.trim() || null; toast('音频已改名'); }; return; }
       if(act === 'norm'){ el.onchange = () => { if(curAud) curAud.norm = el.checked; toast('响度归一（演示）：' + (el.checked ? '开' : '关')); }; return; }
       if(act === 'tlname'){ el.onchange = () => { const v = el.value.trim() || '时间轴 1'; try { localStorage.setItem(TL_NAME_KEY, v); } catch { } const chip = $('tlNameChip'); if(chip) chip.textContent = v; toast('时间轴名字已保存'); }; return; }
+      if(act === 'subtext'){ el.oninput = () => { if(curSub){ curSub.text = el.value; renderSubs(); } }; return; }
+      if(act === 'substart'){ el.onchange = () => { if(curSub){ curSub.start = Math.max(0, parseFloat(el.value) || 0); renderSubs(); } }; return; }
+      if(act === 'subdur'){ el.onchange = () => { if(curSub){ curSub.dur = Math.max(0.5, parseFloat(el.value) || 0.5); renderSubs(); } }; return; }
+      if(act === 'subadd'){ el.onclick = () => { addSub(); renderFace(); }; return; }
+      if(act === 'subdel'){ el.onclick = () => { if(!curSub) return; S.subs = S.subs.filter(x => x !== curSub); curSub = null; renderSubs(); renderFace(); toast('已删除该字幕'); }; return; }
     });
     pf.querySelectorAll('[data-tone]').forEach(dot => {
       const c = selectedClip();
@@ -195,11 +219,8 @@
   function applyDur(c, nd){
     nd = Math.max(1, Math.min(600, nd));
     c.dur = nd;
-    const i = S.clips.indexOf(c);
-    for(let j = i + 1; j < S.clips.length; j++){
-      const need = S.clips[j - 1].start + S.clips[j - 1].dur;
-      if(S.clips[j].start < need) S.clips[j].start = need;
-    }
+    const arr = trackOf(c);
+    shiftAfter(arr, arr.indexOf(c)); // P17：双轨解耦——按所在轨顺延
     layout(); renderFace();
   }
 
@@ -269,6 +290,7 @@
     return [
       { ic: '＋', t: '添加一段', k: '＋', f: () => $('toolAdd').click() },
       { ic: '♪', t: '在播放头添加音频', f: () => $('toolAud').click() },
+      { ic: '文', t: '添加字幕', f: () => { addSub(); showFace('subs'); } }, // P6：空轨/空白处直达字幕
       { ic: '▤', t: '时间轴属性', sub: true, f: () => showFace('props') },
     ].concat(tailItems);
   }
@@ -295,10 +317,7 @@
     const start = sel ? sel.start + sel.dur : S.total;
     S.clips.forEach(x => x.sel = false);
     S.clips.splice(i + 1, 0, { id: uid(), start, dur: cp.dur, versions: cp.versions.slice(), cur: cp.cur, gen: cp.gen, join: cp.join, tags: cp.tags.slice(), name: cp.name, sel: true });
-    for(let j = i + 2; j < S.clips.length; j++){
-      const need = S.clips[j - 1].start + S.clips[j - 1].dur;
-      if(S.clips[j].start < need) S.clips[j].start = need;
-    }
+    shiftAfter(S.clips, i + 1); // P17：统一顺延（主轨）
     layout(); toast('已粘贴片段到其后');
   }
   function selectAllClips(){
@@ -371,6 +390,8 @@
         if(!a && face !== 'script') showFace('props');
       });
     }
+    const stk = $('sTrack'); // P6：字幕轨空白右键也走同一份空时间轴菜单（含「添加字幕」）
+    if(stk) stk.addEventListener('contextmenu', e => { e.preventDefault(); openMenu('时间轴', emptyMenuItems(), e.clientX, e.clientY); });
     document.addEventListener('click', e => {
       if(!menu.hidden && !menu.contains(e.target)) closeMenu();
       if(ovfDd && !ovfDd.contains(e.target) && !e.target.closest('.ovf')) closeOvf();
@@ -404,6 +425,7 @@
     onSelect: (c) => { if(!c) return; curClip = c; showFace('video'); },
     onEmptySelect: () => showFace('props'),
     onAudSelect: selectAudById,
+    onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 文案台字幕面
     showFace: showFace,
     fitRows: fitRows,
   };

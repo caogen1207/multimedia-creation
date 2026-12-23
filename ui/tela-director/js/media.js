@@ -26,18 +26,29 @@ function renderRefs(){
   $('refUse').textContent = S.refs.filter(r => r.sel).length;
 }
 
+/* P2：三层漏斗过滤——①名字检索(S.q) ②状态(all/used/unused) ③类型(img/vid/aud)，单选互斥、检索随时叠加 */
+function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.url === a.url); } // 视频看 srcId 落段，音频看已落音频轨
 function renderAll(){
   const g = $('allGrid');
   g.innerHTML = '';
-  const list = S.all.filter(a =>
-    S.filter === 'all' ||
-    (S.filter === 'img' && a.kind === 'img') ||
-    (S.filter === 'vid' && a.kind === 'vid') ||
-    (S.filter === 'aud' && a.kind === 'aud')
-  );
+  const q = (S.q || '').trim().toLowerCase();
+  const f = S.filter || 'all';
+  const list = S.all.filter(a => {
+    if(f === 'used' && !isUsedAsset(a)) return false;
+    if(f === 'unused' && isUsedAsset(a)) return false;
+    if((f === 'img' || f === 'vid' || f === 'aud') && a.kind !== f) return false;
+    if(q && String(a.name).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  if(!list.length){
+    const tip = document.createElement('div');
+    tip.style.cssText = 'grid-column:1/-1;color:var(--dim2);font-size:12px;padding:8px 2px';
+    tip.textContent = S.all.length ? '没有符合当前漏斗条件的素材（换个筛子试试）' : '媒体架还空着 —— 点下面「＋ 添加」导入素材';
+    g.appendChild(tip);
+  }
   list.forEach(a => {
     const d = document.createElement('div');
-    d.className = 'card' + (S.clips.some(c => c.srcId === a.id) ? ' used' : ''); // P1：已排进时间轴的素材标"已添加"
+    d.className = 'card' + (isUsedAsset(a) ? ' used' : ''); // P1：已排进时间轴的素材标"已添加"
     let inner;
     if(a.kind === 'vid') inner = '<video src="' + a.url + '" muted></video>';
     else if(a.kind === 'aud') inner = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)">&#127925;</div>';
@@ -70,18 +81,21 @@ function updateStat(){
   const i = S.all.filter(a => a.kind === 'img').length;
   const v = S.all.filter(a => a.kind === 'vid').length;
   const u = S.all.filter(a => a.kind === 'aud').length;
-  $('filterStat').textContent = '图 ' + i + ' · 视频 ' + v + ' · 音频 ' + u;
-  $('mediaCnt').textContent = '段 ' + S.clips.length;
+  const used = S.all.filter(isUsedAsset).length;
+  $('filterStat').textContent = '图 ' + i + ' · 视频 ' + v + ' · 音频 ' + u + ' · 已用 ' + used;
+  $('mediaCnt').textContent = '段 ' + (S.clips.length + S.clips2.length);
 }
 
-document.querySelectorAll('.filters button').forEach(b => {
+/* P2：漏斗竖列单选 + 检索框实时过滤 */
+document.querySelectorAll('#mFunnel button').forEach(b => {
   b.onclick = () => {
-    document.querySelectorAll('.filters button').forEach(x => x.classList.remove('on'));
+    document.querySelectorAll('#mFunnel button').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
     S.filter = b.dataset.f;
     renderAll();
   };
 });
+$('mediaSearch').oninput = e => { S.q = e.target.value; renderAll(); };
 
 function pickFiles(target){
   const inp = $('filePick');
