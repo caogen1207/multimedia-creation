@@ -10,8 +10,9 @@ const S = {
   subs: [],    // P6：字幕逐句小块 {id,start,dur,text,sel}
   refs: [],    // {id,url,name,sel}
   all: [],     // {id,url,name,kind}
-  cat: 'all',   // v3 类型维：all / img / vid / aud / lora / style（顶行标签）
-  st: 'all',    // v3 状态维：all / used / unused（左列漏斗）；两维正交
+  src: 'all',   // 媒体架来源维（批次B）：all / clip（选中片段引用的素材）/ fav（收藏）
+  mtype: 'all', // 媒体架类型维（批次B）：all/img/vid/mus/voi/char/scene/prop/comp —— 与来源维两维求交
+  favs: new Set(), // 收藏素材 id 集合（localStorage qstudio.tela.favs 持久 + M2 快照）
   zoom: 18,    // 像素/秒
   playT: 0,
   playing: false,

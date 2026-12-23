@@ -28,7 +28,7 @@
 		{ label: "文件", items: [
 			{ t: "打开工程…", f: () => toast("打开工程：工程列表即将上线（当前自动加载当前工程）") },
 			{ t: "保存工程", f: () => toast("工程已保存（自动保存也照常开着）") },
-			{ t: "导入媒体…", f: () => { const a = $("addAll"); if (a) a.click(); else toast("导入入口不在当前页"); } },
+			{ t: "导入媒体…", f: () => { const a = $("mImport"); if (a) a.click(); else toast("导入入口不在当前页"); } },
 			{ sep: true },
 			{ t: "导出本段", f: () => { const b = $("btnExport"); if (b) b.click(); } },
 			{ t: "合并导出…", f: () => { const b = $("btnExportAll"); if (b) b.click(); } },

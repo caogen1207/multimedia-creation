@@ -83,6 +83,7 @@
       scriptText: scriptEl ? scriptEl.value : '',
       tags: { used: tags, cat: (typeof tagCat !== 'undefined' ? tagCat : 'all') },
       removedMaterialIds: removed,
+      favs: (S.favs && Array.from(S.favs)) || [],
       ui: { panelLayout: lsGet(PANEL_LS), tlName: lsGet(TL_NAME_KEY) },
     };
     return { schema: 1, materialRoot: materialRoot(), state: st };
@@ -123,6 +124,7 @@
     }
     if (typeof tagCat !== 'undefined') { try { tagCat = (st.tags && typeof st.tags.cat === 'string') ? st.tags.cat : 'all'; } catch { } }
     S.scriptText = typeof st.scriptText === 'string' ? st.scriptText : '';
+    S.favs = new Set(Array.isArray(st.favs) ? st.favs : []);
     S._copy = null;
     // 旧 id 之上抬高 uid 计数，防新片段/字幕/标记撞 id
     let maxId = 0;
