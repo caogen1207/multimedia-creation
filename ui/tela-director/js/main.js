@@ -173,6 +173,8 @@ async function init(){
     if(realAssets.length) applyRealShowcase(realAssets);
     else seed(); // 离线兜底：真实清单也拿不到时才用彩色占位演示
     $('scriptBox').value = DEMO_SCRIPT_TEXT;
+  } else {
+    $('scriptBox').value = (typeof S.scriptText === 'string') ? S.scriptText : ''; // M2：还原存档里的提示词文本
   }
   renderTagCats();
   renderTagChips();

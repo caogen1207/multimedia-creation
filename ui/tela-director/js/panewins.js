@@ -365,7 +365,28 @@
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-	window.PaneWins = { TRACKS, swap: swapPanels, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
+	// M2：把参数配置里的面板布局快照（qstudio.pw.tela.v1 的 JSON）在运行中应用（跨浏览器/清过 localStorage 时由 TelaStore.restore 调用；同浏览器刷新已由 boot 按 localStorage 应用）
+	function applyStateSnapshot(snap) {
+		try {
+			if (!snap || typeof snap !== "object") return false;
+			for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } // 先全部展开回初始样式
+			S.slots = Object.assign({}, snap.slots || {});
+			applySlots();
+			const nextTracks = {};
+			for (const [k, v] of Object.entries(snap.tracks || {})) if (!k.endsWith("_prev") && typeof v === "number") nextTracks[k] = v;
+			S.tracks = nextTracks;
+			S.collapsed = Array.isArray(snap.collapsed) ? snap.collapsed.slice() : [];
+			S.tlExt = !!snap.tlExt;
+			buildGutters();
+			for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t);
+			setTlExt(!!snap.tlExt);
+			for (const id of S.collapsed) { const el = document.getElementById(id); if (el && !collapsed.has(id)) applyCollapse(el, true); }
+			relinkTracks(); layoutExtTracks(); persist();
+			if (window.ClipKit) window.ClipKit.fitRows();
+			return true;
+		} catch { return false; }
+	}
+	window.PaneWins = { TRACKS, swap: swapPanels, applyState: applyStateSnapshot, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
 		// v3批次B：标签库条件存在——只在提示词窗「提示词」页时显示；隐藏时它的拖线一起收起，flex 列里提示词窗自动占满
 		tagsVisible: (on) => { const el = document.getElementById("panelTags"); if (!el) return; el.style.display = on ? "" : "none"; for (const g of guttersOf()) if (g.dataset.track === "tags") g.style.display = on ? "" : "none"; if (on) { const t = TRACKS.find((x) => x.id === "tags"); if (t) applyTrack(t); } if (window.ClipKit) window.ClipKit.fitRows(); } };
 })();

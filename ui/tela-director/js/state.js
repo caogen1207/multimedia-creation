@@ -34,6 +34,9 @@ const S = {
 };
 let _uid = 1;
 const uid = () => _uid++;
+/* M2：从配置还原现场后，把 uid 计数抬到旧 id 之上，避免新片段/标记/字幕与还原对象撞 id */
+function ensureUidAbove(n){ if(typeof n === 'number' && Number.isFinite(n) && n + 1 > _uid) _uid = n + 1; }
+window.ensureUidAbove = ensureUidAbove;
 
 /* ================= D1：轨道状态读写（有效值 = 独奏覆盖在手动状态之上） ================= */
 const TK_KEYS = ['v1', 'v2', 'aud', 'sub'];
