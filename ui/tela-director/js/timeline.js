@@ -116,6 +116,105 @@ function applyDisplayPrefs(){
   if(TLP.showWave !== false) scheduleClipWaves();
 }
 
+/* ================= U1：时间轴历史栈（撤销/重做） + 鼠标模式 ================= */
+const TL_HISTORY_MAX = 80;
+let _tlUndo = [], _tlRedo = [];
+let TL_MODE = 'select'; // select | split | left_all | right_all
+function tlSnapshot(){
+  return JSON.stringify({
+    clips: S.clips, clips2: S.clips2, auds: S.auds, subs: S.subs, marks: S.marks || [],
+    selClip: S.clips.concat(S.clips2).filter(c => c.sel).map(c => c.id),
+    selAud: S.auds.filter(a => a.sel).map(a => a.id), selSub: S.subs.filter(s => s.sel).map(s => s.id)
+  });
+}
+function updateHistoryUI(){
+  const u = $('btnUndo'), r = $('btnRedo');
+  if(u){ u.classList.toggle('off', !_tlUndo.length); u.title = (_tlUndo.length ? '撤销（Ctrl+Z）· 上一步：' + _tlUndo[_tlUndo.length - 1].label : '撤销（Ctrl+Z）：没有可撤销的操作'); }
+  if(r){ r.classList.toggle('off', !_tlRedo.length); r.title = (_tlRedo.length ? '重做/恢复（Ctrl+Y）· 下一步：' + _tlRedo[_tlRedo.length - 1].label : '重做/恢复（Ctrl+Y）：没有可重做的操作'); }
+}
+function pushUndo(label, snapshotBefore){
+  const snap = snapshotBefore || tlSnapshot();
+  _tlUndo.push({ label: label || '编辑', snap });
+  if(_tlUndo.length > TL_HISTORY_MAX) _tlUndo.shift();
+  _tlRedo = [];
+  updateHistoryUI();
+}
+window.pushUndo = pushUndo;
+window.tlSnapshot = tlSnapshot;
+function restoreTimelineFromSnapshot(str){
+  let st = null; try { st = JSON.parse(str); } catch { return false; }
+  if(!st) return false;
+  hideSlotHover(); closeSlotMenu(); closeTlPop(); hideTlSnapLine();
+  S.clips.length = 0; (st.clips || []).forEach(c => S.clips.push(c));
+  S.clips2.length = 0; (st.clips2 || []).forEach(c => S.clips2.push(c));
+  S.auds.length = 0; (st.auds || []).forEach(a => S.auds.push(a));
+  S.subs.length = 0; (st.subs || []).forEach(s => S.subs.push(s));
+  S.marks = (st.marks || []).map(m => Object.assign({}, m));
+  const sc = new Set(st.selClip || []), sa = new Set(st.selAud || []), ss = new Set(st.selSub || []);
+  S.clips.concat(S.clips2).forEach(c => { c.sel = sc.has(c.id); });
+  S.auds.forEach(a => { a.sel = sa.has(a.id); });
+  S.subs.forEach(s => { s.sel = ss.has(s.id); });
+  const maxId = Math.max(0, ...[S.clips, S.clips2, S.auds, S.subs, S.marks].map(arr => arr.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0)));
+  if(window.ensureUidAbove) window.ensureUidAbove(maxId);
+  syncGenModes();
+  layout();
+  if(window.ClipKit){
+    const c = selectedClip(); const a = selectedAudioItem(); const s = selectedSubItem();
+    if(c && window.ClipKit.onSelect) window.ClipKit.onSelect(c);
+    else if(a && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
+    else if(s && window.ClipKit.onSubSelect) window.ClipKit.onSubSelect(s);
+    else if(window.ClipKit.syncAfterTracks) window.ClipKit.syncAfterTracks();
+  }
+  updateHistoryUI();
+  return true;
+}
+function undoLastTimeline(){
+  if(!_tlUndo.length) return toast('没有可撤销的操作');
+  const e = _tlUndo.pop();
+  _tlRedo.push({ label: e.label, snap: tlSnapshot() });
+  restoreTimelineFromSnapshot(e.snap);
+  toast('已撤销：' + e.label);
+}
+function redoLastTimeline(){
+  if(!_tlRedo.length) return toast('没有可重做的操作（先撤销一步才能重做/恢复）');
+  const e = _tlRedo.pop();
+  _tlUndo.push({ label: e.label, snap: tlSnapshot() });
+  restoreTimelineFromSnapshot(e.snap);
+  toast('已重做/恢复：' + e.label);
+}
+window.undoTimeline = undoLastTimeline; window.redoTimeline = redoLastTimeline;
+window.getTimelineHistory = () => ({ undo: _tlUndo.map(x => x.label), redo: _tlRedo.map(x => x.label) });
+
+function tlSetMode(m){
+  if(['select', 'split', 'left_all', 'right_all'].indexOf(m) < 0) return;
+  TL_MODE = m;
+  const tl = $('panelTl');
+  if(tl){ tl.classList.toggle('tl-mode-split', m === 'split'); tl.classList.toggle('tl-mode-leftall', m === 'left_all'); tl.classList.toggle('tl-mode-rightall', m === 'right_all'); }
+  document.body.classList.toggle('tl-mode-split', m === 'split');
+  // 按钮图标随模式（U4顶行有则更新；没有也不报错）
+  const ic = $('modeIcon'); if(ic) ic.innerHTML = m === 'split' ? '&#9986;' : m === 'left_all' ? '&#8676;' : m === 'right_all' ? '&#8677;' : '&#10145;';
+  if(window.ClipKit && window.ClipKit.fitRows) setTimeout(() => window.ClipKit.fitRows(), 0);
+  const names = { select: '选择', split: '分割', left_all: '向左全选', right_all: '向右全选' };
+  toast('时间轴鼠标模式：' + names[m] + (m === 'split' ? '（点片段/音频某处切两段 · B 回到选择）' : m === 'left_all' ? '（点空白选中播放头左侧全部片段）' : m === 'right_all' ? '（点空白选中播放头右侧全部片段）' : '（A）'));
+}
+window.tlSetMode = tlSetMode; window.tlGetMode = () => TL_MODE;
+function selectBySide(side){
+  const t = S.playT, eps = 1e-6;
+  const hit = x => side === 'left' ? (x.start < t - eps) : (x.start >= t - eps);
+  let n = 0;
+  S.clips.forEach(c => { c.sel = hit(c); if(c.sel) n++; });
+  S.clips2.forEach(c => { c.sel = hit(c); if(c.sel) n++; });
+  S.auds.forEach(a => { a.sel = hit(a); if(a.sel) n++; });
+  S.subs.forEach(s => { s.sel = hit(s); if(s.sel) n++; });
+  renderClips(); drawWave(); renderSubs(); updateToolStates(); updateInfo();
+  const sc = S.clips.find(c => c.sel) || S.clips2.find(c => c.sel);
+  if(sc && window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(sc);
+  toast((side === 'left' ? '已向左全选：' : '已向右全选：') + n + ' 个片段（播放头 ' + fmtDur(t) + '）');
+  return n;
+}
+window.selectLeftAll = () => selectBySide('left');
+window.selectRightAll = () => selectBySide('right');
+
 /* T9：总时长完全由真实素材片段算出——主轨/轨道2/音频/字幕里所有实际占时的最大结束时间；
    不再有 Math.max(50,…) 固定尾巴。T10 的首尾帧占位符挂在 clip 上、没有 dur，天然不参与。空轴 → 0。 */
 function computeTimelineEnd(){
@@ -145,6 +244,9 @@ window.packMain = packMain;
 /* ---------- 总布局 ---------- */
 function layout(){
   packMain(); // T1④：每次重排前先收拢主轨（幂等）
+  // U1：首次见到真实视频/音频时记下素材原始可用长度（裁剪上限）；已裁过的不覆盖
+  S.clips.concat(S.clips2).forEach(c => { if(c && c.srcDur == null && c.gen && isClipVideoMedia(c)) c.srcDur = c.dur; });
+  S.auds.forEach(a => { if(a && a.srcDur == null && a.url) a.srcDur = a.dur; });
   S.total = computeTimelineEnd(); // T9：真实片段最大结束时间（主/副轨/音频/字幕），空轴=0
   // T9：空轴给 240px 的最小画布宽度只为显示空态引导与拖动落料区（不影响 S.total=0、标尺只画 0 刻度）
   $('tlCanvas').style.width = (S.total > 0 ? Math.max(S.total * S.zoom, 10) : 240) + 'px';
@@ -241,6 +343,7 @@ function renderTrackClips(v, list, numBase, tkKey){
       else inner += '<img src="' + esc(vsrc) + '">';
     }
     inner += '</div>';
+    inner += '<span class="trim-edge left" title="拖动裁剪片段头部（前边框）"></span><span class="trim-edge right" title="拖动裁剪片段尾部（后边框）"></span>';
     inner += '<span class="cnum">' + fidx + '</span>';
     if(!c.gen) inner += '<span class="miss">缺1采</span>';
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
@@ -252,7 +355,14 @@ function renderTrackClips(v, list, numBase, tkKey){
       d.dataset.genMode = gm;
       d.title = '生成模式：' + genModeLabel(gm) + (c.headSlot ? ' · 首帧占位：' + (c.headSlot.img ? '已有图' : '空') : '') + (c.tailSlot ? ' · 尾帧占位：' + (c.tailSlot.img ? '已有图' : '空') : ''); // T10：hover 可得知模式
     }
-    d.onclick = () => { if(window._tlDragMoved) return; if(c.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } selectClip(c.id); };
+    d.onclick = ev => {
+      if(window._tlDragMoved) return;
+      if(TL_MODE === 'left_all'){ if(window.selectLeftAll) window.selectLeftAll(); return; }
+      if(TL_MODE === 'right_all'){ if(window.selectRightAll) window.selectRightAll(); return; }
+      if(TL_MODE === 'split'){ if(c.disabled){ toast('片段已停用，不能分割'); return; } const rc = $('tlCanvas').getBoundingClientRect(); splitClipAtTime(c, (ev.clientX - rc.left) / S.zoom); return; }
+      if(c.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; }
+      selectClip(c.id);
+    };
     d.ondblclick = () => { if(c.gen && !c.disabled) previewClip(c); };
     attachClipDrag(d, c, tkKey || 'v1'); // D2④：Alt+拖拽复制 / 普通拖拽移动时间位置
     v.appendChild(d);
@@ -346,10 +456,17 @@ function drawWave(){
     g.fillStyle = muted ? 'rgba(148,163,184,.30)' : 'rgba(52,211,153,.85)';
     const pk = ClipPeaks[a.id];
     if(pk){
-      const bw = Math.max((x1 - x0) / pk.length - 1, 1);
-      for(let i = 0; i < pk.length; i++){
-        const amp = Math.max(pk[i] * half, 1);
-        g.fillRect(x0 + (x1 - x0) * i / pk.length, mid - amp, bw, amp * 2);
+      // U1：裁剪/入点后只画 [inPoint, inPoint+dur) 的真实峰值切片（总长度取素材原始 srcDur）
+      const srcDur = Math.max(Number(a.srcDur) || Number(a.dur) || 1, 0.001);
+      const inP = Math.max(0, Number(a.inPoint) || 0);
+      const startP = Math.min(pk.length - 1, inP / srcDur * pk.length);
+      const endP = Math.max(startP + 0.01, Math.min(pk.length, (inP + a.dur) / srcDur * pk.length));
+      const N = Math.max(8, Math.min(160, Math.round((x1 - x0) / 3)));
+      const bw = Math.max((x1 - x0) / N - 1, 1);
+      for(let i = 0; i < N; i++){
+        const idx = Math.min(pk.length - 1, Math.max(0, Math.floor(startP + (endP - startP) * (i / (N - 1)))));
+        const amp = Math.max(pk[idx] * half, 1);
+        g.fillRect(x0 + (x1 - x0) * i / N, mid - amp, bw, amp * 2);
       }
     } else {
       for(let x = x0; x < x1; x += 3){
@@ -380,6 +497,69 @@ function drawWave(){
   });
   g.setLineDash([]);
 }
+
+/* ---------- U1：音频轨素材自由拖动 + 前后边框裁剪（canvas 命中：边框 8px 热区） ---------- */
+function attachAudioInteractions(){
+  const at = $('aTrack'); if(!at || at._uWired) return; at._uWired = true;
+  const hit = clientX => {
+    const rect = $('tlCanvas').getBoundingClientRect();
+    const t = (clientX - rect.left) / S.zoom;
+    return { t, rect, a: S.auds.find(x => t >= x.start - 1e-6 && t <= x.start + x.dur + 1e-6) || null };
+  };
+  at.addEventListener('pointermove', e => { if(at._uDragging) return; const h = hit(e.clientX); if(!h.a){ at.style.cursor = 'default'; return; } const dl = Math.abs(e.clientX - (h.rect.left + h.a.start * S.zoom)), drr = Math.abs(e.clientX - (h.rect.left + (h.a.start + h.a.dur) * S.zoom)); at.style.cursor = (dl <= 8 || drr <= 8) ? 'ew-resize' : 'grab'; });
+  at.addEventListener('pointerdown', e => {
+    if(e.button !== 0 || tkHidden('aud') || !S.auds.length) return;
+    const h = hit(e.clientX); if(!h.a) return;
+    const a = h.a;
+    if(TL_MODE === 'split'){ e.preventDefault(); e.stopImmediatePropagation(); splitAudioAtTime(a, h.t); return; }
+    if(TL_MODE === 'left_all'){ e.preventDefault(); e.stopImmediatePropagation(); selectBySide('left'); return; }
+    if(TL_MODE === 'right_all'){ e.preventDefault(); e.stopImmediatePropagation(); selectBySide('right'); return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(tkLocked('aud')){ toast(tkLockName('aud')); return; }
+    if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
+    const dl = Math.abs(e.clientX - (h.rect.left + a.start * S.zoom)), drr = Math.abs(e.clientX - (h.rect.left + (a.start + a.dur) * S.zoom));
+    const mode = dl <= 8 ? 'head' : drr <= 8 ? 'tail' : 'move';
+    const snapBefore = tlSnapshot(), sx = e.clientX, oS = a.start, oD = a.dur, oI = Number(a.inPoint) || 0, oE = oS + oD;
+    const minD = 2 / FPS, srcDur = Math.max(Number(a.srcDur) || (oD + oI), 0.001);
+    let moved = false;
+    at._uDragging = true; at.style.cursor = mode === 'move' ? 'grabbing' : 'ew-resize';
+    const onMove = ev => {
+      const ds = (ev.clientX - sx) / S.zoom; if(Math.abs(ds) > 0.008) moved = true; if(!moved) return;
+      if(mode === 'move'){
+        let ns = Math.max(0, oS + ds);
+        if(window.TLPrefs && TLPrefs.autoSnap !== false){ const sn = computeSnapStart(a, ns); if(sn){ ns = sn.start; showTlSnapLine(sn.line); } else hideTlSnapLine(); } else hideTlSnapLine();
+        a.start = Math.round(ns * 1000) / 1000;
+      } else if(mode === 'tail'){
+        hideTlSnapLine();
+        const maxRemain = Math.max(minD, srcDur - oI);
+        let nd = Math.round((oD + ds) * FPS) / FPS;
+        a.dur = Math.round(Math.max(minD, Math.min(maxRemain, nd)) * 1000) / 1000;
+      } else { // head：start 随拖动走、右端固定、inPoint 同步前移
+        hideTlSnapLine();
+        let d = ds;
+        if(d > 0) d = Math.min(d, oD - minD);
+        else { const maxLeft = Math.min(oI, srcDur - oD, oS); d = Math.max(d, -Math.max(0, maxLeft)); }
+        let nd = Math.round((oD - d) * FPS) / FPS; nd = Math.max(minD, nd);
+        const actual = oD - nd;
+        a.start = Math.max(0, Math.round((oS + actual) * 1000) / 1000);
+        a.dur = Math.round(nd * 1000) / 1000;
+        a.inPoint = Math.round(Math.max(0, oI + actual) * 1000) / 1000;
+      }
+      layout(); // 实时宽度/波形/波形峰切片/总时长读数
+    };
+    const finish = () => {
+      hideTlSnapLine(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', finish);
+      at._uDragging = false; at.style.cursor = 'default'; if(!moved) return;
+      if(a.start !== oS || a.dur !== oD || (Number(a.inPoint) || 0) !== oI){
+        pushUndo(mode === 'move' ? '拖动音频' : (mode === 'tail' ? '裁剪音频尾边框' : '裁剪音频前边框'), snapBefore);
+        if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+        toast(mode === 'move' ? '音频段已拖到 ' + fmtDur(a.start) : ('已裁剪音频' + (mode === 'tail' ? '尾部' : '头部') + '：时长 ' + a.dur.toFixed(3) + 's' + (mode === 'head' ? ' · 入点 ' + Number(a.inPoint || 0).toFixed(3) + 's' : '')));
+      }
+    };
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', finish); window.addEventListener('pointercancel', finish);
+  });
+}
+attachAudioInteractions();
 
 /* ---------- 播放头与信息 ---------- */
 /* ---------- P6：字幕轨（逐句小块，点小块 → 提示词窗字幕面；右键空白 → 空时间轴菜单可添加字幕） ---------- */
@@ -660,6 +840,8 @@ $('tlRuler').addEventListener('pointerdown', startScrub);
 $('playhead').addEventListener('pointerdown', startPlayheadScrub);
 $('vTrack').addEventListener('pointerdown', e => {
   if(e.target.closest('.clip') || e.target.closest('.join') || e.target.closest('.clip-slot')) return;
+  if(TL_MODE === 'left_all'){ e.preventDefault(); selectBySide('left'); return; }
+  if(TL_MODE === 'right_all'){ e.preventDefault(); selectBySide('right'); return; }
   if(window.ClipKit) window.ClipKit.onEmptySelect(); // P21：点时间轴空白 → 时间轴属性面（同窗换脸）
   startScrub(e);
 });
@@ -704,6 +886,7 @@ $('toolDup').onclick = () => {
   if(!c) return toast('未选中片段');
   const key = trackKeyOf(c);
   if(tkLocked(key)) return toast(tkLockName(key));
+  pushUndo('复制片段到其后');
   const arr = trackOf(c);
   const i = arr.indexOf(c);
   const copy = {
@@ -721,6 +904,7 @@ $('toolDup').onclick = () => {
 /* ---------- 添加空段 ---------- */
 $('toolAdd').onclick = () => {
   if(tkLocked('v1')) return toast(tkLockName('v1')); // D1：锁定轨不可新增/粘贴
+  pushUndo('添加空视频占位符');
   const arr = S.clips; // 新段加在主轨（轨道2 由拖拽落素材生成）
   const c = selectedClip();
   const inMain = c && trackOf(c) === arr ? c : null;
@@ -753,6 +937,7 @@ $('toolDel').onclick = () => {
 /* ---------- 添加音频 ---------- */
 $('toolAud').onclick = () => {
   if(tkLocked('aud')) return toast(tkLockName('aud')); // D1：锁定音频轨不可新增/粘贴
+  pushUndo('添加音频');
   S.auds.push({ id: uid(), start: S.playT, dur: 6, seedn: uid() * 7919 });
   layout(); // T1①：音频轨空→有，自动出现
   toast('已在播放头处添加音频（音频跟素材走）');
@@ -765,6 +950,7 @@ if($('taEdit')) $('taEdit').onclick = () => { const a = selectedAudioItem(); if(
 if($('taMute')) $('taMute').onclick = () => {
   if(tkLocked('aud')) return toast(tkLockName('aud'));
   const a = selectedAudioItem(); if(!a) return toast('未选中音频');
+  pushUndo('音频静音/取消静音');
   const cur = (a.vol == null ? 1 : a.vol);
   if(cur > 0.0001){ a._prevVol = cur; a.vol = 0; toast('已静音选中音频（音量 0%，再点「取消静音」恢复）'); }
   else { a.vol = (a._prevVol == null || a._prevVol <= 0) ? 1 : a._prevVol; toast('已取消静音（音量 ' + Math.round(a.vol * 100) + '%）'); }
@@ -773,6 +959,7 @@ if($('taMute')) $('taMute').onclick = () => {
 if($('taDup')) $('taDup').onclick = () => {
   if(tkLocked('aud')) return toast(tkLockName('aud'));
   const a = selectedAudioItem(); if(!a) return toast('未选中音频');
+  pushUndo('复制音频段到其后');
   S.auds.forEach(x => { x.sel = false; });
   const cp = Object.assign({}, a, { id: uid(), start: Math.round((a.start + a.dur) * 100) / 100, sel: true });
   S.auds.push(cp);
@@ -791,6 +978,7 @@ if($('tsEdit')) $('tsEdit').onclick = () => {
 function stepSubFont(delta){
   if(tkLocked('sub')) return toast(tkLockName('sub'));
   const s = selectedSubItem(); if(!s) return toast('未选中字幕');
+  pushUndo('调整字幕字号');
   s.fs = Math.max(8, Math.min(48, (Number(s.fs) || 12) + delta));
   renderSubs(); refreshClipFace(); updateToolStates();
   toast('字幕字号：' + s.fs + 'px（时间轴小块同步）');
@@ -800,6 +988,7 @@ if($('tsBigger')) $('tsBigger').onclick = () => stepSubFont(1);
 if($('tsDup')) $('tsDup').onclick = () => {
   if(tkLocked('sub')) return toast(tkLockName('sub'));
   const s = selectedSubItem(); if(!s) return toast('未选中字幕');
+  pushUndo('复制字幕句到其后');
   S.subs.forEach(x => { x.sel = false; });
   const cp = Object.assign({}, s, { id: uid(), start: Math.round((s.start + s.dur) * 100) / 100, sel: true });
   S.subs.push(cp);
@@ -851,6 +1040,15 @@ $('selJoin').onchange = () => {
 document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+  const ctrlK = e.ctrlKey || e.metaKey;
+  const kLow = String(e.key || '').toLowerCase();
+  if(ctrlK && kLow === 'z' && !e.shiftKey){ e.preventDefault(); undoLastTimeline(); return; }
+  if((ctrlK && kLow === 'y') || (ctrlK && e.shiftKey && kLow === 'z')){ e.preventDefault(); redoLastTimeline(); return; }
+  if(ctrlK && kLow === 'b'){ e.preventDefault(); splitSelectedAtPlayhead(); return; }
+  if(!ctrlK && kLow === 'a'){ tlSetMode('select'); return; }
+  if(!ctrlK && kLow === 'b'){ tlSetMode('split'); return; }
+  if(!ctrlK && e.key === '['){ tlSetMode('left_all'); return; }
+  if(!ctrlK && e.key === ']'){ tlSetMode('right_all'); return; }
   if(e.key === 'ArrowLeft'){ e.preventDefault(); stepFrame(-1); }
   else if(e.key === 'ArrowRight'){ e.preventDefault(); stepFrame(1); }
   else if(e.key === 'Escape'){ closeSlotMenu(); hideSlotHover(); }
@@ -864,6 +1062,7 @@ document.addEventListener('keydown', e => {
 function addMarkAtPlayhead(){
   const t = Math.round(S.playT * 100) / 100;
   if((S.marks || []).some(m => Math.abs(m.t - t) < 0.01)) return toast('播放头处已有标记 ' + fmtDur(t));
+  pushUndo('手动标记');
   S.marks.push({ id: uid(), t });
   renderRuler();
   toast('已手动打标记 ' + fmtDur(t) + '（点小旗跳转 · 右键删除）');
@@ -890,6 +1089,180 @@ function computeSnapStart(c, rawStart){
   return best && best.start >= 0 ? best : null;
 }
 
+/* U1：片段前/后边框裁剪（鼠标按住边框左右拖；实时改 dur/inPoint/自由轨 start；主轨由 packMain 保持连续） */
+function startClipTrim(c, tkKey, edge, e){
+  if(tkLocked(tkKey)) return toast(tkLockName(tkKey));
+  if(tkHidden(tkKey)) return;
+  const arr = tkKey === 'v2' ? S.clips2 : S.clips, isMain = arr === S.clips;
+  const snapBefore = tlSnapshot();
+  const sx = e.clientX, origStart = c.start, origDur = c.dur, origIn = Number(c.inPoint) || 0;
+  const minD = 2 / FPS, maxDur = clipMaxTimelineDur(c);
+  let moved = false;
+  const isTimed = !!(c.mediaKind === 'vid' || isClipVideoMedia(c) || c.driveAudio);
+  const onMove = ev => {
+    const dx = (ev.clientX - sx) / S.zoom;
+    if(Math.abs(dx) > 0.008) moved = true;
+    if(!moved) return;
+    if(edge === 'tail'){
+      let nd = Math.round((origDur + dx) * FPS) / FPS;
+      nd = Math.max(minD, Math.min(maxDur, nd));
+      c.dur = Math.round(nd * 1000) / 1000;
+    } else {
+      let d = dx;
+      if(d > 0) d = Math.min(d, origDur - minD); // 向右裁前框变短
+      else { const maxLeft = Math.min(isTimed ? origIn : 3600, maxDur - origDur, isMain ? 1e9 : origStart); d = Math.max(d, -Math.max(0, maxLeft)); }
+      let nd = Math.round((origDur - d) * FPS) / FPS;
+      nd = Math.max(minD, Math.min(maxDur, nd));
+      const actualDelta = origDur - nd; // 正=裁掉头部；负=向左延长
+      c.dur = Math.round(nd * 1000) / 1000;
+      if(isTimed) c.inPoint = Math.round(Math.max(0, origIn + actualDelta) * 1000) / 1000;
+      if(!isMain) c.start = Math.max(0, Math.round((origStart + actualDelta) * 1000) / 1000);
+    }
+    layout(); // 实时更新宽度/信息/波形/总时长/读数
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if(!moved) return;
+    if(c.dur !== origDur || c.start !== origStart || (Number(c.inPoint) || 0) !== origIn){
+      pushUndo('边框裁剪（' + (edge === 'tail' ? '尾边框' : '前边框') + '）', snapBefore);
+      if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+      toast('已裁剪片段' + (edge === 'tail' ? '尾部' : '头部') + '：时长 ' + c.dur.toFixed(3) + 's' + (isTimed && c.inPoint ? ' · 素材入点 ' + Number(c.inPoint).toFixed(3) + 's' : ''));
+    }
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  e.preventDefault(); e.stopPropagation();
+}
+
+/* ================= U1/U2：帧对齐分割 / 左右裁剪（预览/数据帧精度 @24fps） ================= */
+function clipSpeed(c){ const s = Number(c && c.speed); return (Number.isFinite(s) && s > 0) ? s : 1; }
+function clipMaxTimelineDur(c){
+  if(!c) return 3600;
+  if(c.srcDur != null && isFinite(c.srcDur) && c.srcDur > 0 && (c.mediaKind === 'vid' || isClipVideoMedia(c) || c.driveAudio || c.srcDur)) return Math.max(c.dur, c.srcDur / clipSpeed(c));
+  if(c.mediaKind === 'img' || !c.gen || c.mediaKind === 'aud') return 3600;
+  return 3600;
+}
+function splitClipAtTime(c, t){
+  if(!c || S.clips.indexOf(c) < 0 && S.clips2.indexOf(c) < 0) return false;
+  const key = trackKeyOf(c), arr = trackOf(c);
+  if(tkLocked(key)){ toast(tkLockName(key)); return false; }
+  if(tkHidden(key)) return false;
+  const start = c.start, dur = c.dur, minD = 2 / FPS;
+  if(t <= start + 1e-4 || t >= start + dur - 1e-4) return toast('分割点不在片段内部：请把播放头/点击点放到片段中间');
+  const fTot = Math.max(2, Math.round(dur * FPS));
+  let fL = Math.round((t - start) * FPS);
+  fL = Math.max(1, Math.min(fTot - 1, fL));
+  const durL = fL / FPS, durR = (fTot - fL) / FPS;
+  if(durL < minD || durR < minD) return toast('分割后片段太短（至少保留 2 帧）');
+  pushUndo('分割片段');
+  const oldTail = c.tailSlot || null;
+  const right = Object.assign({}, c, {
+    id: uid(), start: Math.round((start + durL) * 1000) / 1000, dur: durR,
+    versions: (c.versions || []).slice(), tags: (c.tags || []).slice(), sel: false
+  });
+  right.inPoint = Math.round(((c.inPoint || 0) + durL * clipSpeed(c)) * 1000) / 1000;
+  right.headSlot = null; right.tailSlot = oldTail;
+  c.dur = durL; c.tailSlot = null; c.dur = Math.round(durL * 1000) / 1000;
+  [S.clips, S.clips2].forEach(a => a.forEach(x => { x.sel = false; }));
+  S.auds.forEach(x => { x.sel = false; }); S.subs.forEach(x => { x.sel = false; });
+  c.sel = true;
+  arr.splice(arr.indexOf(c) + 1, 0, right);
+  syncGenModes();
+  layout();
+  if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(c);
+  toast('已分割为两段：左 ' + durL.toFixed(3) + 's / 右 ' + durR.toFixed(3) + 's（帧对齐 @24fps）');
+  return true;
+}
+function splitAudioAtTime(a, t){
+  if(!a || S.auds.indexOf(a) < 0) return false;
+  if(tkLocked('aud')){ toast(tkLockName('aud')); return false; }
+  if(tkHidden('aud')) return false;
+  const start = a.start, dur = a.dur, minD = 2 / FPS;
+  if(t <= start + 1e-4 || t >= start + dur - 1e-4) return toast('分割点不在音频段内部');
+  const fTot = Math.max(2, Math.round(dur * FPS));
+  let fL = Math.round((t - start) * FPS); fL = Math.max(1, Math.min(fTot - 1, fL));
+  const durL = fL / FPS, durR = (fTot - fL) / FPS;
+  if(durL < minD || durR < minD) return toast('分割后音频段太短（至少保留 2 帧）');
+  pushUndo('分割音频');
+  const right = Object.assign({}, a, { id: uid(), start: Math.round((start + durL) * 1000) / 1000, dur: Math.round(durR * 1000) / 1000, sel: false });
+  right.inPoint = Math.round(((a.inPoint || 0) + durL) * 1000) / 1000;
+  a.dur = Math.round(durL * 1000) / 1000;
+  S.clips.forEach(x => { x.sel = false; }); S.clips2.forEach(x => { x.sel = false; }); S.subs.forEach(x => { x.sel = false; }); S.auds.forEach(x => { x.sel = false; });
+  a.sel = true;
+  S.auds.splice(S.auds.indexOf(a) + 1, 0, right);
+  layout();
+  if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
+  toast('已分割音频为两段：左 ' + durL.toFixed(3) + 's / 右 ' + durR.toFixed(3) + 's（帧对齐）');
+  return true;
+}
+function splitSelectedAtPlayhead(){
+  const t = S.playT;
+  const c = selectedClip();
+  if(c) return splitClipAtTime(c, t);
+  const a = selectedAudioItem(); if(a) return splitAudioAtTime(a, t);
+  const mainAt = S.clips.find(x => t > x.start + 1e-4 && t < x.start + x.dur - 1e-4);
+  if(mainAt) return splitClipAtTime(mainAt, t);
+  const v2 = S.clips2.find(x => t > x.start + 1e-4 && t < x.start + x.dur - 1e-4);
+  if(v2) return splitClipAtTime(v2, t);
+  const audAt = S.auds.find(x => t > x.start + 1e-4 && t < x.start + x.dur - 1e-4);
+  if(audAt) return splitAudioAtTime(audAt, t);
+  toast('播放头处没有可分割的视频/音频片段');
+  return false;
+}
+window.splitSelectedAtPlayhead = splitSelectedAtPlayhead; window.splitClipAtTime = splitClipAtTime; window.splitAudioAtTime = splitAudioAtTime;
+/* 向左裁剪=只保留播放头右侧（in 前移）；向右裁剪=只保留播放头左侧（out 前收）；帧对齐 */
+function trimTargetAtPlayhead(mode){ // mode: 'keepRight' | 'keepLeft'
+  const t = S.playT, minD = 2 / FPS;
+  const c = selectedClip();
+  if(c){
+    const key = trackKeyOf(c), arr = trackOf(c);
+    if(tkLocked(key)) return toast(tkLockName(key));
+    const start = c.start, end = start + c.dur;
+    if(t <= start + 1e-4 || t >= end - 1e-4) return toast('播放头不在选中片段内部，无法' + (mode === 'keepRight' ? '向左裁剪' : '向右裁剪'));
+    pushUndo(mode === 'keepRight' ? '向左裁剪（保留右侧）' : '向右裁剪（保留左侧）');
+    if(mode === 'keepRight'){
+      const frames = Math.max(1, Math.round((end - t) * FPS)); const newDur = frames / FPS;
+      const removed = Math.max(0, c.dur - newDur);
+      if(!(tkKey === 'v1')) c.start = Math.round((t) * FPS) / FPS;
+      c.inPoint = Math.round(((c.inPoint || 0) + removed * clipSpeed(c)) * 1000) / 1000;
+      c.dur = Math.round(newDur * 1000) / 1000;
+    } else {
+      const frames = Math.max(1, Math.round((t - start) * FPS)); const newDur = frames / FPS;
+      c.dur = Math.round(newDur * 1000) / 1000;
+      // 尾帧占位符随裁掉的尾部一起丢弃（保留的左侧不再有尾帧语义）；首帧不动
+      c.tailSlot = null;
+    }
+    syncGenModes(); layout();
+    if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(c);
+    toast(mode === 'keepRight' ? '向左裁剪：已保留播放头右侧，删掉左侧，时长 ' + c.dur.toFixed(3) + 's' : '向右裁剪：已保留播放头左侧，删掉右侧，时长 ' + c.dur.toFixed(3) + 's');
+    return true;
+  }
+  const a = selectedAudioItem();
+  if(a){
+    if(tkLocked('aud')) return toast(tkLockName('aud'));
+    const start = a.start, end = start + a.dur;
+    if(t <= start + 1e-4 || t >= end - 1e-4) return toast('播放头不在选中音频段内部');
+    pushUndo(mode === 'keepRight' ? '向左裁剪音频（保留右侧）' : '向右裁剪音频（保留左侧）');
+    if(mode === 'keepRight'){
+      const frames = Math.max(1, Math.round((end - t) * FPS)); const newDur = frames / FPS, removed = Math.max(0, a.dur - newDur);
+      a.start = Math.round((start + removed) * FPS) / FPS; a.dur = Math.round(newDur * 1000) / 1000; a.inPoint = Math.round(((a.inPoint || 0) + removed) * 1000) / 1000;
+    } else {
+      const frames = Math.max(1, Math.round((t - start) * FPS)); a.dur = Math.round(frames / FPS * 1000) / 1000;
+    }
+    layout();
+    if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
+    toast((mode === 'keepRight' ? '向左裁剪音频：保留右侧 ' : '向右裁剪音频：保留左侧 ') + a.dur.toFixed(3) + 's');
+    return true;
+  }
+  toast('请先选中要裁剪的视频/音频片段');
+  return false;
+}
+window.trimSelectedLeft = () => trimTargetAtPlayhead('keepRight'); // 向左裁剪=删左侧保留右侧
+window.trimSelectedRight = () => trimTargetAtPlayhead('keepLeft');
+
 function attachClipDrag(d, c, tkKey){
   // 片段里的缩略图默认是浏览器原生可拖图片：不关掉会触发原生 dragstart → pointercancel，拖拽只走 3px 就被取消
   d.draggable = false;
@@ -899,8 +1272,12 @@ function attachClipDrag(d, c, tkKey){
     if(e.button !== 0) return;
     if(tkLocked(tkKey)){ toast(tkLockName(tkKey)); return; } // 锁定轨不可拖
     if(c.disabled || tkHidden(tkKey)) return;
+    const dr = d.getBoundingClientRect();
+    const edge = e.clientX <= dr.left + 8 ? 'head' : e.clientX >= dr.right - 8 ? 'tail' : null; // U1 边框 6–8px 热区
+    if(edge && e.clientX >= dr.left && e.clientX <= dr.right){ startClipTrim(c, tkKey, edge, e); return; }
     const arr = tkKey === 'v2' ? S.clips2 : S.clips;
     const startX = e.clientX, orig = c.start;
+    const snapBeforeDrag = tlSnapshot();
     let moved = false, alt = !!e.altKey, dx = 0, curNS = orig, snapLine = null;
     const onMove = ev => {
       dx = ev.clientX - startX;
@@ -930,6 +1307,7 @@ function attachClipDrag(d, c, tkKey){
       setTimeout(() => { window._tlDragMoved = false; }, 0);
       const ns = Math.max(0, Math.round(curNS * 10) / 10);
       if(alt){
+        pushUndo('Alt+拖拽复制片段', snapBeforeDrag);
         const cp = Object.assign({}, c, { id: uid(), start: ns, versions: c.versions.slice(), tags: (c.tags || []).slice(), sel: true, disabled: false });
         arr.forEach(x => { x.sel = false; });
         arr.push(cp);
@@ -939,6 +1317,7 @@ function attachClipDrag(d, c, tkKey){
         toast('Alt+拖拽：已复制一份到 ' + fmtDur(ns) + '（原片段留在原位未动）');
       } else {
         if(Math.abs(ns - orig) < 0.05) return;
+        pushUndo('拖动片段', snapBeforeDrag);
         arr.forEach(x => { x.sel = false; });
         c.sel = true;
         c.start = ns;
@@ -988,13 +1367,17 @@ function closeGaps(key){
   if(!key || key === 'all'){
     const locked = TK_KEYS.filter(k => tkLocked(k));
     let moved = 0;
+    const snapBefore = tlSnapshot();
     TK_KEYS.forEach(k => { if(!tkLocked(k)) moved += shiftTrackGaps(k); });
+    if(moved) pushUndo('闭合全部轨道空隙', snapBefore);
     layout();
     toast(moved ? ('已闭合全部轨道空隙：共左移 ' + moved + ' 段' + (locked.length ? '（锁定的轨跳过）' : '')) : '当前没有需要闭合的空隙');
     return moved;
   }
   if(tkLocked(key)){ toast(tkLockName(key)); return 0; }
+  const snapBefore = tlSnapshot();
   const n = shiftTrackGaps(key);
+  if(n) pushUndo('闭合空隙（' + TK_LABELS[key] + '）', snapBefore);
   layout();
   toast(n ? ('已闭合「' + TK_LABELS[key] + '」的空隙：' + n + ' 段左移补齐') : ('「' + TK_LABELS[key] + '」没有需要闭合的空隙'));
   return n;
@@ -1027,9 +1410,10 @@ function tlDropHandlers(){
 function addFromAsset(a, arr){
   if(arr === S.clips && tkLocked('v1')) return toast(tkLockName('v1'));
   if(arr === S.clips2 && tkLocked('v2')) return toast(tkLockName('v2'));
-  [S.clips, S.clips2].forEach(x => x.forEach(c => c.sel = false));
   if(a.kind === 'aud'){
     if(tkLocked('aud')) return toast(tkLockName('aud'));
+    pushUndo('拖入音频素材：' + a.name);
+    [S.clips, S.clips2].forEach(x => x.forEach(c => c.sel = false));
     S.auds.forEach(x => x.sel = false);
     const adur = (Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 6; // M1：真实音频用真实时长（没有才退回 6s）
     S.auds.push({ id: uid(), start: S.playT, dur: adur, seedn: uid() * 7919, name: a.name, url: a.url, srcId: a.id, sel: true });
@@ -1038,6 +1422,8 @@ function addFromAsset(a, arr){
     toast('音频素材「' + a.name + '」已落音频轨（跟素材走）');
     return;
   }
+  pushUndo('落轨素材：' + a.name);
+  [S.clips, S.clips2].forEach(x => x.forEach(c => c.sel = false));
   const start = arr.length ? Math.max.apply(null, arr.map(c => c.start + c.dur)) : 0;
   // T8：视频落段用素材真实时长；图片放主轨/轨道2 一律固定 2 秒（24fps = 48 帧）；未知/占位符不算真实素材仍退回 10s
   const vdur = (a.kind === 'vid' && Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : (a.kind === 'img' ? 2 : 10);

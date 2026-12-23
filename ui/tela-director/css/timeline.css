@@ -222,3 +222,17 @@
 .tl-a .tl-zslider{ width:42px; flex:0 1 42px; }
 .tl-a .proj-chip{ padding:1px 5px; font-size:10.5px; }
 .tl-a .tl-info{ font-size:10.5px; }
+
+/* ================= U1：片段边框裁剪热区 + 鼠标模式光标 ================= */
+.clip .trim-edge{ position:absolute; top:0; bottom:0; width:8px; z-index:8; cursor:ew-resize; }
+.clip .trim-edge.left{ left:0; }
+.clip .trim-edge.right{ right:0; }
+.clip .trim-edge::after{ content:""; position:absolute; top:18%; bottom:18%; width:2px; border-radius:2px; opacity:0; background:var(--cyan); transition:opacity .1s; }
+.clip .trim-edge.left::after{ left:1px; } .clip .trim-edge.right::after{ right:1px; }
+.clip:hover .trim-edge::after{ opacity:.55; }
+.clip .trim-edge:hover::after{ opacity:1; }
+.clip.disabled .trim-edge{ display:none; }
+#panelTl.tl-mode-split #vTrack .clip, #panelTl.tl-mode-split #vTrack2 .clip, #panelTl.tl-mode-split #aTrack{ cursor:crosshair; }
+#panelTl.tl-mode-split .clip .cfile::after{ content:" ✂"; color:var(--cyan); }
+#panelTl.tl-mode-leftall .clip, #panelTl.tl-mode-leftall #aTrack{ cursor: w-resize; }
+#panelTl.tl-mode-rightall .clip, #panelTl.tl-mode-rightall #aTrack{ cursor: e-resize; }
