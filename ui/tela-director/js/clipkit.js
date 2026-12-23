@@ -480,10 +480,9 @@
       const prios = items.filter(c => c.classList.contains('tl-prio'));
       if(!fits()){
         prios.forEach(c => { c.style.display = 'none'; }); // 低优先项（信息文本/胶囊）先让位
-        if(prios.length || !fits()){
-          ov.style.display = 'block'; // ≫ 先占位再收纳：防止最后一个内容项把 ≫ 自己顶出可视区
-          for(let i = items.length - 1; i >= 0 && !fits(); i--){ if(!items[i].classList.contains('tl-prio')) items[i].style.display = 'none'; }
-        }
+        ov.style.display = 'block'; // ≫ 先占位再收纳：防止最后一个内容项把 ≫ 自己顶出可视区
+        if(!fits()) items.filter(c => c.classList.contains('tl-opt')).forEach(c => { c.style.display = 'none'; }); // T4 第二档：开关/显示/轨道设置先折叠
+        if(!fits()) for(let i = items.length - 1; i >= 0 && !fits(); i--){ if(items[i].classList.contains('tl-keep')) continue; if(items[i].style.display !== 'none') items[i].style.display = 'none'; } // 核心按钮 tl-keep 永不收
       }
     }
   }
@@ -495,7 +494,7 @@
     if(!hiddenItems.length) return toast('当前没有溢出的标签');
     ovfDd = document.createElement('div'); ovfDd.className = 'ovf-dd';
     hiddenItems.forEach(it => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = it.textContent.replace('✕', '').trim() || '（无名项）';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = it.textContent.replace('✕', '').trim() || it.title || '（无名项）';
       b.onclick = () => { closeOvf(); const target = (it.classList.contains('pw-bar') && it.querySelector('.pw-c')) || it; target.click && target.click(); fitRows(); }; // 收纳项不再滚动定位（display:none 无位置），直接触发该项动作
       ovfDd.appendChild(b);
     });

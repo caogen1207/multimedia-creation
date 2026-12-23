@@ -2,6 +2,120 @@
 /* ================= 时间轴（核心，1:1 复刻） ================= */
 window.TS = S; // panewins.js 内有同名局部 S（窗布局状态），时间轴数据统一从这里取全局状态
 
+/* ================= T4：时间轴偏好（三开关/波形占比/轨道高度/显示设置） ================= */
+const TL_PREF_KEY = 'qstudio.tl.prefs.v1';
+const TL_PREF_DEFAULT = { magnetMain: true, autoSnap: true, linkage: true, linkSubs: true, linkMarks: true, waveRatio: 'mid', trackHeight: null, showWave: true, showInfo: true, showJoins: true };
+const WAVE_RATIOS = { low: 0.20, mid: 0.36, high: 0.58 };
+let TLP = Object.assign({}, TL_PREF_DEFAULT);
+try { const raw = localStorage.getItem(TL_PREF_KEY); if(raw) Object.assign(TLP, JSON.parse(raw) || {}); } catch { }
+if(!WAVE_RATIOS[TLP.waveRatio]) TLP.waveRatio = 'mid';
+window.TLPrefs = TLP;
+function saveTLPrefs(){ try { localStorage.setItem(TL_PREF_KEY, JSON.stringify(TLP)); } catch { } }
+function fmtTimecode(sec){
+  const totalF = Math.max(0, Math.round((Number(sec) || 0) * FPS));
+  const ff = totalF % FPS, totalS = Math.floor(totalF / FPS);
+  const ss = totalS % 60, mm = Math.floor(totalS / 60) % 60, hh = Math.floor(totalS / 3600);
+  const p = n => String(n).padStart(2, '0');
+  return p(hh) + ':' + p(mm) + ':' + p(ss) + ':' + p(ff);
+}
+window.fmtTimecode = fmtTimecode;
+/* 剪映式中间省略：保留名字头+尾+扩展名（title 仍挂全名） */
+function middleEllipsisName(name, maxLen){
+  const str = String(name || ''); maxLen = Math.max(4, maxLen | 0);
+  if(str.length <= maxLen) return str;
+  const dot = str.lastIndexOf('.');
+  const ext = (dot > 0 && str.length - dot <= 6) ? str.slice(dot) : '';
+  const stem = ext ? str.slice(0, dot) : str;
+  const room = Math.max(2, maxLen - ext.length - 1);
+  const head = Math.ceil(room * 0.58), tail = Math.max(1, room - head);
+  return stem.slice(0, head) + '…' + stem.slice(stem.length - tail) + ext;
+}
+window.middleEllipsisName = middleEllipsisName;
+function clipFileLabel(c, fallbackIdx){
+  let src = c.versions && c.versions[c.cur];
+  let base = '';
+  if(typeof src === 'string' && src && !/^data:/i.test(src) && !/^blob:/i.test(src)){
+    try { const p = new URL(src, location.href).pathname.split('/').filter(Boolean).pop() || ''; base = decodeURIComponent(p); } catch { }
+  }
+  if((!base || base.length > 120) && S.all){
+    const a = S.all.find(x => x.id === c.srcId);
+    if(a){ base = a.file || a.filename || (a.rel ? String(a.rel).split('/').pop() : '') || a.name || ''; }
+  }
+  if(!base){
+    if(c.name) base = c.name;
+    else if(/^blob:/i.test(src || '')) base = '本地素材';
+    else if(c.gen) base = '占位素材·段' + (fallbackIdx || '');
+    else base = '未生成素材';
+  }
+  const ext = /\.(mp4|webm|mov|m4v|png|jpe?g|webp|gif|bmp)$/i.test(base) ? '' : (c.mediaKind === 'vid' ? '.mp4' : c.mediaKind === 'img' ? '.png' : '');
+  return ext && base.indexOf('.') < 0 ? base + ext : base;
+}
+window.clipFileLabel = clipFileLabel;
+const VideoClipPeaks = {}, VideoPseudoPeaks = {}, VideoPeakState = {};
+function hashStr(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function videoWavePeaks(c){
+  const src = c.versions && c.versions[c.cur]; if(!src) return null;
+  if(VideoClipPeaks[src]) return VideoClipPeaks[src];
+  if(VideoPseudoPeaks[src]) return VideoPseudoPeaks[src];
+  const rnd = mulberry32(hashStr(String(src)) || 1), N = 64, arr = new Float32Array(N);
+  for(let i = 0; i < N; i++){ const env = 0.28 + 0.72 * Math.pow(Math.sin((i + 1) / (N + 1) * Math.PI), 0.55); arr[i] = Math.max(0.08, Math.min(1, env * (0.35 + rnd() * 0.65))); }
+  VideoPseudoPeaks[src] = arr; return arr;
+}
+function requestVideoPeaks(c){
+  const src = c.versions && c.versions[c.cur]; if(!src || /^data:/i.test(src) || VideoPeakState[src]) return;
+  VideoPeakState[src] = 'loading';
+  try {
+    if(!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+    fetch(src).then(r => r.arrayBuffer()).then(buf => _actx.decodeAudioData(buf)).then(ac => {
+      const ch = ac.getChannelData(0), N = 128, step = Math.max(1, Math.floor(ch.length / N)), pk = new Float32Array(N); let mx = 0;
+      for(let i = 0; i < N; i++){ let m = 0; const s0 = i * step, s1 = Math.min(ch.length, s0 + step); for(let j = s0; j < s1; j++){ const v = Math.abs(ch[j]); if(v > m) m = v; } pk[i] = m; if(m > mx) mx = m; }
+      if(mx > 0) for(let i = 0; i < N; i++) pk[i] = Math.min(1, pk[i] / mx * 0.95 + 0.04);
+      VideoClipPeaks[src] = pk; VideoPeakState[src] = 'ok'; drawClipWaves();
+    }).catch(() => { VideoPeakState[src] = 'failed'; drawClipWaves(); });
+  } catch { VideoPeakState[src] = 'failed'; }
+}
+/* T4：给每个视频片段信息带下方画音频波形（真峰值优先；解不出 mp4 音轨则画稳定示意波形并缓存状态供说明） */
+function drawClipWaves(){
+  if(typeof TLP !== 'object' || TLP.showWave === false) return;
+  document.querySelectorAll('#vTrack .clip .clip-wave, #vTrack2 .clip .clip-wave').forEach(cv => {
+    const clipEl = cv.closest('.clip'); if(!clipEl) return;
+    const id = String(clipEl.dataset.id);
+    const c = S.clips.concat(S.clips2).find(x => String(x.id) === id); if(!c) return;
+    const w = Math.max(1, Math.floor(cv.clientWidth || clipEl.clientWidth)), h = Math.max(1, Math.floor(cv.clientHeight));
+    if(!w || !h) return;
+    if(cv.width !== w) cv.width = w; if(cv.height !== h) cv.height = h;
+    const g = cv.getContext('2d'); if(!g) return; g.clearRect(0, 0, w, h);
+    const src = c.versions && c.versions[c.cur];
+    const peaks = VideoClipPeaks[src] || videoWavePeaks(c); if(!peaks) return;
+    if(!VideoClipPeaks[src]) requestVideoPeaks(c);
+    const grad = g.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, 'rgba(24,32,38,.88)'); grad.addColorStop(1, 'rgba(8,18,16,.92)');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    const N = Math.min(peaks.length, Math.max(8, Math.floor(w / 3))), bw = w / N, mid = h / 2;
+    g.fillStyle = VideoClipPeaks[src] ? 'rgba(110,231,183,.85)' : 'rgba(148,197,180,.52)';
+    for(let i = 0; i < N; i++){
+      const p = peaks[Math.floor(i * peaks.length / N)] || 0;
+      const amp = Math.max(1, p * (h * 0.44));
+      g.fillRect(i * bw + Math.max(0, bw * 0.15), mid - amp, Math.max(1, bw * 0.7), amp * 2);
+    }
+    cv.dataset.peaks = VideoClipPeaks[src] ? 'real' : 'synthetic';
+  });
+}
+let _waveRaf = 0;
+function scheduleClipWaves(){ if(_waveRaf) return; _waveRaf = requestAnimationFrame(() => { _waveRaf = 0; try { drawClipWaves(); } catch { } }); }
+window.redrawClipWaves = () => scheduleClipWaves();
+function waveHeightPct(){ return Math.round((WAVE_RATIOS[TLP.waveRatio] || WAVE_RATIOS.mid) * 100) + '%'; }
+function applyWaveRatioToDOM(){
+  document.querySelectorAll('#vTrack .clip-wave, #vTrack2 .clip-wave').forEach(cv => { cv.style.height = waveHeightPct(); });
+  scheduleClipWaves();
+}
+function applyDisplayPrefs(){
+  const tl = $('panelTl'); if(!tl) return;
+  tl.classList.toggle('tl-noinfo', TLP.showInfo === false);
+  tl.classList.toggle('tl-nowave', TLP.showWave === false);
+  tl.classList.toggle('tl-nojoin', TLP.showJoins === false);
+  if(TLP.showWave !== false) scheduleClipWaves();
+}
+
 /* T9：总时长完全由真实素材片段算出——主轨/轨道2/音频/字幕里所有实际占时的最大结束时间；
    不再有 Math.max(50,…) 固定尾巴。T10 的首尾帧占位符挂在 clip 上、没有 dur，天然不参与。空轴 → 0。 */
 function computeTimelineEnd(){
@@ -108,17 +222,26 @@ function renderTrackClips(v, list, numBase, tkKey){
     d.style.left = (c.start * S.zoom) + 'px';
     d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
     if(c.tone != null && window.ClipToneFilter) d.style.filter = window.ClipToneFilter(c.tone); // P26：片段配色滤镜（色点排选中的色调）
-    let inner = '';
-    if(c.gen && c.versions.length){
+    // T4：剪映式片段卡片——顶部深色信息带（真实文件名中间省略 + 时:分:秒:帧时长）；下方内容区（缩略图/视频帧；视频底部叠加音频波形 canvas）
+    const fidx = numBase + i + 1;
+    const fname = clipFileLabel(c, fidx);
+    const clipW = Math.max(c.dur * S.zoom - 2, 10);
+    const durText = fmtDur(c.dur); // mm:ss.ms（清晰等价时长；完整 时:分:秒:帧 在 title）
+    const maxChars = Math.max(4, Math.floor((clipW - 8 - durText.length * 4.8 - 4 - ((c.gen && c.versions && c.versions.length > 1) ? 24 : 0)) / 5.1));
+    const shortName = middleEllipsisName(fname, maxChars);
+    const isVidClip = !!(c.gen && c.versions && c.versions.length && isClipVideoMedia(c));
+    let inner = '<div class="clip-info">'
+      + '<span class="cfile" title="' + esc(fname) + '">' + esc(shortName) + '</span>'
+      + ((c.gen && c.versions && c.versions.length > 1) ? '<span class="clab" title="已生成版本：当前 v' + (c.cur + 1) + ' / 共 ' + c.versions.length + ' 个（按 V 切换）">v' + (c.cur + 1) + '/' + c.versions.length + '</span>' : '')
+      + '<span class="cdur" title="时长 ' + c.dur.toFixed(2) + ' 秒 · ' + fmtTimecode(c.dur) + '">' + durText + '</span>'
+      + '</div><div class="clip-body">';
+    if(c.gen && c.versions && c.versions.length){
       const vsrc = c.versions[c.cur];
-      if(c.mediaKind === 'vid' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(vsrc || ''))) inner += '<video src="' + esc(vsrc) + '" muted preload="metadata" playsinline></video>'; // M1：真实视频片段缩略用 <video>
+      if(isVidClip){ inner += '<video src="' + esc(vsrc) + '" muted preload="metadata" playsinline></video>'; inner += '<canvas class="clip-wave" style="height:' + waveHeightPct() + '" data-peaks="synthetic"></canvas>'; }
       else inner += '<img src="' + esc(vsrc) + '">';
     }
-    inner += '<span class="cnum">' + (numBase + i + 1) + '</span>'
-      + '<span class="cname">' + esc(c.name || ('段' + (i + 1))) + '</span>'; // P20：左端名字徽章（剪映片段两端有名字+时长）
-    inner += '<span class="clab">' + (c.gen ? 'v' + (c.cur + 1) + '/' + c.versions.length : 'v0/0') + '</span>';
-    inner += '<span class="cdur">' + c.dur.toFixed(1) + 's</span>'; // P20：右端时长徽章
-    if(c.gen && c.versions.length > 1) inner += '<span class="cv" title="切换版本（V）">V</span>';
+    inner += '</div>';
+    inner += '<span class="cnum">' + fidx + '</span>';
     if(!c.gen) inner += '<span class="miss">缺1采</span>';
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
     d.innerHTML = inner;
@@ -152,6 +275,7 @@ function renderTrackClips(v, list, numBase, tkKey){
     }
   });
   updateToolStates();
+  scheduleClipWaves(); // T4：DOM 排好后量宽度画视频波形（真峰值异步到位后重绘）
 }
 
 /* P7/P22 + T2：工具条可用态随选中变化；顶行图标组按选中类型换脸（视频/通用 ↔ 音频 ↔ 字幕） */
@@ -370,6 +494,7 @@ function setZoom(z){
   S.zoom = Math.max(4, Math.min(80, z));
   const p = $('zoomPct'); // P4：缩放百分比（18px/秒 = 100%，剪映式滑杆读数）
   if(p) p.textContent = Math.round(S.zoom / 18 * 100) + '%';
+  const zs = $('zoomSlider'); if(zs) zs.value = String(Math.round(S.zoom * 10) / 10); // T4：滑轨位置跟 −/＋/滚轮同步
   layout();
 }
 $('zoomIn').onclick = () => setZoom(S.zoom * 1.25);
@@ -746,6 +871,25 @@ function addMarkAtPlayhead(){
 
 /* D2④：片段拖拽（真实指针事件）。不按 Alt = 改时间位置；按住 Alt 拖出副本，原片段留在原位不动。
    拖拽期间只移动 DOM transform，松手才落数据 + 重新渲染；<4px 的位移不触发拖拽（保留点击选中）。 */
+/* T4：自动吸附参考线 + 吸附计算 */
+let _tlSnapLine = null;
+function showTlSnapLine(t){
+  if(!_tlSnapLine){ _tlSnapLine = document.createElement('div'); _tlSnapLine.className = 'tl-snapline'; $('tlCanvas').appendChild(_tlSnapLine); }
+  _tlSnapLine.style.left = (t * S.zoom) + 'px'; _tlSnapLine.style.display = 'block';
+}
+function hideTlSnapLine(){ if(_tlSnapLine) _tlSnapLine.style.display = 'none'; }
+function computeSnapStart(c, rawStart){
+  const thr = 8 / S.zoom; // 距边 8px 内吸附（随缩放换算成秒）
+  const bounds = [S.playT];
+  S.clips.concat(S.clips2).forEach(x => { if(x !== c && x.id !== c.id){ bounds.push(x.start, x.start + x.dur); } });
+  let best = null;
+  bounds.forEach(b => {
+    const d1 = b - rawStart; if(Math.abs(d1) <= thr && (!best || Math.abs(d1) < Math.abs(best.delta))) best = { start: b, delta: d1, line: b };
+    const d2 = b - (rawStart + c.dur); if(Math.abs(d2) <= thr && (!best || Math.abs(d2) < Math.abs(best.delta))) best = { start: b - c.dur, delta: d2, line: b };
+  });
+  return best && best.start >= 0 ? best : null;
+}
+
 function attachClipDrag(d, c, tkKey){
   // 片段里的缩略图默认是浏览器原生可拖图片：不关掉会触发原生 dragstart → pointercancel，拖拽只走 3px 就被取消
   d.draggable = false;
@@ -757,18 +901,25 @@ function attachClipDrag(d, c, tkKey){
     if(c.disabled || tkHidden(tkKey)) return;
     const arr = tkKey === 'v2' ? S.clips2 : S.clips;
     const startX = e.clientX, orig = c.start;
-    let moved = false, alt = !!e.altKey, dx = 0;
+    let moved = false, alt = !!e.altKey, dx = 0, curNS = orig, snapLine = null;
     const onMove = ev => {
       dx = ev.clientX - startX;
       if(Math.abs(dx) > 3) moved = true;
       if(ev.altKey) alt = true;
       if(moved){
-        d.style.transform = 'translateX(' + dx + 'px)';
+        let ns = Math.max(0, orig + dx / S.zoom);
+        snapLine = null;
+        if(window.TLPrefs && TLPrefs.autoSnap !== false){ const sn = computeSnapStart(c, ns); if(sn){ ns = sn.start; snapLine = sn.line; } } // T4 自动吸附：对齐片段边缘/播放头
+        if(tkKey === 'v1' && window.TLPrefs && TLPrefs.magnetMain !== false) ns = Math.round(ns * 10) / 10; // T4 主轨磁吸：0.1s 磁格（松手 packMain 再收拢）
+        curNS = Math.max(0, ns);
+        if(snapLine != null) showTlSnapLine(snapLine); else hideTlSnapLine();
+        d.style.transform = 'translateX(' + ((curNS - orig) * S.zoom) + 'px)';
         d.style.zIndex = 12; d.style.opacity = '.82'; d.style.cursor = 'grabbing';
         d.classList.toggle('drag-copy', alt);
       }
     };
     const onUp = ev => {
+      hideTlSnapLine();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       if(ev && ev.altKey) alt = true;
@@ -777,7 +928,7 @@ function attachClipDrag(d, c, tkKey){
       if(!moved) return; // 没拖动 → 交给 onclick 走普通选中
       window._tlDragMoved = true;
       setTimeout(() => { window._tlDragMoved = false; }, 0);
-      const ns = Math.max(0, Math.round((orig + dx / S.zoom) * 10) / 10);
+      const ns = Math.max(0, Math.round(curNS * 10) / 10);
       if(alt){
         const cp = Object.assign({}, c, { id: uid(), start: ns, versions: c.versions.slice(), tags: (c.tags || []).slice(), sel: true, disabled: false });
         arr.forEach(x => { x.sel = false; });
@@ -792,12 +943,23 @@ function attachClipDrag(d, c, tkKey){
         c.sel = true;
         c.start = ns;
         arr.sort((a, b) => a.start - b.start);
+        const oldStart = orig, durBefore = c.dur;
+        if(arr === S.clips) packMain(); // 主轨磁吸落定：先得到最终连续起点，再按实际位移联动字幕/标记
+        const delta = Math.round((c.start - oldStart) * 1000) / 1000;
+        let linkedNote = '';
+        if(window.TLPrefs && TLPrefs.linkage !== false && Math.abs(delta) > 1e-4){ // T4 联动：段区间内的字幕/标记随视频段一起平移
+          let nS = 0, nM = 0;
+          if(TLPrefs.linkSubs !== false) S.subs.forEach(s => { if(s.start >= oldStart - 1e-6 && s.start < oldStart + durBefore - 1e-6){ s.start = Math.round((s.start + delta) * 1000) / 1000; nS++; } });
+          if(TLPrefs.linkMarks !== false) (S.marks || []).forEach(m => { if(m.t >= oldStart - 1e-6 && m.t < oldStart + durBefore - 1e-6){ m.t = Math.round((m.t + delta) * 1000) / 1000; nM++; } });
+          if(nS || nM) linkedNote = ' · 联动：字幕' + nS + '句/标记' + nM + '个跟着平移';
+        }
         layout();
         if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(c);
-        toast('片段已拖到 ' + fmtDur(ns));
+        toast('片段已拖到 ' + fmtDur(c.start) + linkedNote);
       }
     };
     const onCancel = () => {
+      hideTlSnapLine();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
@@ -1082,6 +1244,89 @@ async function fillEmptySlotsByRun(){
   return res;
 }
 window.TelaSlots = { getClipGenMode, genModeLabel, addSlotToSelected, setSlotImage, fillEmptySlotsByRun, captureClipLastFrame, isVideoClip };
+
+/* ================= T4：顶行右侧控件（三开关 / 显示设置▾ / 尺子齿轮浮层 / 缩放滑轨） ================= */
+let _tlPop = null;
+function closeTlPop(){ if(_tlPop){ _tlPop.remove(); _tlPop = null; } }
+function openTlPop(anchor, html, wire){
+  closeTlPop(); closeSlotMenu();
+  if(!anchor) return null;
+  const r = anchor.getBoundingClientRect();
+  const m = document.createElement('div'); m.className = 'slot-menu tl-pop';
+  m.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 274)) + 'px';
+  m.style.top = (r.bottom + 4) + 'px';
+  m.innerHTML = html;
+  m.addEventListener('click', e => e.stopPropagation());
+  document.body.appendChild(m); _tlPop = m;
+  if(typeof wire === 'function') wire(m);
+  return m;
+}
+function syncPrefsUI(){
+  const map = { tgMagnet: 'magnetMain', tgSnap: 'autoSnap', tgLink: 'linkage' };
+  Object.keys(map).forEach(id => { const b = $(id); if(b){ const on = !!TLP[map[id]]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } });
+  applyDisplayPrefs();
+  const zs = $('zoomSlider'); if(zs) zs.value = String(Math.round(S.zoom * 10) / 10);
+}
+if($('tgMagnet')) $('tgMagnet').onclick = () => { TLP.magnetMain = !TLP.magnetMain; saveTLPrefs(); syncPrefsUI(); toast('主轨磁吸：' + (TLP.magnetMain ? '开 · 主轨拖动/落段贴紧相邻' : '关 · 拖动过程自由；松手仍按主轨硬规则收拢连续（需求2/4）')); };
+if($('tgSnap')) $('tgSnap').onclick = () => { TLP.autoSnap = !TLP.autoSnap; saveTLPrefs(); syncPrefsUI(); if(!TLP.autoSnap) hideTlSnapLine(); toast('自动吸附：' + (TLP.autoSnap ? '开 · 拖片段靠近其它片段边缘/播放头会显示对齐线并吸附' : '关 · 不吸附不显示对齐线')); };
+if($('tgLink')) $('tgLink').onclick = () => { TLP.linkage = !TLP.linkage; saveTLPrefs(); syncPrefsUI(); toast('联动：' + (TLP.linkage ? '开 · 移动视频段时，段内字幕/标记跟着平移' : '关 · 移动视频段时字幕/标记留在原地')); };
+function openLinkPop(anchor){
+  openTlPop(anchor,
+    '<div class="slot-menu-hd">联动设置</div>'
+    + '<button type="button" data-ll="master">联动总开关：' + (TLP.linkage ? '开' : '关') + '</button>'
+    + '<button type="button" data-ll="subs">带着字幕一起动：' + (TLP.linkSubs !== false ? '开' : '关') + '</button>'
+    + '<button type="button" data-ll="marks">带着标记一起动：' + (TLP.linkMarks !== false ? '开' : '关') + '</button>'
+    + '<div class="slot-menu-note">开启后拖动视频片段（落在旧起点~终点内的字幕/标记会随片段平移相同的 Δt）。点片段外的空白不移动。</div>',
+    m => {
+      m.querySelectorAll('[data-ll]').forEach(b => b.onclick = ev => {
+        ev.stopPropagation();
+        const k = b.dataset.ll;
+        if(k === 'master') TLP.linkage = !TLP.linkage;
+        else if(k === 'subs') TLP.linkSubs = (TLP.linkSubs === false);
+        else if(k === 'marks') TLP.linkMarks = (TLP.linkMarks === false);
+        saveTLPrefs(); syncPrefsUI(); closeTlPop(); toast('联动设置已更新（总开关 ' + (TLP.linkage ? '开' : '关') + ' · 字幕 ' + (TLP.linkSubs !== false ? '跟' : '不跟') + ' · 标记 ' + (TLP.linkMarks !== false ? '跟' : '不跟') + '）');
+      });
+    });
+}
+if($('tgLinkCaret')) $('tgLinkCaret').onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openLinkPop($('tgLinkCaret')); };
+function openDisplayPop(anchor){
+  const opt = (k, label, desc) => '<button type="button" data-dp="' + k + '">' + (TLP[k] !== false ? '✓ ' : '　') + label + '<span class="tl-pop-sub">' + desc + '</span></button>';
+  openTlPop(anchor, '<div class="slot-menu-hd">轨道 / 片段显示设置</div>'
+    + opt('showWave', '显示视频片段波形', '信息带下方按「波形占比」叠画的音频波形')
+    + opt('showInfo', '显示片段信息带', '顶部文件名（中间省略）+ 时长 时:分:秒:帧')
+    + opt('showJoins', '显示接帧条', '相邻段之间的接帧帧数标记')
+    + '<div class="slot-menu-note">点一下切换即时生效；偏好属于本机时间轴偏好（localStorage），不影响素材/片段数据。</div>',
+    m => m.querySelectorAll('[data-dp]').forEach(b => b.onclick = ev => {
+      ev.stopPropagation(); const k = b.dataset.dp; TLP[k] = (TLP[k] === false); saveTLPrefs(); applyDisplayPrefs(); closeTlPop(); toast((b.textContent.trim().indexOf('✓') === 0 ? '已关闭：' : '已开启：') + b.textContent.replace('✓', '').split('——')[0].split('显示')[0].trim() + '显示');
+    }));
+}
+if($('btnClipDisplay')) $('btnClipDisplay').onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openDisplayPop($('btnClipDisplay')); };
+if($('btnClipDisplayCaret')) $('btnClipDisplayCaret').onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openDisplayPop($('btnClipDisplayCaret')); };
+function openTrackSettingsPop(){
+  const curH = Number.isFinite(TLP.trackHeight) ? TLP.trackHeight : 96;
+  const waveIcon = k => k === 'low' ? '▁' : k === 'mid' ? '▄' : '█';
+  openTlPop($('btnTrackSettings'), '<div class="slot-menu-hd">轨道设置（剪映式 尺子+齿轮）</div>'
+    + '<div class="tl-pop-row"><label>轨道高度</label><input type="range" id="trkHeightSlider" min="48" max="140" step="1" value="' + curH + '" title="拖动即时改轨道行高（主视频轨像素高）"><span id="trkHeightVal">' + curH + 'px</span></div>'
+    + '<div class="tl-pop-row"><label>波形占比</label><div class="wave-btns">'
+    + ['low', 'mid', 'high'].map(k => '<button type="button" data-wave="' + k + '" title="波形占片段内容区高度：' + k + '（' + Math.round(WAVE_RATIOS[k] * 100) + '%）" class="' + (TLP.waveRatio === k ? 'on' : '') + '">' + waveIcon(k) + '</button>').join('')
+    + '</div><span class="tl-pop-val">' + Math.round(WAVE_RATIOS[TLP.waveRatio] * 100) + '%</span></div>'
+    + '<div class="slot-menu-note">轨道高度：主视频轨行高实时变化（48~140px），轨道头/轨道区同步。波形占比：三档真实改视频片段里波形的高度。</div>',
+    m => {
+      const sl = m.querySelector('#trkHeightSlider'), vv = m.querySelector('#trkHeightVal');
+      sl.addEventListener('input', () => { const v = Math.max(48, Math.min(140, parseInt(sl.value, 10) || 96)); TLP.trackHeight = v; vv.textContent = v + 'px'; saveTLPrefs(); if(window.PaneWins && typeof window.PaneWins.syncTracks === 'function') window.PaneWins.syncTracks(); scheduleClipWaves(); });
+      m.querySelectorAll('[data-wave]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const k = b.dataset.wave; if(!WAVE_RATIOS[k]) return; TLP.waveRatio = k; saveTLPrefs(); m.querySelectorAll('[data-wave]').forEach(x => x.classList.toggle('on', x === b)); const lab = m.querySelector('.tl-pop-val'); if(lab) lab.textContent = Math.round(WAVE_RATIOS[k] * 100) + '%'; applyWaveRatioToDOM(); toast('波形占比：' + k + '（' + Math.round(WAVE_RATIOS[k] * 100) + '%）'); });
+    });
+}
+if($('btnTrackSettings')) $('btnTrackSettings').onclick = ev => { ev.stopPropagation(); if(_tlPop && _tlPop.classList.contains('tl-pop-track')) closeTlPop(); else { openTrackSettingsPop(); if(_tlPop) _tlPop.classList.add('tl-pop-track'); } };
+document.addEventListener('click', e => {
+  if(_tlPop && !_tlPop.contains(e.target) && !(e.target.closest && e.target.closest('.tb-ic,.tb-caret'))) closeTlPop();
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ closeTlPop(); closeSlotMenu(); hideSlotHover(); } });
+if($('zoomSlider')){
+  $('zoomSlider').value = String(S.zoom);
+  $('zoomSlider').oninput = () => setZoom(+$('zoomSlider').value);
+}
+syncPrefsUI();
 
 /* ================= D1：轨道头四钮（锁定 / 隐藏 / 静音 / 独奏） ================= */
 const TK_ROW_IDS = { v1: 'tkRowV1', v2: 'tkRowV2', aud: 'tkRowAud', sub: 'tkRowSub' };

@@ -166,3 +166,59 @@
 .slot-menu button{ text-align:left; background:transparent; border:none; color:#e5e7eb; font-size:12px; padding:6px 8px; border-radius:6px; cursor:pointer; }
 .slot-menu button:hover{ background:#252a36; }
 .slot-menu-note{ font-size:10px; color:#7b8496; padding:3px 6px 2px; line-height:1.4; }
+
+/* ================= T4：片段信息带 + 视频内波形 + 顶行右侧控件 ================= */
+.clip .clip-info{ position:absolute; left:0; right:0; top:0; height:19px; z-index:4; display:flex; align-items:center; gap:4px; padding:0 4px;
+  background:linear-gradient(180deg,rgba(16,18,24,.96),rgba(16,18,24,.82)); border-bottom:1px solid rgba(255,255,255,.06); color:#e5e7eb; font-size:9.5px; line-height:19px; overflow:hidden; }
+.clip .clip-info .cnum{ position:static; left:auto; top:auto; transform:none; background:rgba(255,255,255,.08); color:#cbd5e1; font-size:8px; min-width:11px; width:auto; height:13px; padding:0 3px; border-radius:3px; flex:none; }
+.clip .clip-info .cfile{ flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:clip; font-weight:500; letter-spacing:.1px; }
+.clip .clip-info .clab{ position:static; left:auto; transform:none; top:auto; background:rgba(34,211,238,.12); color:var(--cyan); font-size:8px; padding:0 4px; border-radius:3px; flex:none; line-height:13px; }
+.clip .clip-info .cdur{ position:static; right:auto; bottom:auto; margin-left:auto; background:transparent; color:#cbd5e1; font-size:9px; padding:0; flex:none; font-family:Consolas,ui-monospace,monospace; letter-spacing:.2px; }
+.clip .clip-body{ position:absolute; left:0; right:0; top:19px; bottom:0; overflow:hidden; background:#000; }
+.clip .clip-body img,.clip .clip-body video{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+.clip .clip-wave{ position:absolute; left:0; bottom:0; width:100%; pointer-events:none; z-index:3; opacity:.96; border-top:1px solid rgba(255,255,255,.05); }
+.tl-noinfo .clip-info{ display:none!important; }
+.tl-noinfo .clip-body{ top:0!important; }
+.tl-nowave .clip-wave{ display:none!important; }
+.tl-nojoin .join{ display:none!important; }
+.clip .miss{ top:23px; }
+.tl-snapline{ position:absolute; top:0; bottom:0; width:1px; background:#22d3ee; box-shadow:0 0 6px rgba(34,211,238,.9); z-index:9; pointer-events:none; display:none; }
+.tl-snapline::before{ content:""; position:absolute; left:-3px; top:0; width:7px; height:7px; background:#22d3ee; border-radius:0 0 3px 3px; }
+.tb-caret{ background:transparent; border:none; color:#8b94a7; font-size:10px; line-height:1; padding:0 2px; height:22px; cursor:pointer; flex:none; }
+.tb-caret:hover{ color:#fff; }
+#tlZoomCtl{ border-right:none; padding-right:0; }
+.tl-zslider{ width:72px; min-width:38px; height:16px; accent-color:var(--cyan); cursor:pointer; flex:0 1 72px; margin:0 1px; }
+.tl-pop{ min-width:252px; max-width:330px; }
+.tl-pop button{ display:block; width:100%; }
+.tl-pop-sub{ display:block; font-size:9.5px; color:#7b8496; margin-top:1px; line-height:1.35; white-space:normal; }
+.tl-pop-row{ display:flex; align-items:center; gap:6px; padding:5px 6px; color:#cbd5e1; font-size:11px; }
+.tl-pop-row label{ flex:none; width:56px; color:#94a3b8; font-size:11px; }
+.tl-pop-row input[type=range]{ flex:1; min-width:110px; accent-color:var(--cyan); cursor:pointer; }
+.tl-pop-val{ color:#94a3b8; font-size:10px; min-width:28px; text-align:right; font-family:Consolas,monospace; }
+.wave-btns{ display:flex; gap:4px; align-items:center; }
+.wave-btns button{ width:34px; height:24px; padding:0; text-align:center; border:1px solid #303647; border-radius:5px; background:#1c1c22; color:#94a3b8; font-size:12px; cursor:pointer; line-height:22px; }
+.wave-btns button:hover{ color:#fff; border-color:#64748b; }
+.wave-btns button.on{ background:rgba(34,211,238,.16); border-color:var(--cyan); color:var(--cyan); }
+
+/* T4 细调：编号退到缩略图左下角小圆点（不占信息带空间）；信息带紧凑；顶行按钮紧凑让统计读数尽量留在一行 */
+.clip .cnum{ top:auto; bottom:4px; left:4px; z-index:6; background:rgba(0,0,0,.68); color:#dfe5ee; font-size:8px; min-width:12px; height:13px; padding:0 3px; border-radius:3px; border:1px solid rgba(255,255,255,.08); }
+.clip .clip-info{ padding:0 3px; gap:3px; font-size:8.5px; }
+.clip .clip-info .cdur{ font-size:8.5px; }
+.clip .clip-info .clab{ font-size:7.5px; padding:0 3px; }
+.tl-a{ gap:3px; padding:0 6px; }
+.tl-a .tb-ic{ min-width:20px; padding:0 3px; height:22px; }
+.tl-a .proj-chip{ padding:1px 6px; font-size:11px; }
+.tl-a .tl-info{ font-size:11px; }
+.tl-a .tb-group{ gap:2px; padding-right:3px; }
+.tl-a .tl-zslider{ width:56px; flex:0 1 56px; }
+.tl-a .tb-run{ height:23px; padding:0 8px; font-size:11px; }
+.clip .ctag{ left:auto; right:4px; bottom:4px; }
+
+/* T4 顶行留白：项目代号/运行状态让位给三组读数；按钮再紧凑一档 */
+.tl-a #projChip,.tl-a #runState{ display:none!important; }
+.tl-a{ gap:2px; padding:0 4px; }
+.tl-a .tb-ic{ min-width:19px; padding:0 2px; }
+.tl-a .tb-group{ gap:1px; padding-right:2px; }
+.tl-a .tl-zslider{ width:42px; flex:0 1 42px; }
+.tl-a .proj-chip{ padding:1px 5px; font-size:10.5px; }
+.tl-a .tl-info{ font-size:10.5px; }

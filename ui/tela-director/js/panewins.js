@@ -224,7 +224,12 @@
 		const avail = Math.max(MAIN_MIN, bodyH - RULER - (subShow ? SUBH : 0));
 		const mins = MAIN_MIN + (sShow ? SUB_MIN : 0) + (aShow ? AUD_MIN : 0);
 		const extra = Math.max(0, avail - mins);
-		const v = MAIN_MIN + Math.round(extra * 0.62); // 富余高度按「主轨 62% · 轨道2 22% · 音频轨其余」分配（剪映式：窗口变高轨道跟着长高）
+		let v = MAIN_MIN + Math.round(extra * 0.62); // 富余高度按「主轨 62% · 轨道2 22% · 音频轨其余」分配（剪映式：窗口变高轨道跟着长高）
+		const prefH = window.TLPrefs && Number(window.TLPrefs.trackHeight); // T4：轨道高度滑杆偏好（真实改主视频轨行高）
+		if(Number.isFinite(prefH) && prefH > 0){
+			const maxV = Math.max(MAIN_MIN, bodyH - RULER - (subShow ? SUBH : 0) - (sShow ? SUB_MIN : 0) - (aShow ? AUD_MIN : 0));
+			v = Math.max(MAIN_MIN, Math.min(prefH, maxV));
+		}
 		const s = sShow ? SUB_MIN + Math.round(extra * 0.22) : 0;
 		const a = aShow ? AUD_MIN + Math.max(0, extra - Math.round(extra * 0.62) - Math.round(extra * 0.22)) : 0;
 		root.setProperty("--vtrackH", v + "px");
@@ -261,6 +266,7 @@
 		if (tk2) tk2.disabled = false;
 		if (tka) tka.disabled = false;
 		if (tks) tks.disabled = false;
+		try { if (window.redrawClipWaves) requestAnimationFrame(() => window.redrawClipWaves()); } catch { } // T4：行高变→片段内波形 canvas 重量重绘
 	}
 	function applyTrack(t) {
 		const target = document.querySelector(t.target);
@@ -288,7 +294,11 @@
 		const hasAud = !!(TS.auds && TS.auds.length), hasSub = !!(TS.subs && TS.subs.length);
 		const hasV2 = !!((TS.clips2 && TS.clips2.length) || TS.createV2);
 		const root = document.documentElement.style;
-		root.setProperty("--vtrackH", "96px"); root.setProperty("--vtrack2H", "44px"); root.setProperty("--atrackH", "48px");
+		const prefH = window.TLPrefs && Number(window.TLPrefs.trackHeight); // T4：轨道高度偏好
+		const hMain = Number.isFinite(prefH) && prefH > 0 ? Math.max(48, Math.min(140, prefH)) : 96;
+		root.setProperty("--vtrackH", hMain + "px");
+		root.setProperty("--vtrack2H", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.55)) : 44) + "px");
+		root.setProperty("--atrackH", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.5)) : 48) + "px");
 		const aShow = hasAud && !S.tlHideAud, sShow = hasV2 && !S.tlHideSub, subShow = hasSub && !S.tlHideSubs;
 		const setDisp = (sel, on) => { const el = brow.querySelector(sel); if (el) el.style.display = on ? "" : "none"; };
 		setDisp("#vTrack2", sShow); setDisp("#aTrack", aShow); setDisp(".tl-strack", subShow);
@@ -297,6 +307,7 @@
 		const btn = brow.querySelector(".tl-fold"); if (btn) btn.style.display = "none";
 		const tk2 = brow.querySelector("#tk2"), tka = brow.querySelector("#btnAudHead"), tks = brow.querySelector("#tkSub");
 		if (tk2) tk2.disabled = false; if (tka) tka.disabled = false; if (tks) tks.disabled = false;
+		try { if (window.redrawClipWaves) requestAnimationFrame(() => window.redrawClipWaves()); } catch { }
 	}
 	function startTrackDrag(t, g, e) {
 		try { g.setPointerCapture(e.pointerId); } catch { } // 合成/后台输入的 pointerId 可能无效：抓持失败也没关系，move/up 都挂在 window 上照样拖

@@ -98,10 +98,6 @@
               <button type="button" class="tb-ic" id="btnSnap" title="截取当前已生成的帧">&#128247;</button>
             </span>
             <span class="tb-group">
-              <button type="button" class="tb-ic" id="zoomOut" title="缩小时间轴（也可用滚轮）">&#8722;</button>
-              <button type="button" class="tb-ic" id="zoomIn" title="放大时间轴（也可用滚轮）">&#65291;</button>
-            </span>
-            <span class="tb-group">
               <button type="button" class="tb-ic" id="tkMain" title="主视频轨（1）">1</button>
               <button type="button" class="tb-ic" id="tk2" title="轨道 2（次视频轨）：媒体架素材拖到其空轨槽自动落段">2</button>
               <button type="button" class="tb-ic" id="btnAudHead" title="音频轨：音频直接跟素材走">&#9834;</button>
@@ -133,15 +129,32 @@
             <!-- v3批次B：胶囊并入右组贴近缩放%（lead 验收项）；段数/净时长合并、帧时间标签压缩；胶囊+信息 = tl-prio 窄窗先让位进 ≫ -->
             <span class="proj-chip tl-prio" id="projChip">测试2</span>
             <span class="proj-chip tl-prio" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或提示词窗属性面可改">时间轴 1</span>
-            <span class="tl-info tl-prio"><b id="segIdx">4/5</b>段 · 净<b id="netDur">00:42.00</b></span>
-            <span class="tl-info tl-prio"><b id="frameNo">0</b>帧·<b id="timeSec">0.00s</b></span>
+            <span class="tl-info tl-prio" title="段数 / 净时长（停用片段不计）"><b id="segIdx">4/5</b>段·净<b id="netDur">00:42.00</b></span>
+            <span class="tl-info tl-prio" title="当前播放头帧与秒"><b id="frameNo">0</b>帧·<b id="timeSec">0.00s</b></span>
             <span class="tl-info tl-prio" title="总帧数/总时长：由当前所有真实片段的最大结束时间算出，无固定尾巴">总<b id="totFrames">0</b>帧·<b id="totDur">00:00.00</b></span>
-            <span class="tl-info tl-prio" id="runState">完成 · 二采</span>
-            <span class="tl-info" title="缩放：用 −/＋ 钮或滚轮调节"><b id="zoomPct">100%</b></span>
+            <span class="tl-info tl-prio" id="runState">完成·二采</span>
+            <!-- T4：右侧控制段（与剪映同序）①三青色开关 ②显示设置▾ ③尺子+齿轮轨道设置 ④缩放−滑轨＋ ⑤⋮ —— 蓝▶运行仍在最后 -->
+            <span class="tb-group tl-opt" id="tlToggles" title="时间轴开关：主轨磁吸 / 自动吸附 / 联动">
+              <button type="button" class="tb-ic on" id="tgMagnet" title="主轨磁吸：开 → 主轨拖动/落段贴紧相邻、始终连续。关 → 拖动过程手感自由，但松手仍按主轨硬规则收拢连续（见需求2/4）"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M4 4h4M16 4h4M6 12h12"/></svg></button>
+              <button type="button" class="tb-ic on" id="tgSnap" title="自动吸附：开 → 拖片段靠近其它片段边缘/播放头时出现对齐参考线并吸附。关 → 不吸附不显示线"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="4"/></svg></button>
+              <button type="button" class="tb-ic on" id="tgLink" title="联动：开 → 移动视频段时，段内字幕与标记跟着一起平移。关 → 字幕/标记留在原地"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
+              <button type="button" class="tb-caret" id="tgLinkCaret" title="联动设置 ▾">&#9662;</button>
+            </span>
+            <span class="tb-group tl-opt" id="tlDisplayG" title="轨道/片段显示设置 ▾">
+              <button type="button" class="tb-ic" id="btnClipDisplay" title="轨道/片段显示设置：视频波形 / 片段信息带 / 接帧条 ▾">&#9636;</button>
+              <button type="button" class="tb-caret" id="btnClipDisplayCaret" title="片段显示设置 ▾">&#9662;</button>
+            </span>
+            <button type="button" class="tb-ic tl-opt" id="btnTrackSettings" title="轨道设置：轨道高度（滑杆）/ 波形占比（三档）">&#128207;&#9881;&#65038;</button>
+            <span class="tb-group tl-keep" id="tlZoomCtl">
+              <button type="button" class="tb-ic" id="zoomOut" title="缩小时间轴（也可用滚轮）">&#8722;</button>
+              <input type="range" id="zoomSlider" class="tl-zslider" min="4" max="80" step="1" value="18" title="缩放滑轨：拖动连续改时间轴缩放；顶行百分比同步">
+              <button type="button" class="tb-ic" id="zoomIn" title="放大时间轴（也可用滚轮）">&#65291;</button>
+            </span>
+            <span class="tl-info tl-keep" title="缩放：用 −/＋ 钮、滑轨或滚轮调节"><b id="zoomPct">100%</b></span>
             <button type="button" class="tb-ic tl-fold" id="tlFoldBtn" style="display:none" title="轨道折叠指示"></button>
-            <button type="button" class="tb-ic" id="tlMenuBtn" title="参数面板：画布 / 时长 / 种子 / 接帧 / 1采2采 / 起播 / 角色">&#8942;</button>
+            <button type="button" class="tb-ic tl-keep" id="tlMenuBtn" title="参数面板：画布 / 时长 / 种子 / 接帧 / 1采2采 / 起播 / 角色">&#8942;</button>
             <!-- v3批次B：生成主按钮搬家——运行 ▶ 常驻时间轴顶行菜单末尾（剪映「成片出口在时间轴」） -->
-            <button type="button" class="btn primary tb-run" id="btnRun" title="运行生成：主按钮常驻时间轴顶行末尾">&#9654; 运行</button>
+            <button type="button" class="btn primary tb-run tl-keep" id="btnRun" title="运行生成：主按钮常驻时间轴顶行末尾">&#9654; 运行</button>
           </div>
 
           <!-- v3：「⋮」参数面板：原参数条内容 + 1采/2采 + 起播/角色 + 二采锁定提示 -->
