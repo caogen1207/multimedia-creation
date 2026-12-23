@@ -147,3 +147,21 @@
 .clip.disabled::after{ content:""; position:absolute; inset:0; z-index:4; pointer-events:none;
   background:repeating-linear-gradient(45deg,rgba(0,0,0,.5),rgba(0,0,0,.5) 7px,rgba(120,120,130,.12) 7px,rgba(120,120,130,.12) 14px); }
 .tl-vtrack.tk-hidden,.tl-vtrack2.tk-hidden,.tl-atrack.tk-hidden{ background:#0a0a0c; }
+
+/* ================= T10：主轨首尾帧图片占位符（零宽小徽章 + 悬停预览气泡 + 添加菜单） ================= */
+.clip-slot{ position:absolute; z-index:9; width:18px; height:18px; top:2px; border-radius:5px; display:flex; align-items:center; justify-content:center;
+  font-size:10px; font-weight:600; line-height:1; cursor:pointer; overflow:hidden; user-select:none;
+  background:#141821; border:1px solid #f59e0b; color:#fbbf24; box-shadow:0 1px 4px rgba(0,0,0,.55); }
+.clip-slot.head{ border-color:var(--cyan); color:var(--cyan); }
+.clip-slot img{ width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.clip-slot.drop-hot{ outline:2px solid var(--cyan); outline-offset:1px; }
+.slot-hover{ position:fixed; z-index:9999; pointer-events:none; background:#14151b; border:1px solid #3a4358; border-radius:8px; padding:4px; box-shadow:0 10px 28px rgba(0,0,0,.55); max-width:240px; }
+.slot-hover img{ display:block; max-width:220px; max-height:160px; border-radius:4px; }
+.slot-hover-tip{ font-size:10px; color:#aab3c5; padding-top:3px; max-width:220px; }
+.slot-hover-empty{ padding:7px 9px; font-size:11px; line-height:1.5; color:#cbd5e1; }
+.slot-hover-empty span{ color:#94a3b8; }
+.slot-menu{ position:fixed; z-index:9998; background:#14151b; border:1px solid #303647; border-radius:9px; padding:6px; display:flex; flex-direction:column; gap:4px; box-shadow:0 10px 26px rgba(0,0,0,.5); min-width:220px; }
+.slot-menu-hd{ font-size:11px; color:#94a3b8; padding:2px 6px 4px; }
+.slot-menu button{ text-align:left; background:transparent; border:none; color:#e5e7eb; font-size:12px; padding:6px 8px; border-radius:6px; cursor:pointer; }
+.slot-menu button:hover{ background:#252a36; }
+.slot-menu-note{ font-size:10px; color:#7b8496; padding:3px 6px 2px; line-height:1.4; }

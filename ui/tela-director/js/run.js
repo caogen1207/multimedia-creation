@@ -1,7 +1,21 @@
 'use strict';
 /* ================= 运行（本地模拟） ================= */
-$('btnRun').onclick = () => {
+$('btnRun').onclick = async () => {
   if(S.running) return;
+  $('btnRun').disabled = true;
+  // T10：真正开始生成之前，先给空的首/尾帧图片占位符自动截取「前面紧邻视频」的最后一帧（只填空占位、不覆盖手动图）
+  try {
+    if(window.TelaSlots && typeof window.TelaSlots.fillEmptySlotsByRun === 'function'){
+      const cap = await window.TelaSlots.fillEmptySlotsByRun();
+      if(cap && (cap.captured || cap.blank || cap.failed)){
+        const ps = [];
+        if(cap.captured) ps.push('自动截取 ' + cap.captured + ' 个空占位符的末帧');
+        if(cap.blank) ps.push(cap.blank + ' 个前面不是视频保持空');
+        if(cap.failed) ps.push(cap.failed + ' 个截帧失败（file:// 画布限制或视频加载失败，保持空）');
+        toast('首尾帧占位符：' + ps.join(' · '));
+      }
+    }
+  } catch (e) { toast('首尾帧自动截帧出错：' + String((e && e.message) || e) + '（保持空占位继续演示运行）'); }
   S.running = true;
   $('runBadge').textContent = '运行中';
   $('runBadge').style.color = 'var(--amber)';

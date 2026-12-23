@@ -33,27 +33,32 @@
       <!-- ============ 上半：媒体架 + 监视器 ============ -->
       <div class="toprow">
         <div class="media" id="panelMedia">
-          <!-- v3：窗口顶行菜单 = 剪映式「上图标下名字」类型标签格（图/视频/音频/LoRA/风格）；再点已选标签 = 看全部类型 -->
+          <!-- 批次B：媒体架顶行 = 剪映式来源/语境维四格（全部/片段/收藏 是筛选位·再点已选=回全部；导入是动作位弹「文件/目录」二选一）；≫ 收纳常驻 -->
           <div class="m-tabs" id="mTabs">
-            <button type="button" class="mt" data-cat="img" title="图片素材"><span class="mi">&#9635;</span><span>图</span></button>
-            <button type="button" class="mt" data-cat="vid" title="视频素材"><span class="mi">&#9655;</span><span>视频</span></button>
-            <button type="button" class="mt" data-cat="aud" title="音频素材"><span class="mi">&#9834;</span><span>音频</span></button>
-            <button type="button" class="mt" data-cat="lora" title="LoRA 包"><span class="mi">&#10022;</span><span>LoRA</span></button>
-            <button type="button" class="mt" data-cat="style" title="风格预设"><span class="mi">&#10055;</span><span>风格</span></button>
+            <button type="button" class="mt on" data-src="all" title="全部：插件输出路径素材 + 素材库 + 导入（默认视图）"><span class="mi">&#9638;</span><span>全部</span></button>
+            <button type="button" class="mt" data-src="clip" title="片段：点选时间轴上的片段后，这里显示它引用的全部素材"><span class="mi">&#9699;</span><span>片段</span></button>
+            <button type="button" class="mt" data-src="fav" title="收藏：被收藏的素材（localStorage 持久）"><span class="mi">&#9733;</span><span>收藏</span></button>
+            <button type="button" class="mt" id="mImport" data-src="import" title="导入：本地整个目录 或 单/多个文件 进架"><span class="mi">&#11015;</span><span>导入</span></button>
             <span class="tb-cnt" id="mediaCnt">段 0</span>
           </div>
           <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="检索层：按名字过滤"></div>
           <div class="m-body">
-            <!-- v3：左侧竖向列 = 状态过滤（全部/已用/未用），与顶行类型标签正交成「类型 × 状态」两维漏斗 -->
-            <div class="m-funnel" id="mFunnel" title="状态漏斗：全部 / 已用 / 未用（与顶行类型正交）">
-              <button type="button" class="on" data-st="all">全部</button>
-              <button type="button" data-st="used">已用</button>
-              <button type="button" data-st="unused">未用</button>
+            <!-- 批次B：左侧竖向列 = 类型维（再点已选=回全部），与顶行来源维求交；「已用」不再是筛选项、只作卡片角标 -->
+            <div class="m-funnel" id="mFunnel" title="类型维：图片/视频按媒体类型；音乐/语音按推导；角色/场景/道具/构图按生成语境的分镜类型（JSON sidecar）">
+              <button type="button" class="on" data-m="all">全部</button>
+              <button type="button" data-m="img">图片</button>
+              <button type="button" data-m="vid">视频</button>
+              <button type="button" data-m="mus">音乐</button>
+              <button type="button" data-m="voi">语音</button>
+              <button type="button" data-m="char">角色</button>
+              <button type="button" data-m="scene">场景</button>
+              <button type="button" data-m="prop">道具</button>
+              <button type="button" data-m="comp">构图</button>
             </div>
             <div class="mediascroll">
               <div class="subhead"><span>参考图片 · 本段用 <b id="refUse">0</b></span><span>最多 9 张</span></div>
               <div class="grid" id="refGrid"></div>
-              <div class="subhead" style="margin-top:12px;"><span>全部素材</span><span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span><span class="add" id="addAll">＋ 添加</span></div>
+              <div class="subhead" style="margin-top:12px;"><span>全部素材</span><span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span></div>
               <div class="grid" id="allGrid"></div>
             </div>
           </div>
@@ -108,6 +113,7 @@
               <button type="button" class="tb-ic" id="toolAdd" title="加号：在当前段后添加一段">&#65291;</button>
               <button type="button" class="tb-ic" id="toolDel" title="垃圾桶：删除当前段（Del）">&#128465;</button>
               <button type="button" class="tb-ic" id="toolAud" title="音符：在播放头位置添加音频素材（可多段，音频跟素材走）">&#127925;</button>
+              <button type="button" class="tb-ic" id="btnSlotAdd" title="首/尾帧图片占位符：给选中的主轨片段添加首帧或尾帧占位（不占帧；首帧取前一段末帧、尾帧取本段末帧）">&#128444;</button>
             </span>
             <!-- T2：按选中类型换组的图标组——选音频出音频组，选字幕出文字组，选视频/无选中用上面的视频通用组 -->
             <span class="tb-group grp-off" id="grpAudio">
@@ -129,6 +135,7 @@
             <span class="proj-chip tl-prio" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或提示词窗属性面可改">时间轴 1</span>
             <span class="tl-info tl-prio"><b id="segIdx">4/5</b>段 · 净<b id="netDur">00:42.00</b></span>
             <span class="tl-info tl-prio"><b id="frameNo">0</b>帧·<b id="timeSec">0.00s</b></span>
+            <span class="tl-info tl-prio" title="总帧数/总时长：由当前所有真实片段的最大结束时间算出，无固定尾巴">总<b id="totFrames">0</b>帧·<b id="totDur">00:00.00</b></span>
             <span class="tl-info tl-prio" id="runState">完成 · 二采</span>
             <span class="tl-info" title="缩放：用 −/＋ 钮或滚轮调节"><b id="zoomPct">100%</b></span>
             <button type="button" class="tb-ic tl-fold" id="tlFoldBtn" style="display:none" title="轨道折叠指示"></button>
@@ -253,6 +260,7 @@
 
 <div class="toast" id="toast"></div>
 <input type="file" id="filePick" multiple accept="image/*,video/*,audio/*" style="display:none">
+<input type="file" id="folderPick" webkitdirectory multiple style="display:none">
 
 <script src="data/materials.js"></script>
 <script src="js/panewins.js"></script>

@@ -2,6 +2,17 @@
 /* ================= 时间轴（核心，1:1 复刻） ================= */
 window.TS = S; // panewins.js 内有同名局部 S（窗布局状态），时间轴数据统一从这里取全局状态
 
+/* T9：总时长完全由真实素材片段算出——主轨/轨道2/音频/字幕里所有实际占时的最大结束时间；
+   不再有 Math.max(50,…) 固定尾巴。T10 的首尾帧占位符挂在 clip 上、没有 dur，天然不参与。空轴 → 0。 */
+function computeTimelineEnd(){
+  let maxEnd = 0;
+  [S.clips, S.clips2, S.auds, S.subs].forEach(arr => (arr || []).forEach(x => {
+    const st = Number(x.start), du = Number(x.dur);
+    if(Number.isFinite(st) && Number.isFinite(du) && du > 0) maxEnd = Math.max(maxEnd, st + du);
+  }));
+  return maxEnd > 0 ? Math.round(maxEnd * 1000) / 1000 : 0;
+}
+
 /* ---------- T1④：主轨强制连续贴紧 00:00（剪映「主轨磁吸」不可关闭的硬规则） ----------
    任何入口改过主轨（增删/粘贴/拖动/闭合空隙/停用启用/恢复存档/初始化）后统一走这里：
    按起点排序（同起点按原顺序），首段归 0，后一段 start = 前一段 end。主轨永远无空缝。 */
@@ -20,8 +31,9 @@ window.packMain = packMain;
 /* ---------- 总布局 ---------- */
 function layout(){
   packMain(); // T1④：每次重排前先收拢主轨（幂等）
-  S.total = Math.max(50, S.clips.concat(S.clips2).reduce((m, c) => Math.max(m, c.start + c.dur), 0)); // P17：时间轴总长 = 两条视频轨最远终点
-  $('tlCanvas').style.width = (S.total * S.zoom) + 'px';
+  S.total = computeTimelineEnd(); // T9：真实片段最大结束时间（主/副轨/音频/字幕），空轴=0
+  // T9：空轴给 240px 的最小画布宽度只为显示空态引导与拖动落料区（不影响 S.total=0、标尺只画 0 刻度）
+  $('tlCanvas').style.width = (S.total > 0 ? Math.max(S.total * S.zoom, 10) : 240) + 'px';
   applyTrackStates(); // D1：轨道头四钮状态/轨道类名随状态刷新（折叠只改显示，不改这里的状态）
   renderRuler();
   renderClips();
@@ -40,7 +52,7 @@ function renderRuler(){
   if(S.zoom >= 40) step = 1;
   else if(S.zoom >= 20) step = 2;
   else if(S.zoom < 8) step = 10;
-  for(let t = 0; t <= S.total; t += step){
+  for(let t = 0; t <= S.total + 1e-6; t += step){
     const m = document.createElement('span');
     m.className = 'tick';
     m.style.left = (t * S.zoom) + 'px';
@@ -65,6 +77,7 @@ function renderRuler(){
 /* ---------- 片段轨（P17：主轨 + 轨道2 双轨；轨道2 空槽接受媒体架拖拽） ---------- */
 function renderClips(){
   const vMain = $('vTrack'), vSub = $('vTrack2');
+  if(typeof hideSlotHover === 'function') hideSlotHover(); // T10：重渲染前收起悬停气泡
   vMain.innerHTML = '';
   if(vSub) vSub.innerHTML = '';
   applyTrackStates(); // D1：隐藏/静音/锁定/独奏的类名与按钮态
@@ -109,10 +122,20 @@ function renderTrackClips(v, list, numBase, tkKey){
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
     d.innerHTML = inner;
     d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
+    if(window.getClipGenMode){
+      const gm = window.getClipGenMode(c);
+      c.genMode = gm;
+      d.dataset.genMode = gm;
+      d.title = '生成模式：' + genModeLabel(gm) + (c.headSlot ? ' · 首帧占位：' + (c.headSlot.img ? '已有图' : '空') : '') + (c.tailSlot ? ' · 尾帧占位：' + (c.tailSlot.img ? '已有图' : '空') : ''); // T10：hover 可得知模式
+    }
     d.onclick = () => { if(window._tlDragMoved) return; if(c.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } selectClip(c.id); };
     d.ondblclick = () => { if(c.gen && !c.disabled) previewClip(c); };
     attachClipDrag(d, c, tkKey || 'v1'); // D2④：Alt+拖拽复制 / 普通拖拽移动时间位置
     v.appendChild(d);
+    if((tkKey || 'v1') === 'v1'){ // T10：首/尾帧图片占位符（只挂主轨片段；零宽小徽章，不占帧）
+      if(c.headSlot) appendSlotBadge(v, c, 'head');
+      if(c.tailSlot) appendSlotBadge(v, c, 'tail');
+    }
 
     // 接帧条（同一轨相邻两段都已生成且接帧数>0 时显示）
     if(i < list.length - 1){
@@ -285,6 +308,8 @@ function updateInfo(){
   $('netDur').textContent = fmtDur(net);
   $('frameNo').textContent = Math.round(S.playT * FPS);
   $('timeSec').textContent = S.playT.toFixed(2) + 's';
+  if($('totDur')) $('totDur').textContent = fmtDur(S.total);
+  if($('totFrames')) $('totFrames').textContent = Math.round(S.total * FPS);
   const fr = parseInt($('inpDur').value, 10) || 0;
   $('durSec').textContent = (fr / FPS).toFixed(3);
 }
@@ -705,7 +730,7 @@ function closeGaps(key){
 
 /* ---------- P17：媒体架卡片拖到时间轴 → 自动建段落段（剪映：拖入空轨槽自动新建轨道落段） ---------- */
 function tlDropHandlers(){
-  [{ el: $('vTrack'), arr: S.clips }, { el: $('vTrack2'), arr: S.clips2 }].forEach(z => {
+  [{ el: $('vTrack'), arr: S.clips }, { el: $('vTrack2'), arr: S.clips2 }, { el: $('aTrack'), arr: S.auds }].forEach(z => {
     if(!z.el) return;
     z.el.addEventListener('dragover', e => {
       if(!e.dataTransfer || [...(e.dataTransfer.types || [])].indexOf('application/x-tela-asset') < 0) return;
@@ -722,7 +747,8 @@ function tlDropHandlers(){
       e.preventDefault(); e.stopPropagation();
       let a = null;
       try { a = JSON.parse(raw); } catch { return; }
-      addFromAsset(a, z.arr);
+      if(z.arr === S.auds && a.kind !== 'aud') addFromAsset(a, S.clips); // T8：非音频拖到音频轨不硬塞，按视频落主轨
+      else addFromAsset(a, z.arr);
     });
   });
 }
@@ -741,7 +767,8 @@ function addFromAsset(a, arr){
     return;
   }
   const start = arr.length ? Math.max.apply(null, arr.map(c => c.start + c.dur)) : 0;
-  const vdur = (a.kind === 'vid' && Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 10; // M1：真实视频落段用真实时长；图片/未知退回 10s
+  // T8：视频落段用素材真实时长；图片放主轨/轨道2 一律固定 2 秒（24fps = 48 帧）；未知/占位符不算真实素材仍退回 10s
+  const vdur = (a.kind === 'vid' && Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : (a.kind === 'img' ? 2 : 10);
   arr.push({ id: uid(), start, dur: vdur, versions: [a.url], cur: 0, gen: true, join: 39, tags: [], name: a.name, srcId: a.id, mediaKind: a.kind, sel: true });
   if(arr === S.clips2) S.createV2 = false; // 已落段，临时“新建轨道2”标记交还给数据本身（清空后自动消失）
   layout();
@@ -762,6 +789,189 @@ if($('tk2')) $('tk2').onclick = () => {
   if(S.clips2.length){ toast('轨道 2：把媒体架素材拖到轨道 2 空轨槽即可落段'); return; }
   openTrack2();
 };
+
+/* ================= T10：主轨首/尾帧图片占位符（不占帧、不计时长；挂主轨 clip.headSlot/tailSlot） ================= */
+const GEN_MODE_LABEL = { first_frame: '首帧图生视频', last_frame: '尾帧图生视频', first_last_frame: '首尾帧生视频', text2video: '文生视频 / 多参生视频（由片段库决定）' };
+function genModeLabel(m){ return GEN_MODE_LABEL[m] || String(m || '文生视频 / 多参生视频'); }
+/* 模式派生：占位符存在与否决定 首帧/尾帧/首尾帧；都没有时读片段库给出的 c.libMode / c.sourceMode，缺省 text2video。
+   占位符存在但图片还没放也成立（先有模式，图片运行时可截帧或手动拖入）。 */
+function getClipGenMode(c){
+  if(!c) return 'text2video';
+  const h = !!c.headSlot, t = !!c.tailSlot;
+  if(h && t) return 'first_last_frame';
+  if(h) return 'first_frame';
+  if(t) return 'last_frame';
+  return c.libMode || c.sourceMode || 'text2video'; // 扩展点：片段库以后塞 libMode/sourceMode 即自动生效
+}
+window.getClipGenMode = getClipGenMode;
+function isVideoClip(c){
+  if(!c || !c.gen || !c.versions || !c.versions.length) return false;
+  return c.mediaKind === 'vid' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(c.versions[c.cur] || ''));
+}
+let _slotMenuEl = null, _slotHoverEl = null, _slotHoverXY = { x: 0, y: 0 };
+function closeSlotMenu(){ if(_slotMenuEl){ _slotMenuEl.remove(); _slotMenuEl = null; } }
+function hideSlotHover(){ if(_slotHoverEl){ _slotHoverEl.style.display = 'none'; _slotHoverEl.innerHTML = ''; } }
+function ensureSlotHover(){
+  if(_slotHoverEl) return _slotHoverEl;
+  _slotHoverEl = document.createElement('div');
+  _slotHoverEl.id = 'slotHover'; _slotHoverEl.className = 'slot-hover'; _slotHoverEl.style.display = 'none';
+  document.body.appendChild(_slotHoverEl);
+  return _slotHoverEl;
+}
+function moveSlotHover(x, y){
+  _slotHoverXY = { x, y };
+  if(!_slotHoverEl || _slotHoverEl.style.display === 'none') return;
+  const w = _slotHoverEl.offsetWidth, h = _slotHoverEl.offsetHeight;
+  const left = Math.max(4, Math.min(x + 12, window.innerWidth - w - 6));
+  const top = Math.max(4, y - h - 16); // T10：总是在鼠标上方（不遮住指针/占位符）
+  _slotHoverEl.style.left = left + 'px'; _slotHoverEl.style.top = top + 'px';
+}
+function showSlotHover(slot, c, side, x, y){
+  const b = ensureSlotHover();
+  const which = side === 'head' ? '首帧' : '尾帧';
+  if(slot.img){
+    b.innerHTML = '<img src="' + esc(slot.img) + '" alt=""><div class="slot-hover-tip">' + which + '占位符 · ' + (slot.source === 'captured' ? '自动截取的前段末帧' : '手动拖入的图片') + ' · ' + genModeLabel(getClipGenMode(c)) + '</div>';
+    const im = b.querySelector('img');
+    if(im) im.addEventListener('load', () => moveSlotHover(_slotHoverXY.x, _slotHoverXY.y)); // 等图片解码完按真实高度重新上移，保证气泡在鼠标上方
+  } else {
+    b.innerHTML = '<div class="slot-hover-empty"><b>' + which + '图片占位符 · 空</b><br><span>拖入图片素材到这里，或点「运行」自动截取前段视频末帧</span><br><span>当前模式：' + genModeLabel(getClipGenMode(c)) + '</span></div>';
+  }
+  b.style.display = 'block';
+  moveSlotHover(x, y);
+}
+function syncGenModes(){ (S.clips || []).forEach(c => { c.genMode = getClipGenMode(c); }); }
+function setSlotImage(c, side, url, source){
+  const key = side === 'head' ? 'headSlot' : 'tailSlot';
+  const slot = c[key]; if(!slot) return false;
+  slot.img = url; slot.source = source || 'manual'; slot.updatedAt = Date.now();
+  c.genMode = getClipGenMode(c);
+  renderClips(); updateInfo();
+  return true;
+}
+function addSlotToSelected(side){
+  const c = selectedClip();
+  if(!c || S.clips.indexOf(c) < 0){ toast('请先选中主轨上的一段视频片段，再添加首/尾帧图片占位符'); return false; }
+  const key = side === 'head' ? 'headSlot' : 'tailSlot';
+  if(c[key]){ toast('该片段' + (side === 'head' ? '前面' : '后面') + '已经有一个' + (side === 'head' ? '首帧' : '尾帧') + '占位符，不重复叠加'); return false; }
+  c[key] = { img: null, source: null };
+  c.genMode = getClipGenMode(c);
+  renderClips(); updateInfo();
+  toast('已添加' + (side === 'head' ? '首帧' : '尾帧') + '图片占位符（不占帧）· 拖图片素材到徽章上，或点「运行」自动截取前段末帧');
+  return true;
+}
+function openSlotMenu(){
+  closeSlotMenu(); if(typeof closeMenu === 'function') closeMenu(); // closeMenu 在 clipkit IIFE 内，有则关
+  const anchor = $('btnSlotAdd'); if(!anchor) return;
+  const r = anchor.getBoundingClientRect();
+  const c = selectedClip(); const hasMain = !!(c && S.clips.indexOf(c) >= 0);
+  const m = document.createElement('div');
+  m.className = 'slot-menu';
+  m.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 250)) + 'px';
+  m.style.top = (r.bottom + 4) + 'px';
+  m.innerHTML = '<div class="slot-menu-hd">首/尾帧图片占位符 · 给当前主轨片段添加</div>'
+    + '<button type="button" data-side="head" title="在片段前面加 首帧图片占位符（不占帧；视频取前一段末帧）">⬅ 在片段前加 首帧占位符' + (hasMain && c.headSlot ? '（已有）' : '') + '</button>'
+    + '<button type="button" data-side="tail" title="在片段后面加 尾帧图片占位符（不占帧；视频取本段末帧）">➡ 在片段后加 尾帧占位符' + (hasMain && c.tailSlot ? '（已有）' : '') + '</button>'
+    + '<div class="slot-menu-note">' + (hasMain ? '占位符不占帧、不计总时长；仅有占位存在就改变生成模式' : '先在时间轴主轨上点选一个片段') + '</div>';
+  m.querySelectorAll('button').forEach(b => {
+    b.onclick = ev => { ev.stopPropagation(); const side = b.dataset.side; closeSlotMenu(); addSlotToSelected(side); };
+  });
+  document.body.appendChild(m); _slotMenuEl = m;
+}
+function appendSlotBadge(v, c, side){
+  const slot = side === 'head' ? c.headSlot : c.tailSlot; if(!slot) return;
+  const el = document.createElement('span');
+  el.className = 'clip-slot ' + side + (slot.img ? ' has-img' : ' is-empty');
+  el.dataset.slotSide = side; el.dataset.clipId = c.id;
+  el.title = (side === 'head' ? '首帧' : '尾帧') + '图片占位符 · ' + (slot.img ? (slot.source === 'captured' ? '自动截取（前段视频末帧）' : '手动图片') : '空占位符（拖入图片素材或点运行自动截取前段末帧）') + ' · 占用 0 帧 · 模式：' + genModeLabel(getClipGenMode(c));
+  el.innerHTML = slot.img ? '<img src="' + esc(slot.img) + '" alt="">' : (side === 'head' ? '首' : '尾');
+  const baseX = side === 'head' ? c.start * S.zoom - 8 : (c.start + c.dur) * S.zoom - 9;
+  const maxL = Math.max(0, ((S.total * S.zoom) || 0) - 17);
+  el.style.left = Math.max(0, Math.min(maxL, baseX)) + 'px';
+  el.addEventListener('pointerenter', e => showSlotHover(slot, c, side, e.clientX, e.clientY));
+  el.addEventListener('pointermove', e => moveSlotHover(e.clientX, e.clientY));
+  el.addEventListener('pointerleave', hideSlotHover);
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.addEventListener('click', e => e.stopPropagation());
+  el.addEventListener('dragstart', e => e.preventDefault());
+  el.addEventListener('dragover', e => {
+    if(e.dataTransfer && [...(e.dataTransfer.types || [])].indexOf('application/x-tela-asset') >= 0){ e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; el.classList.add('drop-hot'); }
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('drop-hot'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation(); el.classList.remove('drop-hot');
+    let raw = ''; try { raw = e.dataTransfer.getData('application/x-tela-asset'); } catch { }
+    if(!raw) return;
+    let a = null; try { a = JSON.parse(raw); } catch { return; }
+    if(a.kind !== 'img'){ toast('首/尾帧占位符只能放图片素材（视频、音频不能当首尾帧）'); return; }
+    setSlotImage(c, side, a.url, 'manual');
+    hideSlotHover();
+    toast((side === 'head' ? '首帧' : '尾帧') + '占位符已设为「' + a.name + '」· 模式：' + genModeLabel(getClipGenMode(c)));
+  });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); delete c[side === 'head' ? 'headSlot' : 'tailSlot']; delete c.genMode; renderClips(); updateInfo(); hideSlotHover(); toast('已移除' + (side === 'head' ? '首帧' : '尾帧') + '图片占位符（不再影响生成模式）'); });
+  v.appendChild(el);
+}
+if($('btnSlotAdd')) $('btnSlotAdd').onclick = e => { e.stopPropagation(); if(_slotMenuEl) closeSlotMenu(); else openSlotMenu(); };
+document.addEventListener('click', e => { if(_slotMenuEl && !_slotMenuEl.contains(e.target) && e.target !== $('btnSlotAdd')) closeSlotMenu(); });
+
+/* 从视频片段截取「最后一帧」→ JPEG dataURL。HTTP 同源可直接 toDataURL；file:// 若 canvas 被污染会抛错，如实记录失败不伪造。
+   仅运行前调用，只填写空占位符；已有手动图片绝不覆盖。 */
+function captureClipLastFrame(c){
+  return new Promise((resolve, reject) => {
+    if(!isVideoClip(c)) return reject(new Error('不是视频素材'));
+    const src = c.versions[c.cur];
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    let done = false;
+    const cleanup = () => { clearTimeout(timer); try { v.pause(); } catch { } try { v.removeAttribute('src'); v.load(); } catch { } try { v.remove(); } catch { } };
+    const fail = err => { if(done) return; done = true; cleanup(); reject(err instanceof Error ? err : new Error(String(err))); };
+    const timer = setTimeout(() => fail(new Error('截帧超时')), 9000);
+    v.addEventListener('loadedmetadata', () => {
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (Number(c.dur) || 0.1);
+      const target = Math.max(0, Math.min(dur - 1 / FPS, Math.max(0, dur - 0.04)));
+      try { v.currentTime = target; } catch (e) { fail(e); }
+    });
+    v.addEventListener('seeked', () => {
+      if(done) return;
+      try {
+        const w = v.videoWidth || 512, h = v.videoHeight || 320;
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(v, 0, 0, w, h);
+        const data = cv.toDataURL('image/jpeg', 0.82); // 被污染时这里抛 SecurityError → 交给 fail
+        done = true; cleanup(); resolve(data);
+      } catch (e) { fail(e); }
+    });
+    v.addEventListener('error', () => fail(new Error('视频加载失败')));
+    v.src = src;
+    document.body.appendChild(v);
+    try { v.load(); } catch { }
+  });
+}
+async function fillEmptySlotsByRun(){
+  const res = { captured: 0, blank: 0, failed: 0, details: [] };
+  if(!S.clips || !S.clips.length) return res;
+  packMain();
+  const sorted = [...S.clips].sort((a, b) => a.start - b.start);
+  for(let i = 0; i < sorted.length; i++){
+    const c = sorted[i];
+    for(const side of ['head', 'tail']){
+      const key = side === 'head' ? 'headSlot' : 'tailSlot';
+      const slot = c[key]; if(!slot || slot.img) continue; // 无占位符/已有图（手动或已截）一律不碰
+      const ref = side === 'tail' ? c : (i > 0 ? sorted[i - 1] : null); // 尾帧取本段；首帧取主轨紧挨着的前一段
+      if(!ref || !isVideoClip(ref)){ res.blank++; res.details.push({ clipId: c.id, side, reason: side === 'head' && !ref ? '首片段前没有前一段视频' : '前面不是视频素材' }); continue; }
+      try {
+        const data = await captureClipLastFrame(ref);
+        slot.img = data; slot.source = 'captured'; slot.capturedFrom = ref.id; slot.updatedAt = Date.now();
+        res.captured++; res.details.push({ clipId: c.id, side, from: ref.id, ok: true });
+      } catch (e) {
+        res.failed++; res.details.push({ clipId: c.id, side, reason: String((e && e.message) || e) });
+      }
+    }
+  }
+  if(res.captured){ syncGenModes(); renderClips(); updateInfo(); }
+  return res;
+}
+window.TelaSlots = { getClipGenMode, genModeLabel, addSlotToSelected, setSlotImage, fillEmptySlotsByRun, captureClipLastFrame, isVideoClip };
 
 /* ================= D1：轨道头四钮（锁定 / 隐藏 / 静音 / 独奏） ================= */
 const TK_ROW_IDS = { v1: 'tkRowV1', v2: 'tkRowV2', aud: 'tkRowAud', sub: 'tkRowSub' };

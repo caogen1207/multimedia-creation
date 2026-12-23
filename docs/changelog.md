@@ -342,3 +342,17 @@
 - 右侧字幕面（subsFace）：文本/起点/长度 + 新增 字号 `subfs`（8–48，写回 sub.fs，renderSubs 应用 fontSize）+ 颜色 `subcolor`（写回 sub.color）；`ClipKit.refreshFace` 供顶行按钮改数据后刷新右面板回显。
 - 删除统一：`ClipKit.deleteSelected` 已覆盖音频/字幕（上批新增），Del/工具条/右键/顶行 🗑 都真实删除并联动空轨自动隐藏；选中音频时 Del 不会误删视频段。
 - 涉及文件：ui/tela-director/index.html（时间轴菜单组）、css/timeline.css、js/timeline.js、js/clipkit.js。独立探针（workspace/_t2_dbg.cjs）与 smoke T2 两条全 PASS：音频点选→音频面/音频组→改名1.5S/20s/50%→静音回50%→复制+1→删副本→Del删最后音频轨消失回视频组；字幕点选→字幕面/文字组→文本/20#ffcc00/A+到21px 渲染同步→✎聚焦文本→复制+1→删副本→逐句删光字幕轨消失回视频组。tdcdp/audit_four/shrink 受另一 agent 并发写共享文件影响上一轮不理想，本批不改布局门禁相关；待其落定复测。
+
+### Tela 导演台 · T2.5 需求8/9（落轨规则+总帧动态）与 T10 主轨首尾帧图片占位符（2026-12-24）
+- 【8】`addFromAsset`：视频仍用真实时长；**图片落主轨/轨道2 固定 dur=2s（48帧@24fps）**，缩略图正常显示；音频素材（kind aud）拖到时间轴/音频轨→走音频分支真实时长并 layout→空音频轨立即出现、已有则落音频轨；`tlDropHandlers` 增补 aTrack 投放（非音频误投按主轨素材处理）。空轨与T1规则兼容，占位符不算素材不建轨。
+- 【9】`layout()` 去掉 `Math.max(50,…)`：`computeTimelineEnd()` = 主轨/轨道2/音频/字幕所有实际占时片段的最大 start+dur；空轴 `S.total=0`（画布固定 240px 仅用于显示空态引导，标尺只画 0 刻度不崩）；删段/缩音频后 total 即时缩短（例：图片主轨2s+轨道2图片2s→total2；加音频3.25s→total3.25；删音频→2；删光→0）；顶行新增读数「总N帧·总时长」`#totFrames/#totDur` 同步，`#frameNo/#timeSec` 播放头刻度仍钳制 0..S.total。首尾帧占位符无 dur，不影响 total。
+- 【10】顶行左侧视频工具组新增按钮 `#btnSlotAdd`（🖼 图标）：点开小菜单「⬅在片段前加首帧占位符 / ➡在片段后加尾帧占位符」；作用于当前选中的主轨片段（未选/选的是轨道2则 toast 拒绝）；同侧已有不重复叠加；默认/恢复存档/生成/拖素材均不自动添加占位符。
+  - 数据：挂在主轨 clip 上的 `c.headSlot` / `c.tailSlot` = `{img:url|null, source:'manual'|'captured'|null}`；无 dur、不参与 packMain/净时长/净总帧/导出 plan，主轨仍连续贴紧。随 S.clips 自动进 M2 快照（未改 tela-store）。
+  - 模式：`window.getClipGenMode(c)`/`TelaSlots.getClipGenMode`：head+tail→first_last_frame 首尾帧生视频；仅 head→first_frame 首帧图生视频；仅 tail→last_frame 尾帧图生视频；都没有→读 c.libMode/c.sourceMode 扩展点，缺省 text2video（当前片段库暂无字段，运行时黄「文生视频/多参生视频」）。每个 clip 同步 `c.genMode` + `data-gen-mode` + title 悬停提示。
+  - 视觉：片段左/右边缘的零宽小徽章 `.clip-slot.head/.tail`（空显示「首/尾」，有图显示缩略图），title 标明占用0帧/模式；不占片段排列、不挤压帧位置。
+  - 悬停：鼠标移到徽章上方→`#slotHover` 气泡固定在鼠标上方（`top = clientY - 气泡高 - 16`，图片加载完再重算一次保证仍在上方）；有图显示该图+来源说明，空图显示「空占位符·拖入图片素材或点运行自动截取前段视频末帧」；移出即隐藏。
+  - 拖图：素材区图片卡 dragstart 载荷 `application/x-tela-asset` drop 到徽章→`setSlotImage(...,'manual')` 存图片 URL 并显示为徽章缩略图/悬停大图；stopPropagation 不误落成新片段；非图片(视频/音频)drop 拒绝并 toast。右键徽章可移除占位符并还原模式。
+  - 运行自动截帧：run.js 的 `#btnRun` 改 async，在演示进度开始前 `await TelaSlots.fillEmptySlotsByRun()`：遍历空占位符——尾帧取「所属视频片段」末帧；首帧取「主轨紧挨着的前一段视频」末帧；用隐藏 `<video>` seek 到 `dur−1/FPS` → `canvas.drawImage` → `toDataURL('image/jpeg')` 写回 `slot.img/source='captured'/capturedFrom`；只填空占位、手动图绝不覆盖；前无视频/非视频保持空并统计 blank、截帧失败统计 failed 并 toast 原因（file:// 画布污染如实报失败保持空；HTTP 同源可截）。**现有运行仍是本地演示模拟进度，真正 AI 后端生成尚未接入；本次真实做的是占位符/模式判定/材质拖放/真实视频末帧截取。**
+  - 涉及文件：ui/tela-director/js/timeline.js、js/run.js、index.html（时间轴顶行/总读数码）、css/timeline.css（徽章/气泡/菜单样式）。未碰 tela-store/backend/媒体架配置。
+  - 证据（workspace/_t8_9_10_probe.cjs，独立CDP，file://+HTTP 8794 同源）：空轴 total0/画布240/刻度1；图片主轨dur2/48帧、轨道2 dur2；音频3.25s total3.25且轨出现；删音频/删段后 total 2→0。T10：无占位默认 modes全 text2video；libMode fallback multi_ref；菜单 head/tail 两入口；head→first_frame、head+tail→first_last_frame、仅tail→last_frame；重复同侧不叠加；total/netDur/starts/plan 数无变化；hover 空/有图 both above=true 且 move 出血隐藏；drop 非图片拒绝、drop 图片 manual+徽章显缩略图；HTTP 8794（page.route 拦 __state 不写配置）：fillEmptySlotsByRun captured=2 failed=0 blank=1（首片段head无前段视频保持空）；c0尾帧→c1.headSlot 为 data:image/jpeg、source captured、from=c0.id；c2.tailSlot 取本段末帧；c1.tailSlot 手动图原样保留 source=manual；total/netDur/plan 全程不变；badgeImgs=3。无 JS 错误。
+- 测试：tdcdp 24/24（ab20517后独占实测）；audit_four/shrink/整份smoke 因另一 agent 仍在改 tela-store/main 且与 lead/另一测试并发共用CDP暂无稳定数字，独立探针全绿。T12的T1/T2 smoke断言此前已全 PASS。
