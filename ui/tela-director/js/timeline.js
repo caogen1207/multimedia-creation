@@ -85,15 +85,21 @@ function drawClipWaves(){
     if(!w || !h) return;
     if(cv.width !== w) cv.width = w; if(cv.height !== h) cv.height = h;
     const g = cv.getContext('2d'); if(!g) return; g.clearRect(0, 0, w, h);
-    const src = c.versions && c.versions[c.cur];
-    const peaks = VideoClipPeaks[src] || videoWavePeaks(c); if(!peaks) return;
-    if(!VideoClipPeaks[src]) requestVideoPeaks(c);
+    const isDrive = !!(c.driveAudio && c.driveAudio.url); // U3：音频驱动空占位符的波形来自 driveAudio
+    const src = isDrive ? c.driveAudio.url : (c.versions && c.versions[c.cur]);
+    const peakSrc = isDrive ? { versions: [c.driveAudio.url], cur: 0 } : c;
+    const peaks = VideoClipPeaks[src] || videoWavePeaks(peakSrc); if(!peaks) return;
+    if(!VideoClipPeaks[src]) requestVideoPeaks(peakSrc);
     const grad = g.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, 'rgba(24,32,38,.88)'); grad.addColorStop(1, 'rgba(8,18,16,.92)');
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     const N = Math.min(peaks.length, Math.max(8, Math.floor(w / 3))), bw = w / N, mid = h / 2;
     g.fillStyle = VideoClipPeaks[src] ? 'rgba(110,231,183,.85)' : 'rgba(148,197,180,.52)';
+    // U3：音频驱动波形按 inPoint/dur 切片（裁剪后只画留下的区间）
+    const sDur = Math.max(0.001, isDrive ? (Number(c.driveAudio.dur) || c.dur) : 0);
+    const f0 = isDrive ? Math.max(0, Math.min(1, (Number(c.inPoint) || 0) / sDur)) : 0;
+    const f1 = isDrive ? Math.max(f0 + 0.001, Math.min(1, f0 + c.dur / sDur)) : 1;
     for(let i = 0; i < N; i++){
-      const p = peaks[Math.floor(i * peaks.length / N)] || 0;
+      const p = peaks[Math.floor((f0 + (f1 - f0) * (i / N)) * peaks.length)] || 0;
       const amp = Math.max(1, p * (h * 0.44));
       g.fillRect(i * bw + Math.max(0, bw * 0.15), mid - amp, Math.max(1, bw * 0.7), amp * 2);
     }
@@ -320,7 +326,7 @@ function renderClips(){
 function renderTrackClips(v, list, numBase, tkKey){
   list.forEach((c, i) => {
     const d = document.createElement('div');
-    d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty') + (c.disabled ? ' disabled' : '');
+    d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty') + (c.ph ? ' ph' : '') + (c.disabled ? ' disabled' : '');
     d.style.left = (c.start * S.zoom) + 'px';
     d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
     if(c.tone != null && window.ClipToneFilter) d.style.filter = window.ClipToneFilter(c.tone); // P26：片段配色滤镜（色点排选中的色调）
@@ -341,11 +347,14 @@ function renderTrackClips(v, list, numBase, tkKey){
       const vsrc = c.versions[c.cur];
       if(isVidClip){ inner += '<video src="' + esc(vsrc) + '" muted preload="metadata" playsinline></video>'; inner += '<canvas class="clip-wave" style="height:' + waveHeightPct() + '" data-peaks="synthetic"></canvas>'; }
       else inner += '<img src="' + esc(vsrc) + '">';
+    } else if(c.ph){ // U3：空视频素材占位符——绑定音频驱动后在其下画波形
+      inner += '<div class="ph-label">' + esc(c.driveAudio ? ('音频驱动 · ' + (c.driveAudio.name || '音频')) : '空视频素材') + '</div>';
+      if(c.driveAudio) inner += '<canvas class="clip-wave" style="height:' + waveHeightPct() + '"></canvas>';
     }
     inner += '</div>';
     inner += '<span class="trim-edge left" title="拖动裁剪片段头部（前边框）"></span><span class="trim-edge right" title="拖动裁剪片段尾部（后边框）"></span>';
     inner += '<span class="cnum">' + fidx + '</span>';
-    if(!c.gen) inner += '<span class="miss">缺1采</span>';
+    if(!c.gen && !c.ph) inner += '<span class="miss">缺1采</span>';
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
     // U2b：倒放/镜像/升格/裁剪 状态小徽标（长在片段信息带上，随时可见）
     if(c.reversed) inner += '<span class="cflag" title="倒放（源片反向取帧）">倒</span>';
@@ -915,17 +924,13 @@ $('toolDup').onclick = () => {
 /* ---------- 添加空段 ---------- */
 $('toolAdd').onclick = () => {
   if(tkLocked('v1')) return toast(tkLockName('v1')); // D1：锁定轨不可新增/粘贴
-  pushUndo('添加空视频占位符');
-  const arr = S.clips; // 新段加在主轨（轨道2 由拖拽落素材生成）
-  const c = selectedClip();
-  const inMain = c && trackOf(c) === arr ? c : null;
-  const i = inMain ? arr.indexOf(inMain) : arr.length - 1;
-  const start = inMain ? inMain.start + inMain.dur : (arr.length ? Math.max.apply(null, arr.map(x => x.start + x.dur)) : 0);
+  pushUndo('添加空视频素材占位符');
+  const arr = S.clips; // U3：固定在主轨末尾追加 5.00s（120 帧 @24fps）空视频素材占位符
+  const start = arr.length ? Math.max.apply(null, arr.map(x => x.start + x.dur)) : 0;
   arr.forEach(x => x.sel = false);
-  arr.splice(i + 1, 0, { id: uid(), start, dur: 10, versions: [], cur: -1, gen: false, join: 39, tags: [], sel: true });
-  shiftAfter(arr, i + 1);
+  arr.push({ id: uid(), start, dur: 5, versions: [], cur: -1, gen: false, ph: true, name: '空视频素材', join: 0, tags: [], sel: true });
   layout();
-  toast('已在当前段后添加一段');
+  toast('已在主轨末尾添加空视频素材占位符（5.00s / 120 帧）· 可拖入音频做驱动、可裁剪/分割/拖动');
 };
 
 /* ---------- T1②/T2：统一删除入口（主轨波纹删除；音频段、字幕句也可删） ---------- */
@@ -1413,6 +1418,11 @@ function tlDropHandlers(){
       e.preventDefault(); e.stopPropagation();
       let a = null;
       try { a = JSON.parse(raw); } catch { return; }
+      // U3：拖到片段上优先处理「空视频素材占位符 ← 音频驱动素材」绑定（只对占位符/音频组合生效）
+      const tgtEl = (e.target && e.target.closest) ? e.target.closest('.clip') : null;
+      const tgt = tgtEl ? S.clips.concat(S.clips2).find(x => String(x.id) === tgtEl.dataset.id) : null;
+      if(tgt && tgt.ph){ return bindDriveAudio(tgt, a); } // 非音频会在 bindDriveAudio 内提示
+      if(tgt && a.kind === 'aud') return toast('请拖到空视频素材占位符上'); // 音频只进空占位符，不落真视频段
       if(z.arr === S.auds && a.kind !== 'aud') addFromAsset(a, S.clips); // T8：非音频拖到音频轨不硬塞，按视频落主轨
       else addFromAsset(a, z.arr);
     });
@@ -1443,6 +1453,64 @@ function addFromAsset(a, arr){
   layout();
   toast('素材「' + a.name + '」已落' + (arr === S.clips ? '主轨' : '轨道 2'));
 }
+/* ================= U3：空视频素材占位符 + 音频驱动素材 =================
+   占位符：主轨上 5.00s（120帧）虚线块（c.ph），可选中/拖动/裁剪/分割/删除/做首尾帧宿主，不绑定真实媒体。
+   音频驱动：把音频素材绑定到占位符（拖音频卡到占位符 或 顶行按钮选音频）→ 占位符下画真实/示意波形、
+   时长按音频帧对齐重算（后续段 packMain 顺延）；之后支持任何方式裁剪/分割/撤销/保存。 */
+function bindDriveAudio(c, a){
+  if(!c) return toast('请拖到空视频素材占位符上');
+  if(!c.ph) return toast('请拖到空视频素材占位符上'); // 音频驱动只对空占位符，真视频段/图片段不接
+  if(a && a.kind && a.kind !== 'aud') return toast('请拖到空视频素材占位符上'); // 非音频不能当驱动（提示语按用户指定）
+  const key = trackKeyOf(c); if(tkLocked(key)) return toast(tkLockName(key));
+  if(tkHidden(key)) return;
+  pushUndo(c.driveAudio ? '更换音频驱动素材' : '绑定音频驱动素材');
+  const adur = (Number.isFinite(a.dur) && a.dur > 0) ? a.dur : 6;
+  c.driveAudio = { url: a.url, name: a.name, dur: adur, srcId: a.id, subtype: a.subtype || null };
+  c.dur = Math.max(2 / FPS, Math.round(adur * FPS) / FPS); // 空素材时间按音频站位帧数
+  c.name = c.name || '空视频素材';
+  [S.clips, S.clips2].forEach(x => x.forEach(z => { z.sel = (z === c); }));
+  S.auds.forEach(x => x.sel = false); S.subs.forEach(x => x.sel = false);
+  layout();
+  toast('已绑定音频驱动素材「' + a.name + '」· 占位时长按音频取整 ' + c.dur.toFixed(2) + 's（' + Math.round(c.dur * FPS) + ' 帧），波形显示在占位符下，可继续裁剪/分割');
+}
+window.bindDriveAudio = bindDriveAudio;
+/* 顶行「添加音频驱动素材」按钮：JS 动态插入（不改共享 index.html）；未选中空占位符 → 按用户原话提示 */
+function onDriveAudBtn(e){
+  if(e && e.stopPropagation) e.stopPropagation();
+  const c = selectedClip();
+  if(!c || !c.ph){ toast('请点击 + 号添加空视频占位符并选中'); return; }
+  const items = S.all.filter(x => x.kind === 'aud');
+  if(!items.length) return toast('素材库里还没有音频素材（音乐/语音）');
+  closeSlotMenu(); closeTlPop();
+  const anchor = $('btnDriveAud') || $('btnSlotAdd');
+  const r = anchor.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.className = 'slot-menu';
+  m.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 280)) + 'px';
+  m.style.top = (r.bottom + 4) + 'px';
+  m.innerHTML = '<div class="slot-menu-hd">选择音频驱动素材（绑定到选中的空视频占位符）</div>';
+  items.slice(0, 14).forEach(a => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = a.name + (Number.isFinite(a.dur) ? ' · ' + Number(a.dur).toFixed(1) + 's' : '') + (c.driveAudio && c.driveAudio.srcId === a.id ? '（当前）' : '');
+    b.onclick = ev => { ev.stopPropagation(); closeSlotMenu(); bindDriveAudio(c, a); };
+    m.appendChild(b);
+  });
+  document.body.appendChild(m); _slotMenuEl = m;
+}
+function ensureDriveAudBtn(){
+  if($('btnDriveAud')) return $('btnDriveAud');
+  const anchor = $('btnSlotAdd'); if(!anchor || !anchor.parentElement) return null;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'tb-ic'; b.id = 'btnDriveAud';
+  b.title = '添加音频驱动素材：给选中的空视频素材占位符绑定音频（波形画在占位符下、时长按音频帧对齐）。未选中占位符时先点「＋」添加并选中';
+  b.innerHTML = '🎵↓'; // ♫↓
+  b.onclick = onDriveAudBtn;
+  anchor.insertAdjacentElement('afterend', b);
+  return b;
+}
+ensureDriveAudBtn();
+if($('toolAdd')) $('toolAdd').title = '添加：在主轨末尾追加一段 5.00s（120 帧）空视频素材占位符';
 tlDropHandlers();
 
 /* T1①：轨道2 的明确创建入口——顶部「2」按钮 / 时间轴空白右键「新建轨道2」。空轨消失后靠它再现空轨槽投放素材。 */

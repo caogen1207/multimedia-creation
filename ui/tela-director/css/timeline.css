@@ -261,3 +261,10 @@
 .crop-zoom{ flex:1; accent-color:var(--cyan); }
 .crop-zv{ font-family:Consolas,monospace; font-size:11px; min-width:42px; text-align:right; }
 .crop-ft{ display:flex; gap:8px; align-items:center; }
+
+/* ================= U3：空视频素材占位符（5s）+ 音频驱动波形 ================= */
+.clip.ph{ background:repeating-linear-gradient(135deg, #1b2430 0 10px, #16202b 10px 20px) !important; border:1px dashed rgba(94,148,199,.75); }
+.clip.ph .ph-label{ position:absolute; inset:22px 4px auto 4px; text-align:center; color:#7fb4dd; font-size:11px; letter-spacing:1px;
+  pointer-events:none; }
+.clip.ph .clip-wave{ position:absolute; left:0; right:0; bottom:0; }
+.clip.ph .miss{ display:none; }
