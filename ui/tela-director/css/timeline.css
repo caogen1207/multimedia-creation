@@ -93,7 +93,8 @@
 
 /* ---- 播放头 ---- */
 .tl-playhead{ position:absolute; top:0; bottom:0; width:2px; background:var(--blue);
-  z-index:5; pointer-events:none; }
+  z-index:7; pointer-events:auto; cursor:ew-resize; } /* T3：可抓住拖动（全轨范围） */
+.tl-playhead::before{ content:""; position:absolute; left:-4px; top:0; bottom:0; width:10px; cursor:ew-resize; }
 .tl-playhead .ph-cap{ position:absolute; top:0; left:-4px; width:10px; height:10px;
   background:var(--blue); border-radius:2px 2px 5px 5px; }
 

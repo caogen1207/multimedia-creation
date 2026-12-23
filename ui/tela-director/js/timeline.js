@@ -42,6 +42,7 @@ function layout(){
   positionPlayhead();
   updateInfo();
   if(window.PaneWins && typeof window.PaneWins.syncTracks === 'function') window.PaneWins.syncTracks(); // T1①：空轨隐藏/出现、轨头同步（未手动设高时只切显隐，不重算高度）
+  if(typeof schedulePreview === 'function') schedulePreview(); // T3：片段增删/移动/总长变化后当前帧预览也跟着刷新
 }
 
 /* ---------- 标尺 ---------- */
@@ -383,21 +384,113 @@ $('tlScroll').addEventListener('wheel', e => {
   $('tlScroll').scrollLeft = tAtCursor * S.zoom - localX;
 }, { passive: false });
 
-/* ---------- 播放 / 暂停 ---------- */
+/* ---------- T3：播放 / 暂停 / 拖动播放头实时预览 ---------- */
 let _raf = null, _lastT = 0;
+let _pvRaf = 0, _pvEl = null, _pvKind = '', _pvSrc = '', _pvTailing = false;
+
+/* 找 S.playT 时刻的可见素材：轨道2 在最上层覆盖主轨；停用/隐藏轨跳过。返回 {c, track} 或 null。 */
+function findFrameClipAt(t){
+  const lists = [];
+  if(S.clips2 && S.clips2.length && !tkHidden('v2')) lists.push(S.clips2);
+  if(S.clips && S.clips.length && !tkHidden('v1')) lists.push(S.clips);
+  for(const arr of lists){
+    for(const c of arr){
+      if(!c || c.disabled) continue;
+      if(t >= c.start - 1e-6 && t < c.start + c.dur - 1e-6) return c;
+    }
+  }
+  return null;
+}
+function isClipVideoMedia(c){
+  const src = c && c.versions && c.versions[c.cur];
+  return c.mediaKind === 'vid' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(src || ''));
+}
+function hideStageMedia(keep){
+  const st = $('stage'); if(!st) return;
+  [...st.querySelectorAll(':scope > img, :scope > video, :scope > audio')].forEach(n => { if(n !== keep) n.remove(); });
+}
+/* T3：按 S.playT 实时更新监视器——真实视频 seek 到片内时刻并暂停（播放中则让 video 跟着走），图片/占位图直接显图。
+   由 rAF 节流，拖动蓝线时每个动画帧最多重绘一次；无素材→空态提示。 */
+function renderPreviewAt(t){
+  const st = $('stage'), ph = $('stagePh'), meta = $('stageMeta'), steps = $('stageSteps'); if(!st) return;
+  t = Math.max(0, Math.min(Number(S.total) || 0, t));
+  const c = findFrameClipAt(t);
+  if(!c){
+    if(_pvEl){ try { if(_pvEl.tagName === 'VIDEO') _pvEl.pause(); } catch { } }
+    hideStageMedia(null); _pvEl = null; _pvKind = ''; _pvSrc = '';
+    if(ph){ ph.style.display = 'block'; ph.innerHTML = '<span style="font-size:12px">' + (S.total > 0 ? '该时刻没有可见素材 · 移动播放头到有素材的片段上' : '时间轴还是空的 · 把素材拖进时间轴即可预览对应帧') + '</span>'; }
+    if(meta) meta.style.display = 'none';
+    return;
+  }
+  const src = c.versions && c.versions[c.cur];
+  const local = Math.max(0, Math.min(c.dur, t - c.start));
+  if(!src || !c.gen){
+    if(_pvEl){ try { if(_pvEl.tagName === 'VIDEO') _pvEl.pause(); } catch { } }
+    hideStageMedia(null); _pvEl = null; _pvKind = ''; _pvSrc = '';
+    if(ph){ ph.style.display = 'block'; ph.innerHTML = '<span style="font-size:12px">该片段尚未生成素材 · 当前时刻无画面可预览</span>'; }
+    if(meta) meta.style.display = 'none';
+    return;
+  }
+  const vid = isClipVideoMedia(c);
+  if(ph) ph.style.display = 'none';
+  if(meta){ meta.style.display = 'block'; meta.textContent = (vid ? '▶ ' : '▣ ') + (c.name || '片段') + ' · ' + fmtDur(local) + ' / ' + fmtDur(c.dur) + ' · 模式 ' + (window.getClipGenMode ? genModeLabel(window.getClipGenMode(c)) : ''); }
+  if(vid){
+    let v = (_pvEl && _pvEl.isConnected && _pvEl.tagName === 'VIDEO') ? _pvEl : null;
+    if(!v){
+      hideStageMedia(null);
+      v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.controls = false;
+      st.appendChild(v); _pvEl = v; _pvKind = 'video'; _pvSrc = ''; _pvTailing = false;
+    }
+    let srcChanged = false;
+    if(_pvSrc !== src){ _pvSrc = src; srcChanged = true; _pvTailing = false; v.src = src; try { v.load(); } catch { } }
+    const applySeek = () => {
+      if(_pvEl !== v) return;
+      const liveLocal = Math.max(0, Math.min(c.dur, S.playT - c.start)); // 用此刻播放头算（新视频元数据晚到时不追旧位置）
+      if(!S.playing){ try { if(!v.paused) v.pause(); } catch { } if(v.readyState >= 1){ try { if(Math.abs(v.currentTime - liveLocal) > 0.004) v.currentTime = liveLocal; } catch { } } }
+      else if(v.readyState >= 2){
+        if(Math.abs(v.currentTime - liveLocal) > 0.18){ try { v.currentTime = liveLocal; } catch { } }
+        if(v.paused){ const pr = v.play(); if(pr && pr.catch) pr.catch(() => { }); }
+      }
+    };
+    if(!srcChanged && v.readyState >= 1) applySeek();
+    else if(!_pvTailing){ _pvTailing = true; const once = () => { _pvTailing = false; applySeek(); }; v.addEventListener('loadedmetadata', once, { once: true }); v.addEventListener('canplay', once, { once: true }); }
+  } else {
+    let im = (_pvEl && _pvEl.isConnected && _pvEl.tagName === 'IMG') ? _pvEl : null;
+    if(!im){
+      if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } }
+      hideStageMedia(null);
+      im = document.createElement('img'); st.appendChild(im); _pvEl = im; _pvKind = 'img'; _pvSrc = '';
+    }
+    if(_pvSrc !== src){ _pvSrc = src; im.src = src; }
+  }
+}
+function schedulePreview(){ if(_pvRaf) return; _pvRaf = requestAnimationFrame(() => { _pvRaf = 0; try { renderPreviewAt(S.playT); } catch { } }); }
+window.renderPreviewAt = renderPreviewAt;
+
 function setPlayT(t){
   S.playT = Math.max(0, Math.min(S.total, t));
   positionPlayhead();
   updateInfo();
+  schedulePreview(); // T3：无论拖动/步进/播放/点击标尺，画面随当前时刻立即更新
+}
+function pausePlayback(){
+  if(!S.playing) return;
+  S.playing = false; cancelAnimationFrame(_raf); _raf = null;
+  $('btnPlay').innerHTML = '&#9654;';
+  schedulePreview();
 }
 function togglePlay(){
+  if(!S.total){ toast('时间轴还是空的，没有可播放的素材'); return; }
   S.playing = !S.playing;
   $('btnPlay').innerHTML = S.playing ? '&#10074;&#10074;' : '&#9654;';
   if(S.playing){
+    if(_pvEl && _pvEl.tagName === 'VIDEO' && _pvEl.isConnected){ if(_pvEl.paused){ const pr = _pvEl.play(); if(pr && pr.catch) pr.catch(() => { }); } }
     _lastT = performance.now();
     _raf = requestAnimationFrame(tick);
   } else {
-    cancelAnimationFrame(_raf);
+    cancelAnimationFrame(_raf); _raf = null;
+    if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } }
+    schedulePreview();
   }
 }
 function tick(now){
@@ -405,14 +498,24 @@ function tick(now){
   const dt = (now - _lastT) / 1000;
   _lastT = now;
   let t = S.playT + dt;
-  if(t >= S.total){ t = S.total; S.playing = false; $('btnPlay').innerHTML = '&#9654;'; }
+  if(t >= S.total){ t = S.total; S.playing = false; $('btnPlay').innerHTML = '&#9654;'; if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } } }
   setPlayT(t);
   if(S.playing) _raf = requestAnimationFrame(tick);
 }
 $('btnPlay').onclick = togglePlay;
 
-/* ---------- 拖动播放头 ---------- */
+/* T3：← / → 逐帧（1/FPS 秒，FPS=24）；暂停中也立即更新蓝线/读数/预览帧 */
+function stepFrame(dir){
+  if(S.playing) pausePlayback();
+  const cur = Math.round(S.playT * FPS);
+  setPlayT(Math.max(0, Math.min(S.total, (cur + dir) / FPS)));
+  renderPreviewAt(S.playT);
+}
+window.stepFrame = stepFrame;
+
+/* ---------- 拖动播放头（蓝线本体可抓；标尺/主轨空白也可；每帧实时换预览） ---------- */
 function startScrub(e){
+  if(S.playing) pausePlayback();
   const rect = $('tlCanvas').getBoundingClientRect();
   const set = ev => setPlayT((ev.clientX - rect.left) / S.zoom);
   set(e);
@@ -420,31 +523,35 @@ function startScrub(e){
   const up = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    setPlayT(S.playT); renderPreviewAt(S.playT); // 松手再精确落一帧
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 }
+function startPlayheadScrub(e){ e.preventDefault(); e.stopPropagation(); startScrub(e); }
 $('tlRuler').addEventListener('pointerdown', startScrub);
+$('playhead').addEventListener('pointerdown', startPlayheadScrub);
 $('vTrack').addEventListener('pointerdown', e => {
-  if(e.target.closest('.clip') || e.target.closest('.join')) return;
+  if(e.target.closest('.clip') || e.target.closest('.join') || e.target.closest('.clip-slot')) return;
   if(window.ClipKit) window.ClipKit.onEmptySelect(); // P21：点时间轴空白 → 时间轴属性面（同窗换脸）
   startScrub(e);
 });
 
-/* ---------- 上/下一段 ---------- */
+/* 旧功能保留但不占按钮：跳到上一段/下一段（可由外部调用） */
 function jumpSeg(dir){
   const bounds = S.clips.concat(S.clips2).map(c => c.start).sort((a, b) => a - b); // P17：跳段合并两轨边界
   let target = null;
-  if(dir > 0){
-    target = bounds.find(b => b > S.playT + 0.01);
-  } else {
-    const prev = bounds.filter(b => b < S.playT - 0.01);
-    target = prev.length ? prev[prev.length - 1] : 0;
-  }
+  if(dir > 0){ target = bounds.find(b => b > S.playT + 0.01); }
+  else { const prev = bounds.filter(b => b < S.playT - 0.01); target = prev.length ? prev[prev.length - 1] : 0; }
   if(target != null) setPlayT(target);
 }
-$('btnPrevSeg').onclick = () => jumpSeg(-1);
-$('btnNextSeg').onclick = () => jumpSeg(1);
+/* T3：原「跳段」两只按钮改为「上一帧 ◀ / 下一帧 ▶」 */
+$('btnPrevSeg').innerHTML = '&#9664;'; $('btnPrevSeg').title = '上一帧（←，1/24 秒 = 1 帧）';
+$('btnNextSeg').innerHTML = '&#9654;'; $('btnNextSeg').title = '下一帧（→，1/24 秒 = 1 帧）';
+$('btnPrevSeg').onclick = () => stepFrame(-1);
+$('btnNextSeg').onclick = () => stepFrame(1);
 
 /* ---------- 截帧 ---------- */
 $('btnSnap').onclick = () => {
@@ -619,7 +726,10 @@ $('selJoin').onchange = () => {
 document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
-  if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  if(e.key === 'ArrowLeft'){ e.preventDefault(); stepFrame(-1); }
+  else if(e.key === 'ArrowRight'){ e.preventDefault(); stepFrame(1); }
+  else if(e.key === 'Escape'){ closeSlotMenu(); hideSlotHover(); }
+  else if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
   else if((e.ctrlKey || e.metaKey) && (e.key === 'j' || e.key === 'J')){ e.preventDefault(); addMarkAtPlayhead(); } // D2①：手动标记点（剪映 Ctrl+J）
   else if(!e.ctrlKey && !e.metaKey && (e.key === 'v' || e.key === 'V')){ cycleVersion(); } // 带 Ctrl 的 V（粘贴）归 clipkit
   else if(e.key === 'Delete' || e.key === 'Backspace'){ $('toolDel').click(); }
