@@ -97,7 +97,7 @@
     if(!clipFace) bs[0] && bs[0].classList.add('on'); else tabClip && tabClip.classList.add('on');
   }
   function showFace(f){
-    if(window.PaneWins) PaneWins.tagsVisible(f === 'script'); // v3批次B：标签库只在「提示词」页存在——切到片段/其它面即消失、空间归还提示词窗；回提示词页自动回来
+    if(window.PaneWins) PaneWins.tagsVisible(f === 'script' || (f === 'video' && videoTab === 'prompt')); // v3批次B + W2a：标签库在「提示词」页（脚本面/视频提示词面）存在，切走即收起
     if(f === 'script'){ face = 'script'; $id('scriptBox').style.display = ''; $id('paramFace').hidden = true; markTabs(); return; }
     curClip = f === 'video' ? (curClip || selectedClip()) : curClip;
     face = f; renderFace();
@@ -119,22 +119,78 @@
       + '<input type="number" data-num="' + name + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span style="color:var(--dim);font-size:11px">' + (unit || '') + '</span>';
   }
 
+  /* ================= W2：视频片段参数面板——顶部 10 菜单 =================
+     提示词｜采样｜引擎｜模型｜AI导演｜画面｜音频｜变速｜动画｜调整
+     W2a：提示词/采样/引擎/模型 全新真实页（genParams）+ 画面/音频/变速/调整（现有控件归位+genParams 音频组）；
+     动画（W2b 过渡预览）、AI导演（W2c harness 通道）控件真实存数据、效果层待后续批次，页内如实标注。 */
+  const VIDEO_TABS = [['prompt', '提示词'], ['sample', '采样'], ['engine', '引擎'], ['model', '模型'], ['ai', 'AI导演'], ['pic', '画面'], ['audio', '音频'], ['speed', '变速'], ['anim', '动画'], ['adjust', '调整']];
+  let videoTab = 'prompt';
   function videoFace(c){
-    if(!c) return group('片段 · 画面', '<div class="pf-note">先在时间轴上点选一个片段。</div>');
-    let html = row('名字', '<input type="text" data-act="clipname" value="' + esc(c.name || ('段' + (S.clips.indexOf(c) + 1))) + '">');
-    html += row('时长', '<input type="number" data-act="clipdur" min="1" max="600" step="0.5" value="' + c.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
-    html += row('接帧', '<select data-act="clipjoin"><option value="39">◆ 39 帧</option><option value="24">◆ 24 帧</option><option value="0">◆ 0 帧</option></select>', 'join');
-    html += row('种子', '<span class="val-txt">' + S.seed + '（全局 · 二采锁定）</span>');
-    html += row('画布', '<select data-act="clipcanvas"><option>0.5 MP · 16:9 (960 x 544)</option><option>1 MP · 16:9 (1280 x 720)</option><option>2 MP · 16:9 (1920 x 1088)</option></select>');
-    const body = html;
-    let toneHtml = '<div class="toneDots">';
-    TONES.forEach((t, i) => { toneHtml += '<i data-tone="' + i + '" style="background:' + t + '" title="色点 ' + (i + 1) + '"></i>'; });
-    toneHtml += '<input type="color" data-act="clipcolor" title="自定义色" value="#4ec9b0"></div>';
-    toneHtml += '<div class="pf-row"><label>已选色</label><span class="val-txt" data-act="tone-label">' + (c.tone != null ? String(c.tone) : '无') + '</span><button type="button" class="rst" data-reset="tone" title="去掉配色">↺</button></div>';
-    const out = group('基础', body)
-      + group('画面与色彩', toneHtml)
-      + group('动画 ▸ 子页', '', { sub: true })
-      + group('输出', row('导出本段', '<button type="button" class="btn" data-act="export">⤓ 导出</button>'));
+    if(!c) return group('片段 · 参数', '<div class="pf-note">先在时间轴上点选一个视频片段。</div>');
+    const g = (window.ensureGenParams ? window.ensureGenParams(c) : (c.genParams = c.genParams || {}));
+    let out = '<div class="pf-tabs">';
+    VIDEO_TABS.forEach(([k, lb]) => { out += '<button type="button" class="pf-tab' + (videoTab === k ? ' on' : '') + '" data-vtab="' + k + '">' + lb + '</button>'; });
+    out += '</div><div class="pf-tabbody">';
+    if(videoTab === 'prompt'){
+      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>生视频提示词</label>'
+        + '<textarea data-act="gprompt" rows="7" style="width:100%;min-height:118px;font-size:12px" placeholder="写给 AI 生视频的提示词…">' + esc(g.prompt || '') + '</textarea></div>'
+        + '<div class="pf-note">下方「标签库」点标签直接追加进本提示词；切到其它菜单标签库自动收起。</div>';
+    } else if(videoTab === 'sample'){
+      out += row('采样器', '<select data-act="gsampler">' + ['lcm', 'euler', 'euler_a', 'ddim', 'dpm++'].map(s => '<option' + ((g.sampler || 'lcm') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
+      out += row('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + (g.steps != null ? g.steps : 6) + '">');
+      out += row('CFG', '<input type="number" data-act="gcfg" min="0" max="30" step="0.5" value="' + (g.cfg != null ? g.cfg : 1) + '">');
+      out += row('分辨率档', '<select data-act="gres">' + ['turbo480', 'turbo768', 'quality480', 'quality768'].map(s => '<option' + (g.res === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
+      out += row('时长档', '<input type="number" data-act="gdur" min="1" max="15" step="1" value="' + (g.durRange != null ? g.durRange : 5) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>负面词</label><textarea data-act="gneg" rows="3" style="width:100%;font-size:12px">' + esc(g.neg || '') + '</textarea></div>'
+        + '<div class="pf-note">参数组按「引擎」页的 tela 0.7 给出（采样器/步数/CFG/负面词/分辨率档/时长档），默认值对齐 config/视频.json；字段真实写入片段 genParams。</div>';
+    } else if(videoTab === 'engine'){
+      const e = g.engine || (g.engine = {});
+      out += row('引擎 exe', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela 引擎可执行文件路径"><button type="button" class="btn" data-act="browse-exe">浏览…</button>');
+      out += row('引擎版本', '<select data-act="gver">' + ['tela 0.7', 'tela 0.6（旧）'].map(v => '<option' + ((e.version || 'tela 0.7') === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>');
+      out += '<div class="pf-note">引擎详细配置后续扩展；「浏览…」走插件后端列目录（file:// 打开时请手动粘贴路径）。</div>';
+    } else if(videoTab === 'model'){
+      const m = g.model || (g.model = {});
+      out += row('模型文件', '<input type="text" data-act="gmodel" value="' + esc(m.modelPath || '') + '" placeholder="*.safetensors / *.gguf"><button type="button" class="btn" data-act="browse-model">浏览…</button>');
+      out += row('python', '<input type="text" data-act="gpython" value="' + esc(m.pythonPath || '') + '"><button type="button" class="btn" data-act="browse-python">浏览…</button>');
+      out += row('VAE', '<input type="text" data-act="gvae" value="' + esc(m.vaePath || '') + '"><button type="button" class="btn" data-act="browse-vae">浏览…</button>');
+      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>Lora（多行）</label><div id="lobeList"></div>'
+        + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 Lora</button></div>'
+        + '<div class="pf-note">每行 Lora = 路径 + 强度 + 开关，真实存片段 genParams.lobes[]，随快照保存。</div>';
+    } else if(videoTab === 'ai'){
+      out += '<div class="pf-note">AI导演：harness 会话通道在 W2c 接入（当前未接通，不做假回复）。接入后这里是对话框，可让 agent 修改整块参数。</div>';
+    } else if(videoTab === 'pic'){
+      out += row('名字', '<input type="text" data-act="clipname" value="' + esc(c.name || ('段' + (S.clips.indexOf(c) + 1))) + '">');
+      out += row('时长', '<input type="number" data-act="clipdur" min="1" max="600" step="0.5" value="' + c.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += row('画布', '<select data-act="clipcanvas"><option>0.5 MP · 16:9 (960 x 544)</option><option>1 MP · 16:9 (1280 x 720)</option><option>2 MP · 16:9 (1920 x 1088)</option></select>');
+      out += row('接帧', '<select data-act="clipjoin"><option value="39">◆ 39 帧</option><option value="24">◆ 24 帧</option><option value="0">◆ 0 帧</option></select>', 'join');
+      out += row('种子', '<span class="val-txt">' + S.seed + '（全局 · 二采锁定）</span>');
+      out += row('导出本段', '<button type="button" class="btn" data-act="export">⤓ 导出</button>');
+      out += '<div class="pf-note">缩放/等比缩放/背景填充/蒙版/美颜美体在 W2b 接入（AI 渲染类等后端如实标注）。</div>';
+    } else if(videoTab === 'audio'){
+      const a = g.audio || (g.audio = {});
+      out += row('音量', '<input type="number" data-act="gavol" min="0" max="200" step="5" value="' + (a.vol != null ? a.vol : 100) + '"><span style="color:var(--dim);font-size:11px">%</span>');
+      out += row('淡入', '<input type="number" data-act="gafi" min="0" max="10" step="0.1" value="' + (a.fi != null ? a.fi : 0) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += row('淡出', '<input type="number" data-act="gafo" min="0" max="10" step="0.1" value="' + (a.fo != null ? a.fo : 0) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += row('声道', '<select data-act="gach"><option' + ((a.channels || '立体声') === '立体声' ? ' selected' : '') + '>立体声</option><option' + (a.channels === '单声道' ? ' selected' : '') + '>单声道</option></select>');
+      out += row('生成声音', '<input type="checkbox" data-act="gasound"' + (g.sound !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">不勾选 = 不生成声音（胶囊显示🔇）</span>');
+      out += '<div class="pf-note">参数真实写入片段 genParams.audio；人声美化/变调/声道分离等在 W2b 接入。</div>';
+    } else if(videoTab === 'speed'){
+      const sp = window.TelaFx ? window.TelaFx.clipSpeed(c) : (c.speed || 1);
+      out += '<div class="pf-row"><label>倍率</label>' + ['1', '0.5', '0.25'].map(v => '<button type="button" class="btn' + (String(sp) === v ? ' primary' : '') + '" data-act="gspeed" data-v="' + v + '">' + v + '×</button>').join('') + '</div>';
+      out += '<div class="pf-note">= 时间轴「升格」的参数面：改倍率即时重算时长/帧数并顺延后续段（非真实插帧）。</div>';
+    } else if(videoTab === 'anim'){
+      const t = c.transition || (c.transition = { type: 'none', dur: 0.5 });
+      out += row('过渡', '<select data-act="gtr"><option value="none"' + (t.type === 'none' ? ' selected' : '') + '>无</option><option value="fade"' + (t.type === 'fade' ? ' selected' : '') + '>叠化</option><option value="dip"' + (t.type === 'dip' ? ' selected' : '') + '>淡入淡出</option></select>');
+      out += row('时长', '<input type="number" data-act="gtrdur" min="0" max="5" step="0.1" value="' + (t.dur != null ? t.dur : 0.5) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += '<div class="pf-note">过渡类型/时长真实存片段 transition（与前一段之间）；预览层叠化/淡入淡出效果在 W2b 接入。</div>';
+    } else if(videoTab === 'adjust'){
+      out += '<div class="pf-row"><label>预设色点</label></div><div class="toneDots">';
+      TONES.forEach((t, i) => { out += '<i data-tone="' + i + '" style="background:' + t + '" title="色点 ' + (i + 1) + '"></i>'; });
+      out += '<input type="color" data-act="clipcolor" title="自定义色" value="#4ec9b0"></div>';
+      out += '<div class="pf-row"><label>已选色</label><span class="val-txt" data-act="tone-label">' + (c.tone != null ? String(c.tone) : '无') + '</span><button type="button" class="rst" data-reset="tone" title="去掉配色">↺</button></div>';
+      out += '<div class="pf-note">P26 预设色点排（真滤镜 hue-rotate，缩略图/预览同步）；亮度/HSL/曲线/色轮/蒙版在 W2b 接入。</div>';
+    }
+    out += '</div>';
     return out;
   }
   function audioFace(a){
@@ -241,12 +297,105 @@
       if(act === 'subcolor'){ el.oninput = () => { if(curSub){ curSub.color = el.value; renderSubs(); } }; return; }
       if(act === 'subadd'){ el.onclick = () => { if(addSub()) renderFace(); }; return; }
       if(act === 'subdel'){ el.onclick = () => { if(tkLocked('sub')) return toast(tkLockName('sub')); if(!curSub) return; if(window.pushUndo) window.pushUndo('删除字幕'); S.subs = S.subs.filter(x => x !== curSub); curSub = null; layout(); if(face === 'subs') showFace(S.subs.some(x => x.sel) ? 'subs' : 'props'); toast('已删除该字幕' + (S.subs.length ? '' : ' · 字幕轨已空，自动隐藏')); }; return; }
+      /* ---- W2a：视频片段 genParams 参数控件（全部真实落 c.genParams，随 S 快照持久化） ---- */
+      if(act === 'gprompt'){ el.oninput = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).prompt = el.value; }; return; }
+      if(act === 'gsampler'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).sampler = el.value; toast('采样器：' + el.value); }; return; }
+      if(act === 'gsteps'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).steps = Math.max(1, Math.min(100, parseInt(el.value, 10) || 6)); toast('步数：' + window.ensureGenParams(c).steps); }; return; }
+      if(act === 'gcfg'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).cfg = Math.max(0, Math.min(30, parseFloat(el.value) || 1)); toast('CFG：' + window.ensureGenParams(c).cfg); }; return; }
+      if(act === 'gres'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).res = el.value; toast('分辨率档：' + el.value); }; return; }
+      if(act === 'gdur'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).durRange = Math.max(1, Math.min(15, parseInt(el.value, 10) || 5)); toast('时长档：' + window.ensureGenParams(c).durRange + ' 秒'); }; return; }
+      if(act === 'gneg'){ el.oninput = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).neg = el.value; }; return; }
+      if(act === 'gexe'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { exePath: el.value.trim() }); toast('引擎 exe 已记录'); }; return; }
+      if(act === 'gver'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { version: el.value }); toast('引擎版本：' + el.value); }; return; }
+      if(act === 'gmodel'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { modelPath: el.value.trim() }); toast('模型文件已记录'); }; return; }
+      if(act === 'gpython'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { pythonPath: el.value.trim() }); }; return; }
+      if(act === 'gvae'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { vaePath: el.value.trim() }); }; return; }
+      if(act === 'browse-exe' || act === 'browse-model' || act === 'browse-python' || act === 'browse-vae'){
+        el.onclick = () => {
+          const kind = act.replace('browse-', '');
+          const input = kind === 'exe' ? 'gexe' : kind === 'model' ? 'gmodel' : kind === 'python' ? 'gpython' : 'gvae';
+          browseFsPath(kind, p => { const t = pf.querySelector('[data-act="' + input + '"]'); if(t){ t.value = p; t.onchange && t.onchange(); } });
+        };
+        return;
+      }
+      if(act === 'lobe-add'){ el.onclick = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.lobes = g.lobes || []; g.lobes.push({ path: '', strength: 1, on: true }); renderFace(); }; return; }
+      if(act === 'gavol'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { vol: Math.max(0, Math.min(200, parseInt(el.value, 10) || 100)) }); } }; return; }
+      if(act === 'gafi'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { fi: Math.max(0, Math.min(10, parseFloat(el.value) || 0)) }); } }; return; }
+      if(act === 'gafo'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { fo: Math.max(0, Math.min(10, parseFloat(el.value) || 0)) }); } }; return; }
+      if(act === 'gach'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { channels: el.value }); toast('声道：' + el.value); } }; return; }
+      if(act === 'gasound'){ el.onchange = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.sound = el.checked; if(window.updateGenChip) window.updateGenChip(); toast(el.checked ? '本段生成声音（胶囊 🔊）' : '本段不生成声音（胶囊 🔇 红斜线）'); }; return; }
+      if(act === 'gspeed'){ el.onclick = () => { const c = selectedClip(); if(!c) return; const v = parseFloat(el.dataset.v) || 1; const oldSp = window.TelaFx ? window.TelaFx.clipSpeed(c) : 1; const consume = c.dur * oldSp; c.speed = v === 1 ? null : v; c.dur = Math.round((consume / v) * FPS) / FPS; syncGenModes(); layout(); renderFace(); toast(v === 1 ? '已恢复 1× 常速' : '变速 ' + v + '×（时长/帧数 ×' + Math.round(1 / v) + '，非真实插帧）'); }; return; }
+      if(act === 'gtr'){ el.onchange = () => { const c = selectedClip(); if(c){ c.transition = Object.assign(c.transition || { dur: 0.5 }, { type: el.value }); toast('过渡：' + el.options[el.selectedIndex].text); } }; return; }
+      if(act === 'gtrdur'){ el.onchange = () => { const c = selectedClip(); if(c){ c.transition = Object.assign(c.transition || { type: 'none' }, { dur: Math.max(0, Math.min(5, parseFloat(el.value) || 0.5)) }); } }; return; }
     });
     pf.querySelectorAll('[data-tone]').forEach(dot => {
       const c = selectedClip();
       if(c && String(c.tone) === dot.dataset.tone) dot.classList.add('on');
       dot.onclick = () => { const cl = selectedClip(); if(!cl) return toast('未选中片段'); cl.tone = +dot.dataset.tone; renderClips(); renderFace(); };
     });
+    /* ---- W2a：10 菜单页签切换 + Lora 多行编辑 ---- */
+    pf.querySelectorAll('[data-vtab]').forEach(b => {
+      b.onclick = () => {
+        videoTab = b.dataset.vtab;
+        renderFace();
+        if(window.PaneWins) PaneWins.tagsVisible(videoTab === 'prompt'); // 标签库只在「提示词」页
+      };
+    });
+    const ll = pf.querySelector('#lobeList');
+    if(ll){
+      const c = selectedClip();
+      const g = c && window.ensureGenParams ? window.ensureGenParams(c) : null;
+      ll.innerHTML = '';
+      (g && g.lobes ? g.lobes : []).forEach((lobe, i) => {
+        const r = document.createElement('div');
+        r.className = 'pf-row lobe-row';
+        r.innerHTML = '<input type="text" data-lobe="' + i + '" value="' + esc(lobe.path || '') + '" placeholder="lora 路径" style="flex:1;min-width:0">'
+          + '<button type="button" class="btn" data-lobe-browse="' + i + '">…</button>'
+          + '<input type="number" data-lobe-str="' + i + '" min="0" max="2" step="0.05" value="' + (lobe.strength != null ? lobe.strength : 1) + '" style="width:56px" title="强度">'
+          + '<input type="checkbox" data-lobe-on="' + i + '"' + (lobe.on !== false ? ' checked' : '') + ' title="启用">'
+          + '<button type="button" class="rst" data-lobe-del="' + i + '" title="删除这行 Lora">✕</button>';
+        ll.appendChild(r);
+      });
+      ll.querySelectorAll('[data-lobe]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobe].path = inp.value.trim(); }; });
+      ll.querySelectorAll('[data-lobe-browse]').forEach(b => { b.onclick = () => browseFsPath('lora', p => { g.lobes[+b.dataset.lobeBrowse].path = p; renderFace(); }); });
+      ll.querySelectorAll('[data-lobe-str]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobeStr].strength = Math.max(0, Math.min(2, parseFloat(inp.value) || 1)); }; });
+      ll.querySelectorAll('[data-lobe-on]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobeOn].on = inp.checked; }; });
+      ll.querySelectorAll('[data-lobe-del]').forEach(b => { b.onclick = () => { g.lobes.splice(+b.dataset.lobeDel, 1); renderFace(); }; });
+    }
+  }
+  /* W2a：浏览…（列目录选文件）——HTTP 走后端 exact 路由 /api/qwen-studio/tela-fs；file:// 无后端如实提示手动输入 */
+  function browseFsPath(kind, onPick){
+    if(location.protocol === 'file:') return toast('file:// 打开时无后端列目录，请手动粘贴路径（插件网页可用「浏览…」）');
+    const exts = kind === 'exe' || kind === 'python' ? ['.exe', '.bat', '.cmd', '.py'] : kind === 'lora' ? ['.safetensors', '.gguf'] : ['.safetensors', '.gguf', '.pt', '.bin'];
+    const pop = document.createElement('div');
+    pop.className = 'slot-menu fs-pop';
+    pop.style.cssText = 'position:fixed;right:16px;top:110px;width:330px;max-height:58vh;overflow:auto;z-index:130';
+    document.body.appendChild(pop);
+    const render = async path => {
+      pop.innerHTML = '<div class="slot-menu-hd">浏览…（' + esc(kind) + '）</div><div class="fs-list">列目录中…</div>';
+      try {
+        const r = await fetch('/api/qwen-studio/tela-fs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'list', path }) });
+        const j = await r.json();
+        if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const list = pop.querySelector('.fs-list');
+        list.innerHTML = '<div class="pf-note" style="word-break:break-all">' + esc(j.path) + '</div>';
+        const up = document.createElement('button'); up.type = 'button'; up.textContent = '⬆ 上级目录'; up.style.cssText = 'display:block;width:100%;text-align:left';
+        up.onclick = () => render(j.parent || j.path); list.appendChild(up);
+        (j.entries || []).forEach(e => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.style.cssText = 'display:block;width:100%;text-align:left';
+          const match = e.isDir || exts.some(x => e.name.toLowerCase().endsWith(x));
+          b.textContent = (e.isDir ? '📁 ' : '📄 ') + e.name + (match || e.isDir ? '' : '（类型不符）');
+          if(!e.isDir && !match) b.style.opacity = '.45';
+          b.onclick = () => {
+            if(e.isDir) render((j.path === '\\' ? '' : j.path) + '\\' + e.name);
+            else { pop.remove(); onPick((j.path === '\\' ? '' : j.path) + '\\' + e.name); }
+          };
+          list.appendChild(b);
+        });
+      } catch (e) { pop.querySelector('.fs-list').textContent = '列目录失败：' + String((e && e.message) || e); }
+    };
+    render('D:\\');
   }
   function commitSlider(name, v){
     if(!curAud) return;

@@ -298,3 +298,13 @@
 .pl-sc-box span{ font-size:9.5px; color:var(--dim2); letter-spacing:1px; }
 .pl-sc-box canvas{ border:1px solid var(--line); border-radius:6px; background:#0c0c11; }
 .pl-sc-note{ font-size:9.5px; color:#e8b04b; line-height:1.5; }
+/* W2：视频片段参数面板 10 菜单（提示词/采样/引擎/模型/AI导演/画面/音频/变速/动画/调整） */
+.pf-tabs{ display:flex; flex-wrap:wrap; gap:2px; padding:6px 6px 0; border-bottom:1px solid var(--line); }
+.pf-tab{ border:none; background:transparent; color:var(--dim); font-size:11px; padding:5px 8px; border-radius:6px 6px 0 0; cursor:pointer; white-space:nowrap; }
+.pf-tab:hover{ color:var(--txt); background:#16161c; }
+.pf-tab.on{ color:var(--cyan); background:rgba(34,211,238,.10); box-shadow:inset 0 -2px 0 var(--cyan); }
+.pf-tabbody{ padding:2px 0 6px; }
+.lobe-row{ gap:4px; border-top:1px dashed #23232a; }
+.lobe-row input[type=checkbox]{ flex:none; }
+.fs-pop button{ border:none; background:transparent; color:var(--txt); font-size:11px; padding:5px 8px; border-radius:5px; cursor:pointer; }
+.fs-pop button:hover{ background:#16161c; color:var(--cyan); }

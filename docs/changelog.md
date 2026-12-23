@@ -411,3 +411,5 @@
   - 边界如实：倒放播放中逐帧 seek（HTML5 无负 playbackRate）；升格非真实插帧；file:// 下画布污染→定格降级占位、示波器显示同源限制、静帧导出失败如实提示（HTTP 同源/插件网页可用）；运行/导出成片链路仍是演示后端。
   - 测试卫生（重要）：探针残留的旧 app 页面（带自动保存循环）会污染共享 9223 的 pages()[0] 造成 tdcdp/audit 假红——测试前必跑 workspace\_tidy9223.cjs 清残留页；localStorage 残留镜像同理会恢复出空态，探针前置 Storage.clearDataForOrigin。
   - 门禁：tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30（U1/U2b/U3/U4/W1/V 每批独跑复测）。
+
+- **W2a 视频片段参数面板 10 菜单（impl-tl-u-v）**：提示词（genParams.prompt+标签库仅本页显示、点标签追加进片段提示词）｜采样（采样器/步数/CFG/负面词/分辨率档/时长档，默认对齐 config/视频.json）｜引擎（exe+浏览+版本）｜模型（模型/python/VAE+Lora 多行 路径/强度/开关/增删）｜AI导演（W2c 接入，如实未接通）｜画面（名字/时长/画布/接帧/种子/导出）｜音频（音量/淡入淡出/声道/生成声音开关↔W1 胶囊🔇）｜变速（=升格参数面）｜动画（transition 真实存数据，预览层 W2b）｜调整（P26 九色点真滤镜）。全部真实写 c.genParams{prompt,sampler,steps,cfg,neg,res,durRange,engine,model,lobes[],audio,sound} 随快照持久化。浏览…后端新模块 lib/tela-director-fs.js（只读列目录/绝对路径/拒 ..）+ lib/index.js 新增 exact 路由 tela-fs（与 tela-frame-export 一起需重载插件生效）；file:// 打开时浏览…如实提示手动粘贴。探针 _w2a_probe 全绿；门禁 tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。

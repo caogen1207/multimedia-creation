@@ -210,6 +210,32 @@ buildPlayerBar();
     window.previewAsset = w;
   }
 })();
+// W2a：视频「提示词」页激活时，标签库点标签直接追加进片段 genParams.prompt（其它情况仍走原 scriptBox）
+(function wrapUseTag(){
+  setTimeout(() => {
+    const _ut = window.useTag;
+    if(typeof _ut === 'function' && !_ut._gpWrapped){
+      const w = function(name, cat){
+        const ta = document.querySelector('[data-act="gprompt"]');
+        const pf = document.getElementById('paramFace');
+        if(ta && pf && !pf.hidden && pf.contains(ta)){
+          const c = (typeof selectedClip === 'function' && selectedClip());
+          if(c && window.ensureGenParams){
+            const g = window.ensureGenParams(c);
+            const full = (typeof tagWrap === 'function') ? tagWrap(name, cat) : name;
+            g.prompt = (g.prompt ? g.prompt + '\n' : '') + full;
+            ta.value = g.prompt;
+            toast('已追加标签 ' + full + '（进片段提示词）');
+            return;
+          }
+        }
+        _ut(name, cat);
+      };
+      w._gpWrapped = true;
+      window.useTag = w;
+    }
+  }, 0);
+})();
 // V1：时间轴上的任何操作 → 标题回「播放器-时间线0n」
 document.addEventListener('pointerdown', e => {
   const tl = $('panelTl');
