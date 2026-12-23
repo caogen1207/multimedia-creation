@@ -142,7 +142,7 @@ const DEMO_SCRIPT_TEXT =
 function applyRealShowcase(assets){
   S.all = assets;
   const imgs = assets.filter(a => a.kind === 'img');
-  const vids = assets.filter(a => a.kind === 'vid').slice().sort((a, b) => String(a.file || a.rel || '').localeCompare(String(b.file || b.rel || ''), 'en'));
+  const vids = assets.filter(a => a.kind === 'vid').slice().sort((a, b) => ((a.rootKey ? 1 : 0) - (b.rootKey ? 1 : 0)) || String(a.file || a.rel || '').localeCompare(String(b.file || b.rel || ''), 'en')); // 演示铺轨优先素材库视频（「视频·」可读名），插件输出库(gen)项进媒体架浏览池
   const auds = assets.filter(a => a.kind === 'aud');
   S.refs.length = 0; S.clips.length = 0; S.clips2.length = 0; S.auds.length = 0; S.subs.length = 0; S.marks.length = 0;
   S.trackSolo = null;

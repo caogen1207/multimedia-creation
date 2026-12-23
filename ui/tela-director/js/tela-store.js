@@ -29,7 +29,14 @@
     else prefix = 'file://' + norm.split('/').filter(Boolean).map(encodeURIComponent).join('/');
     return prefix + '/' + encodeRel(rel);
   }
-  function mediaUrl(rel, root) { return isHttp() ? apiUrl('__media/' + encodeRel(rel)) : fileUrlFor(rel, root); }
+  function mediaUrl(rel, rootOrItem) {
+    const item = rootOrItem && typeof rootOrItem === 'object' ? rootOrItem : null;
+    if (item && item.rootKey) { // 产出库(gen)项：rel 带 alias 前缀，取裸文件名解析到各自根
+      const bare = String(item.file || rel.split('/').pop());
+      return isHttp() ? apiUrl('__media/' + item.rootKey + '/' + encodeRel(bare)) : fileUrlFor(bare, item.genRoot || '');
+    }
+    return isHttp() ? apiUrl('__media/' + encodeRel(rel)) : fileUrlFor(rel, (!item && typeof rootOrItem === "string" && rootOrItem) ? rootOrItem : materialRoot());
+  }
 
   let manifestPromise = null;
   let manifestCache = null;
@@ -50,8 +57,7 @@
   function manifest() { return manifestCache; }
   function materialRoot() { return (manifestCache && manifestCache.materialRoot) || DEFAULT_ROOT; }
   function toAssets(items) {
-    const root = materialRoot();
-    return (items || []).map((it) => Object.assign({}, it, { url: mediaUrl(it.rel, root) }));
+    return (items || []).map((it) => Object.assign({}, it, { url: mediaUrl(it.rel, it) }));
   }
 
   /* ================= M2：参数配置快照 ================= */

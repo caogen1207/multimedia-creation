@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { connection, dataHome } from './connection.js';
-import { join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import {imageType, limit as referenceLimit, uploadReferences, validateIds} from './references.js';
@@ -74,7 +74,26 @@ async function collect(id, signal, waitMs) {
     } finally { await rm(tmp, { force: true }); }
   }
   const { file, sha256, ...receipt } = result;
+  // 媒体架批次A：产出库同名 JSON sidecar（类型/时长/生成时间）。已存在不覆盖（wx），写失败不影响产出返回。
+  await writeGenSidecar(path, {
+    prompt: null, autoFill: false,
+    profile: { checkpoint: null, loras: [] }, trim: null, cut: null,
+    request: { seed: receipt.seed ?? null, sampler: null, cfg: null, crf: null, out: basename(path) },
+    result: { ok: true, out: basename(path), frames: receipt.frames ?? null, cache_hit: true, decode_ms: null, dit_ms: null, encode_ms: null, wall_ms: null },
+    error: null,
+    mediaType: 'video', shotType: null, // 分镜类型待导演台生成语境接线（批次B/C）
+    kind: 'vid', subtype: 'video', engine: 'remote', preset: receipt.preset ?? null,
+    dur: Number.isFinite(receipt.actual_seconds) ? receipt.actual_seconds : null,
+    generatedAt: null, createdAt: new Date().toISOString(),
+  });
   return { ...receipt, path, playback_markdown: '[播放视频](/api/h3-video/video?id='+id+')' };
+}
+
+// 媒体架批次A：写素材 sidecar 到产出库（媒体架清单优先读 sidecar 定类型/标题/时长；见 lib/tela-director-backend.js）
+async function writeGenSidecar(videoPath, meta) {
+  try {
+    await writeFile(join(dirname(videoPath), basename(videoPath, extname(videoPath)) + '.json'), JSON.stringify(meta, null, 1) + '\n', { flag: 'wx' });
+  } catch { }
 }
 
 // Copy a finished tela file into the gallery so the studio page and the
@@ -172,6 +191,19 @@ async function submitTela({ prompt, reference_images = [], first_frame, last_fra
     outputPath: join(settings.outputDir, 'h3-' + id + '.mp4')
   });
   const path = await adoptTelaFile(id, receipt);
+  // 媒体架批次A：tela 引擎产出 sidecar（提示词/分辨率/种子/时长——媒体架卡片可读名与类型都靠它）
+  const [rW, rH] = String(receipt.size || '').split('x').map(Number);
+  await writeGenSidecar(path, {
+    prompt: prompt.trim(), autoFill: false,
+    profile: { checkpoint: receipt.checkpoint || null, loras: [] }, trim: null, cut: null,
+    request: { prompt: prompt.trim(), size: receipt.size, frames: receipt.frames, audio: 'generate', sampler: 'knots', cfg: null, seed, out: basename(path), crf: null },
+    result: { ok: true, out: basename(path), frames: receipt.frames, width: rW || null, height: rH || null, cache_hit: false, decode_ms: null, dit_ms: null, encode_ms: null, wall_ms: Math.round((receipt.elapsed_seconds || 0) * 1000) },
+    error: null,
+    mediaType: 'video', shotType: null, // 分镜类型（角色/场景/道具/构图）待导演台生成语境接线（批次B/C）
+    kind: 'vid', subtype: 'video', engine: 'tela', preset: receipt.preset, sha256: receipt.sha256,
+    dur: receipt.actual_seconds,
+    generatedAt: new Date().toLocaleString('sv-SE').slice(0, 19), createdAt: new Date().toISOString(),
+  });
   return { ...receipt, path, id, playback_markdown: '[播放视频](/api/h3-video/video?id='+id+')' };
 }
 

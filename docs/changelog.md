@@ -276,6 +276,19 @@
 - 测试纪律事故记录：批量四测曾两轮出现「Execution context destroyed/navigation」与数字错乱——根因是**早前 job_kill 只取消 pwsh 包装、其 node 子进程链孤儿化后仍在串行操纵同一页面**，与 lead 终验探针并发互踩；已清杀孤儿并三方确认独跑。教训：kill 后台任务后必须核查其派生子进程（区分 harness 运行时 .workbuddy 路径勿误杀）。
 - 测试（清干扰后串行独跑）：smoke 30/30 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
 
+## 媒体架全面重构（剪映式素材系统）
+### 批次A：数据源 + JSON sidecar + 清单 API
+- 扫描根裁定（用户确认）：媒体架「全部」= **本插件输出路径**——两引擎（tela/remote）成片统一落产出库 `DSH_HOME/.dsh/attachments/videos/h3`（video/index.js 的 videos 库，也是 playback 路由的家）；tela out 目录的原始 h3-*.mp4 是同内容源，不重复扫。产出库作为素材库四目录之外的第二扫描根并入清单（alias gen）；env TELA_GEN_DIR 覆盖，显式 null 关闭。
+- **sidecar 规格（对齐用户贴的 tela Studio 样例全结构）**：生成完成点写同名 JSON——prompt(用户提示词)/autoFill bool/profile{checkpoint,loras[]}/trim/cut/request{prompt,size,frames,audio,sampler,cfg,seed,out,crf}/result{ok,out,frames,width,height,cache_hit,decode_ms,dit_ms,encode_ms,wall_ms}/error，**并强制带类型字段：mediaType(video/image)+shotType(角色/场景/道具/构图——取导演台生成语境，当前生成链无此语境先 null 留位，批次B/C 接线)**；tela 路径字段全（提示词/分辨率/种子/时长/耗时），remote 引擎无提示词文本只有参数与时长（collect 端上下文所限，已注明）；wx 写入不覆盖已有。
+- 类型解析优先链（scanTelaMaterials/inferKind）：sidecar `kind` → `mediaType` → 扩展名推导；subtype：sidecar `subtype` → `shotType`（角色/场景/道具/构图对图与视频都有效）→ 默认。**音乐/语音推导规则（用户定：sidecar 未定，先启发式，定了即切换——口子已留）**：音频扩展名 → 文件名/标题/sidecar 文本含 voice|tts|speech|narrat|dub|朗读|旁白|配音|语音 → voice，否则 music。
+- 无 JSON 素材按扩展名定类型（现有产出库 28 条 uuid 视频即时可入库）；卡片名回落：sidecar title → 提示词前 24 字 → 带扩展名文件名（时长仍 ffprobe 实测优先、sidecar dur 兜底）；mtime 入清单（批次B 排序「导入时间」维度可用）。
+- 后端路由：`__materials` 返回双根合并清单；`__media/gen/<文件>` 别名路由到产出库（同受 realpath 白名单约束）；item 带 genRoot/rootKey 字段；file:// 静态清单重建 **177 条 = 素材库 148 + 产出库 29**（51/51 实测时长）。
+- 前端：tela-store mediaUrl 支持 gen 项（file:// 直连产出库文件、http 走 __media/gen/ 别名，URL 不含 alias 段）；M1 演示铺轨排序改「素材库视频优先」（gen 项进媒体架浏览池，净时长/片段断言基线不变）。
+- 批次A 自捕 bug：mediaUrl 把 item 对象传给 fileUrlFor 的 root 参数 → 主根素材 URL 变 `file://[object Object]/…`（M1 预览/拖落断言第一时间抓住并修复——断言网的回报）。
+- 单测（workspace/sidecar_probe.cjs，11/11）：扩展名推导/语音启发式/sidecar 全字段优先/用户样例 studio 结构(mediaType+shotType→vid·scene、名回落提示词24字)/图卡(→img·character)/gen 字段/计数/mtime。
+- 责任区测试（lead 裁定新标准）：**smoke 50/2 · tdcdp 24/24 · shrink_audit 30/30**。**T1① 豁免项（他处会话在途半成品连坐，批次A 六个文件 diff 不含任何 DOM/布局/时间轴改动，归因证据=同断言在 43dd180 基线全绿）**：①「v3窄窗时间轴顶行」run/⋮ 被收纳（T1① 给 tl-a 顶行新增「2 新建轨道」等钮吃收纳预算，下拉 ddTexts 11）②「1400默认宽度」顶行出现 ≫（同因真实溢出）③audit_four 异常 `Cannot read properties of null (classList)`——audit 脚本查询的 DOM 元素在 T1① 在途 index.html 中已不存在。T1① 作者完工后由 lead 联合全测终验清零。
+- 提交范围：只含本批次文件（lib/tela-director-backend.js、video/index.js、tela-store.js、main.js、materials×2）；在途 6 文件（timeline.js/index.html/state.js/clipkit.js/panewins.js/timeline.css）保持 M 态由其作者提交，未触碰。
+
 ### 剪映时间轴隐藏功能实装 · D1 轨道头四钮（2026-12-23）
 - 四条轨（主视频轨 vTrack / 轨道2 vTrack2 / 音频轨 aTrack / 字幕轨 sTrack）左侧新增统一轨道头列 #tkCol（92px，轨道头与轨道行逐行对齐；折叠时轨头随轨同步隐藏、展开一起回来，状态保留在 S.trackState 中）。
 - 每条轨 4 个小图标（.tk-btn，title 悬停提示，.on 青色高亮 = 当前手动状态；独奏时被压制的轨钮态仍保留、行半透明 + 独奏轨左缘青色标记）：
