@@ -27,7 +27,7 @@ function renderRefs(){
 }
 
 /* v3：两维正交漏斗——顶行类型标签(S.cat：img/vid/aud/lora/style) × 左列状态(S.st：all/used/unused) × 名字检索(S.q) */
-function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.url === a.url); } // 视频看 srcId 落段，音频看已落音频轨
+function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.srcId === a.id || x.url === a.url); } // M1：视频看 srcId 落段，音频 srcId/url 都认（真实清单资产）
 function renderAll(){
   const g = $('allGrid');
   g.innerHTML = '';
@@ -54,15 +54,21 @@ function renderAll(){
     const d = document.createElement('div');
     d.className = 'card' + (isUsedAsset(a) ? ' used' : ''); // P1：已排进时间轴的素材标"已添加"
     let inner;
-    if(a.kind === 'vid') inner = '<video src="' + a.url + '" muted></video>';
+    if(a.kind === 'vid') inner = '<video src="' + esc(a.url) + '" muted preload="metadata" playsinline></video>'; // M1：真实视频，metadata 足够出首帧；不自动播放
     else if(a.kind === 'aud') inner = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)">&#127925;</div>';
-    else inner = '<img src="' + a.url + '">';
+    else inner = '<img src="' + esc(a.url) + '" loading="lazy" decoding="async" alt="' + esc(a.name || '') + '">'; // M1：真实图，lazy 防 126 张首屏卡顿
     d.innerHTML = inner + '<span class="tag">' + esc(a.name) + '</span><span class="added">已添加</span><span class="del">&#10005;</span>';
     d.draggable = true; // P17：素材卡可拖到时间轴（主轨或轨道2 空轨槽）自动落段
     d.ondragstart = e => {
-      e.dataTransfer.setData('application/x-tela-asset', JSON.stringify({ id: a.id, kind: a.kind, name: a.name, url: a.url }));
+      e.dataTransfer.setData('application/x-tela-asset', JSON.stringify({ id: a.id, kind: a.kind, name: a.name, url: a.url, dur: a.dur, rel: a.rel, subtype: a.subtype }));
       e.dataTransfer.effectAllowed = 'copy';
     };
+    if(a.kind === 'vid'){
+      const vd = d.querySelector('video');
+      if(vd) vd.addEventListener('loadedmetadata', () => { // M1：清单没带时长的兜底——元素 metadata 回写 S.all 的 dur（供拖落用）
+        if(!Number.isFinite(a.dur) && Number.isFinite(vd.duration) && vd.duration > 0){ a.dur = Math.round(vd.duration * 1000) / 1000; }
+      }, { once: true });
+    }
     d.onclick = e => {
       if(e.target.classList.contains('del')){
         S.all = S.all.filter(x => x !== a);
@@ -139,7 +145,7 @@ $('addAll').onclick = () => pickFiles('all');
 
 function previewAsset(a){
   const st = $('stage');
-  st.querySelectorAll('img,video').forEach(n => n.remove());
+  st.querySelectorAll('img,video,audio').forEach(n => n.remove());
   $('stagePh').style.display = 'none';
   $('stageMeta').style.display = 'block';
   if(a.kind === 'vid'){
@@ -151,6 +157,9 @@ function previewAsset(a){
     im.src = a.url;
     st.appendChild(im);
   } else {
+    const au = document.createElement('audio');
+    au.src = a.url; au.controls = true; au.preload = 'metadata'; au.style.maxWidth = '86%';
+    st.appendChild(au);
     toast('音频素材：' + a.name);
   }
 }

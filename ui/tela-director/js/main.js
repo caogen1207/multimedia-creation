@@ -128,24 +128,60 @@ function seed(){
 }
 
 /* ---------- 初始化 ---------- */
-function init(){
-  seed();
-  $('scriptBox').value =
-    '<主角>：来自 <Picture 1>，身着深色战术夹克与黑色战术背心，黑色衬衫冷峻，右臂与拳头包裹着半透明蓝色能量光。\n\n' +
-    '<背景 2>：来自 <Picture 2>，赛博朋克风格地下酒吧内部，木质吧台、酒柜、红蓝霓虹灯牌、烟雾缭绕。\n\n' +
-    '<Picture 3> 包含3个角色，分别为：\n' +
-    '<对手 A>：穿黑色皮衣，手持电锯，姿态充满威胁；\n' +
-    '<对手 B>：穿红色机械义肢，手持电锯，姿态充满威胁；\n' +
-    '<对手 C>：穿战术背心，肌肉发达，右臂有机械义肢。\n\n' +
-    'summary:\n' +
-    '[reference generation] 电影感质光，24fps，手持镜头晃动，蓝红霓虹光与酒吧暖光交织，高动态范围。';
+const DEMO_SCRIPT_TEXT =
+  '<主角>：来自 <Picture 1>，身着深色战术夹克与黑色战术背心，黑色衬衫冷峻，右臂与拳头包裹着半透明蓝色能量光。\n\n' +
+  '<背景 2>：来自 <Picture 2>，赛博朋克风格地下酒吧内部，木质吧台、酒柜、红蓝霓虹灯牌、烟雾缭绕。\n\n' +
+  '<Picture 3> 包含3个角色，分别为：\n' +
+  '<对手 A>：穿黑色皮衣，手持电锯，姿态充满威胁；\n' +
+  '<对手 B>：穿红色机械义肢，手持电锯，姿态充满威胁；\n' +
+  '<对手 C>：穿战术背心，肌肉发达，右臂有机械义肢。\n\n' +
+  'summary:\n' +
+  '[reference generation] 电影感质光，24fps，手持镜头晃动，蓝红霓虹光与酒吧暖光交织，高动态范围。';
+
+/* M1：真实素材默认展示（没有存档时走这里）——全真实 URL；参考图=前3张真图，主轨=前5个真视频按真实时长铺，音频轨=真音乐(或第一条语音)，字幕清空（演示文案保留在提示词框） */
+function applyRealShowcase(assets){
+  S.all = assets;
+  const imgs = assets.filter(a => a.kind === 'img');
+  const vids = assets.filter(a => a.kind === 'vid').slice().sort((a, b) => String(a.file || a.rel || '').localeCompare(String(b.file || b.rel || ''), 'en'));
+  const auds = assets.filter(a => a.kind === 'aud');
+  S.refs.length = 0; S.clips.length = 0; S.clips2.length = 0; S.auds.length = 0; S.subs.length = 0; S.marks.length = 0;
+  S.trackSolo = null;
+  TK_KEYS.forEach(k => { S.trackState[k].locked = false; S.trackState[k].hidden = false; S.trackState[k].muted = false; });
+  imgs.slice(0, 3).forEach((a, i) => S.refs.push({ id: uid(), url: a.url, name: a.name, sel: i === 0 }));
+  let t = 0;
+  vids.slice(0, 5).forEach((a, i) => {
+    const d = (Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 5;
+    S.clips.push({ id: uid(), start: Math.round(t * 100) / 100, dur: d, versions: [a.url], cur: 0, gen: true, join: 39, tags: [], name: a.name, srcId: a.id, mediaKind: 'vid', sel: i === 0 });
+    t = Math.round((t + d) * 100) / 100;
+  });
+  const aud = auds.find(a => a.subtype === 'music') || auds[0];
+  if(aud){
+    const d = Math.max(0.5, Math.round((Number.isFinite(aud.dur) && aud.dur > 0 ? aud.dur : 6) * 100) / 100);
+    S.auds.push({ id: uid(), start: 0, dur: d, seedn: uid() * 7919, name: aud.name, url: aud.url, srcId: aud.id, sel: false });
+  }
+  S.playT = 0; S.zoom = 18; S.pass = 2;
+}
+
+async function init(){
+  let manifest = null;
+  try { if(window.TelaStore) manifest = await window.TelaStore.ready(); } catch { }
+  let restored = false;
+  // M2 预留：有参数配置存档时先还原现场（TelaStore.restoreIntoState）。M1 阶段 always false。
+  if(window.TelaStore && typeof window.TelaStore.restoreIntoState === 'function') restored = await window.TelaStore.restoreIntoState(S);
+  const realAssets = (!restored && manifest && manifest.items && manifest.items.length && window.TelaStore) ? window.TelaStore.toAssets(manifest.items) : [];
+  if(!restored){
+    if(realAssets.length) applyRealShowcase(realAssets);
+    else seed(); // 离线兜底：真实清单也拿不到时才用彩色占位演示
+    $('scriptBox').value = DEMO_SCRIPT_TEXT;
+  }
   renderTagCats();
   renderTagChips();
   renderTagPresets();
   renderRefs();
   renderAll();
   layout();
-  setPass(2);
-  setPlayT(707 / 24);
+  setPass(restored && S.pass ? S.pass : 2);
+  setPlayT(restored ? S.playT : (realAssets.length ? 0 : 707 / 24));
+  if(window.TelaStore && typeof window.TelaStore.afterInit === 'function') window.TelaStore.afterInit(S);
 }
-init();
+init().catch(e => { try { console.error('[tela] init failed', e); seed(); renderTagCats(); renderTagChips(); renderTagPresets(); renderRefs(); renderAll(); layout(); setPass(2); } catch { } });

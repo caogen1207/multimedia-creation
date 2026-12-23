@@ -45,7 +45,7 @@ $('btnRun').onclick = () => {
       // 结果放进监视器
       const url = placeholder(640, 360, '#123a2a', '生成结果');
       const st = $('stage');
-      st.querySelectorAll('img,video').forEach(n => n.remove());
+      st.querySelectorAll('img,video,audio').forEach(n => n.remove());
       $('stagePh').style.display = 'none';
       $('stageMeta').style.display = 'block';
       $('stageSteps').textContent = '步数：6/6';

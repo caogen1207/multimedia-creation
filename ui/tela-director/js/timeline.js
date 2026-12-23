@@ -76,7 +76,11 @@ function renderTrackClips(v, list, numBase, tkKey){
     d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
     if(c.tone != null && window.ClipToneFilter) d.style.filter = window.ClipToneFilter(c.tone); // P26：片段配色滤镜（色点排选中的色调）
     let inner = '';
-    if(c.gen && c.versions.length) inner += '<img src="' + c.versions[c.cur] + '">';
+    if(c.gen && c.versions.length){
+      const vsrc = c.versions[c.cur];
+      if(c.mediaKind === 'vid' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(vsrc || ''))) inner += '<video src="' + esc(vsrc) + '" muted preload="metadata" playsinline></video>'; // M1：真实视频片段缩略用 <video>
+      else inner += '<img src="' + esc(vsrc) + '">';
+    }
     inner += '<span class="cnum">' + (numBase + i + 1) + '</span>'
       + '<span class="cname">' + esc(c.name || ('段' + (i + 1))) + '</span>'; // P20：左端名字徽章（剪映片段两端有名字+时长）
     inner += '<span class="clab">' + (c.gen ? 'v' + (c.cur + 1) + '/' + c.versions.length : 'v0/0') + '</span>';
@@ -278,14 +282,21 @@ function shiftAfter(arr, from){ // P17：双轨解耦——从 from 之后逐段
 
 function previewClip(c){
   const st = $('stage');
-  st.querySelectorAll('img,video').forEach(n => n.remove());
+  st.querySelectorAll('img,video,audio').forEach(n => n.remove());
   $('stagePh').style.display = 'none';
   $('stageMeta').style.display = 'block';
   $('stageSteps').style.display = 'block';
   $('stageSteps').textContent = '步数：6/6';
-  const im = document.createElement('img');
-  im.src = c.versions[c.cur];
-  st.appendChild(im);
+  const src = c.versions[c.cur];
+  if(c.mediaKind === 'vid' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(src || ''))){ // M1：真实视频片段用 <video> 预览（不再把 mp4 塞进 <img>）
+    const vd = document.createElement('video');
+    vd.src = src; vd.controls = true; vd.playsInline = true; vd.preload = 'metadata';
+    st.appendChild(vd);
+  } else {
+    const im = document.createElement('img');
+    im.src = src;
+    st.appendChild(im);
+  }
 }
 
 /* ---------- 缩放 ---------- */
@@ -629,13 +640,15 @@ function addFromAsset(a, arr){
   if(a.kind === 'aud'){
     if(tkLocked('aud')) return toast(tkLockName('aud'));
     S.auds.forEach(x => x.sel = false);
-    S.auds.push({ id: uid(), start: S.playT, dur: 6, seedn: uid() * 7919, name: a.name, url: a.url, sel: true });
+    const adur = (Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 6; // M1：真实音频用真实时长（没有才退回 6s）
+    S.auds.push({ id: uid(), start: S.playT, dur: adur, seedn: uid() * 7919, name: a.name, url: a.url, srcId: a.id, sel: true });
     drawWave(); updateInfo();
     toast('音频素材「' + a.name + '」已落音频轨（跟素材走）');
     return;
   }
   const start = arr.length ? Math.max.apply(null, arr.map(c => c.start + c.dur)) : 0;
-  arr.push({ id: uid(), start, dur: 10, versions: [a.url], cur: 0, gen: true, join: 39, tags: [], name: a.name, srcId: a.id, sel: true });
+  const vdur = (a.kind === 'vid' && Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 10; // M1：真实视频落段用真实时长；图片/未知退回 10s
+  arr.push({ id: uid(), start, dur: vdur, versions: [a.url], cur: 0, gen: true, join: 39, tags: [], name: a.name, srcId: a.id, mediaKind: a.kind, sel: true });
   layout();
   toast('素材「' + a.name + '」已落' + (arr === S.clips ? '主轨' : '轨道 2'));
 }
