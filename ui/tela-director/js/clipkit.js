@@ -192,7 +192,15 @@
 
   function renderFace(){
     const pf = $id('paramFace'); if(!pf) return;
+    // U4：原「⋮」参数面板 #tlMenuPanel（画布/时长/种子/1采2采/起播/角色…）挂进「时间轴属性」面原位显示，
+    // 节点原样搬移保事件绑定；其它面先救出节点再清 innerHTML，避免被连坐清掉。
+    const panel = $id('tlMenuPanel');
+    if(panel && panel.parentElement === pf) pf.removeChild(panel);
     pf.innerHTML = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
+    if(panel){
+      if(face === 'props'){ pf.appendChild(panel); panel.hidden = false; panel.classList.add('pf-params'); }
+      else { panel.hidden = true; if(!panel.parentElement) document.body.appendChild(panel); }
+    }
     bindFace(pf);
   }
 
@@ -370,7 +378,7 @@
       { ic: '⧉', t: '复制到剪贴板', k: 'Ctrl+C', f: () => copyClip(c) },
       { ic: '⧉', t: '复制此段到其后', k: 'Ctrl+D', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能复制'); selectClip(c.id); $('toolDup').click(); } },
       { ic: 'V', t: '切换版本', k: 'V', dis: !(c.gen && c.versions.length > 1) || !!c.disabled, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能切换版本'); selectClip(c.id); if(selectedClip() === c) cycleVersion(); } },
-      { ic: '◆', t: '接帧设置', sub: true, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能设置接帧'); selectClip(c.id); if(selectedClip() === c) toast('接帧就在参数条上，已选中该段可直接改'); } },
+      { ic: '◆', t: '接帧设置', sub: true, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能设置接帧'); selectClip(c.id); if(selectedClip() === c) toast('接帧条已退役：接帧数在右侧「片段」参数面可看可改'); } },
       // U2b：定格 / 倒放 / 镜像 / 裁剪 / 升格（右键入口；顶行按钮见 U4）
       { ic: '❚❚', t: '定格（播放头处插入 3s 静帧）', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); selectClip(c.id); if(window.TelaFx) window.TelaFx.freezeFrameAtPlayhead(); } },
       { ic: '⟲', t: c.reversed ? '取消倒放' : '倒放', f: () => { if(window.TelaFx) window.TelaFx.toggleClipReverse(c); } },

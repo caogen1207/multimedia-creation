@@ -268,3 +268,5 @@
   pointer-events:none; }
 .clip.ph .clip-wave{ position:absolute; left:0; right:0; bottom:0; }
 .clip.ph .miss{ display:none; }
+/* U4：显示设置——首/尾帧小图显隐（接帧条已退役，无 .join 渲染） */
+.tl-hide-slots .clip-slot{ display:none !important; }

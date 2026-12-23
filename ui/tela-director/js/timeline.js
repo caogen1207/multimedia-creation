@@ -4,7 +4,7 @@ window.TS = S; // panewins.js 内有同名局部 S（窗布局状态），时间
 
 /* ================= T4：时间轴偏好（三开关/波形占比/轨道高度/显示设置） ================= */
 const TL_PREF_KEY = 'qstudio.tl.prefs.v1';
-const TL_PREF_DEFAULT = { magnetMain: true, autoSnap: true, linkage: true, linkSubs: true, linkMarks: true, waveRatio: 'mid', trackHeight: null, showWave: true, showInfo: true, showJoins: true };
+const TL_PREF_DEFAULT = { magnetMain: true, autoSnap: true, linkage: true, linkSubs: true, linkMarks: true, waveRatio: 'mid', trackHeight: null, showWave: true, showInfo: true, showJoins: true, showSlots: true };
 const WAVE_RATIOS = { low: 0.20, mid: 0.36, high: 0.58 };
 let TLP = Object.assign({}, TL_PREF_DEFAULT);
 try { const raw = localStorage.getItem(TL_PREF_KEY); if(raw) Object.assign(TLP, JSON.parse(raw) || {}); } catch { }
@@ -118,7 +118,7 @@ function applyDisplayPrefs(){
   const tl = $('panelTl'); if(!tl) return;
   tl.classList.toggle('tl-noinfo', TLP.showInfo === false);
   tl.classList.toggle('tl-nowave', TLP.showWave === false);
-  tl.classList.toggle('tl-nojoin', TLP.showJoins === false);
+  tl.classList.toggle('tl-hide-slots', TLP.showSlots === false); // U4：接帧条彻底退役，改为「首/尾帧小图」显隐开关
   if(TLP.showWave !== false) scheduleClipWaves();
 }
 
@@ -387,18 +387,7 @@ function renderTrackClips(v, list, numBase, tkKey){
       if(c.tailSlot) appendSlotBadge(v, c, 'tail');
     }
 
-    // 接帧条（同一轨相邻两段都已生成且接帧数>0 时显示）
-    if(i < list.length - 1){
-      const nxt = list[i + 1];
-      if(c.join > 0 && c.gen && nxt.gen){
-        const j = document.createElement('div');
-        j.className = 'join';
-        j.style.left = (nxt.start * S.zoom - 5) + 'px';
-        j.title = '接帧 ' + c.join + ' 帧 @ ' + fmtClock(nxt.start);
-        j.innerHTML = '<span class="jlb">' + c.join + 'f</span>';
-        v.appendChild(j);
-      }
-    }
+    // U4：接帧条(.join) 已退役不再渲染（接帧数仍作为生成参数保留在右面板/数据里）
   });
   updateToolStates();
   scheduleClipWaves(); // T4：DOM 排好后量宽度画视频波形（真峰值异步到位后重绘）
@@ -1014,12 +1003,8 @@ if($('tsDup')) $('tsDup').onclick = () => {
 };
 if($('tsDel')) $('tsDel').onclick = () => { if(window.ClipKit && window.ClipKit.deleteSelected) window.ClipKit.deleteSelected(); };
 
-/* v3：顶行「⋮」参数面板开合（原参数条 + 1采2采 + 起播/角色收进面板；点面板外自动关） */
-$('tlMenuBtn').onclick = (e) => { e.stopPropagation(); const m = $('tlMenuPanel'); m.hidden = !m.hidden; };
-document.addEventListener('click', (e) => {
-  const m = $('tlMenuPanel');
-  if(!m.hidden && !m.contains(e.target) && e.target !== $('tlMenuBtn')) m.hidden = true;
-});
+/* U4：「⋮」参数面板按钮已撤——原 #tlMenuPanel（画布/时长/种子/1采2采/起播/角色等）由 clipkit 挂进
+   右侧「时间轴属性」面（props）原位显示，节点不重建、原事件绑定全保留；这里不再做浮层开合。 */
 
 /* ---------- 1采/2采 切换 ---------- */
 function setPass(p){
@@ -1948,7 +1933,7 @@ function openDisplayPop(anchor){
   openTlPop(anchor, '<div class="slot-menu-hd">轨道 / 片段显示设置</div>'
     + opt('showWave', '显示视频片段波形', '信息带下方按「波形占比」叠画的音频波形')
     + opt('showInfo', '显示片段信息带', '顶部文件名（中间省略）+ 时长 时:分:秒:帧')
-    + opt('showJoins', '显示接帧条', '相邻段之间的接帧帧数标记')
+    + opt('showSlots', '显示首/尾帧小图', '片段头/尾的首尾帧图片占位小图（接帧条已退役）')
     + '<div class="slot-menu-note">点一下切换即时生效；偏好属于本机时间轴偏好（localStorage），不影响素材/片段数据。</div>',
     m => m.querySelectorAll('[data-dp]').forEach(b => b.onclick = ev => {
       ev.stopPropagation(); const k = b.dataset.dp; TLP[k] = (TLP[k] === false); saveTLPrefs(); applyDisplayPrefs(); closeTlPop(); toast((b.textContent.trim().indexOf('✓') === 0 ? '已关闭：' : '已开启：') + b.textContent.replace('✓', '').split('——')[0].split('显示')[0].trim() + '显示');
@@ -1973,7 +1958,7 @@ function openTrackSettingsPop(){
 }
 if($('btnTrackSettings')) $('btnTrackSettings').onclick = ev => { ev.stopPropagation(); if(_tlPop && _tlPop.classList.contains('tl-pop-track')) closeTlPop(); else { openTrackSettingsPop(); if(_tlPop) _tlPop.classList.add('tl-pop-track'); } };
 document.addEventListener('click', e => {
-  if(_tlPop && !_tlPop.contains(e.target) && !(e.target.closest && e.target.closest('.tb-ic,.tb-caret'))) closeTlPop();
+  if(_tlPop && !_tlPop.contains(e.target) && !(e.target.closest && e.target.closest('.tb-ic,.tb-caret,.proj-chip'))) closeTlPop(); // .proj-chip=名字胶囊（时间线列表入口）也要豁免，否则弹层被同一次点击立即关掉
 });
 document.addEventListener('keydown', e => { if(e.key === 'Escape'){ closeTlPop(); closeSlotMenu(); hideSlotHover(); } });
 if($('zoomSlider')){
@@ -2043,3 +2028,134 @@ function initTrackHeads(){
   applyTrackStates();
 }
 initTrackHeads();
+
+/* ================= U4：顶行菜单总重排（按用户指定顺序；按钮由 JS 组装，不动共享 index.html） =================
+   左组：新建｜切换鼠标▾｜撤销｜重置(重做)｜分割｜向左裁剪｜向右裁剪｜删除｜添加标记｜定格｜倒放｜镜像｜裁剪｜升格
+        ｜播放｜上一帧｜下一帧｜复制｜添加(5s空占位)｜添加音频驱动素材｜添加首/尾帧占位符
+   中：  选中态信息/胶囊 + 选中类型换组（grpVideo/grpAudio/grpText）
+   右组：主轨磁吸｜自动吸附｜联动▾｜显示设置｜轨道设置｜缩放(−滑轨+) ｜ ▶运行(最末尾)
+   撤下：📷截帧、1/2/♪/文轨道钮、📁版本文件夹、🎵旧添加音频、⋮参数面板钮（参数并入右面板）。
+   播放钮此处在「升格」之后；V3 将把它搬到播放器底部居中。 */
+function mkTlBtn(id, title, html, cls){
+  let b = $(id);
+  if(!b){ b = document.createElement('button'); b.type = 'button'; b.id = id; }
+  b.className = 'tb-ic' + (cls ? ' ' + cls : '');
+  b.title = title;
+  if(html != null) b.innerHTML = html;
+  return b;
+}
+function openModePop(anchor){
+  closeTlPop(); closeSlotMenu();
+  const items = [['select', '选择（A）'], ['split', '分割（B）'], ['left_all', '向左全选（[）'], ['right_all', '向右全选（]）']];
+  openTlPop(anchor, '<div class="slot-menu-hd">切换鼠标</div>'
+    + items.map(([k, lb]) => '<button type="button" data-md="' + k + '">' + (window.tlGetMode && window.tlGetMode() === k ? '✓ ' : '　') + lb + '</button>').join('')
+    + '<div class="slot-menu-note">选择=点选/拖动；分割=点片段某处分成两段；左右全选=以播放头为界选一侧。</div>',
+    m => m.querySelectorAll('[data-md]').forEach(b => b.onclick = ev => { ev.stopPropagation(); closeTlPop(); tlSetMode(b.dataset.md); }));
+}
+function tlNameKey(){ return (typeof TL_NAME_KEY !== 'undefined' && TL_NAME_KEY) ? TL_NAME_KEY : 'qstudio.tl.name'; } // clipkit 内的 TL_NAME_KEY 不是全局量，这里兜底同名键
+function createNewTimeline(){
+  S.timelines = S.timelines || [];
+  const prev = (localStorage.getItem(tlNameKey()) || '时间轴 1');
+  S.timelines.push({ name: prev, clips: JSON.parse(JSON.stringify(S.clips)), clips2: JSON.parse(JSON.stringify(S.clips2)), auds: JSON.parse(JSON.stringify(S.auds)), subs: JSON.parse(JSON.stringify(S.subs)), marks: JSON.parse(JSON.stringify(S.marks || [])), zoom: S.zoom, playT: S.playT });
+  const n = S.timelines.length + 1;
+  const nm = '时间线' + String(n).padStart(2, '0');
+  S.clips.length = 0; S.clips2.length = 0; S.auds.length = 0; S.subs.length = 0; S.marks = []; S.playT = 0;
+  try { localStorage.setItem(tlNameKey(), nm); } catch { }
+  const chip = $('tlNameChip'); if(chip) chip.textContent = nm;
+  _tlUndo = []; _tlRedo = []; updateHistoryUI();
+  layout();
+  toast('已新建空「' + nm + '」· 之前的「' + prev + '」已存进时间线列表（点名字胶囊可切换）');
+}
+function switchTimeline(idx){
+  S.timelines = S.timelines || [];
+  if(idx < 0 || idx >= S.timelines.length) return;
+  const cur = localStorage.getItem(tlNameKey()) || '时间轴 1';
+  const mine = { name: cur, clips: JSON.parse(JSON.stringify(S.clips)), clips2: JSON.parse(JSON.stringify(S.clips2)), auds: JSON.parse(JSON.stringify(S.auds)), subs: JSON.parse(JSON.stringify(S.subs)), marks: JSON.parse(JSON.stringify(S.marks || [])), zoom: S.zoom, playT: S.playT };
+  const t = S.timelines[idx];
+  S.timelines[idx] = mine;
+  const put = (arr, src) => { arr.length = 0; (src || []).forEach(x => arr.push(JSON.parse(JSON.stringify(x)))); };
+  put(S.clips, t.clips); put(S.clips2, t.clips2); put(S.auds, t.auds); put(S.subs, t.subs);
+  S.marks = JSON.parse(JSON.stringify(t.marks || []));
+  S.zoom = t.zoom || 18; S.playT = t.playT || 0;
+  try { localStorage.setItem(tlNameKey(), t.name); } catch { }
+  const chip = $('tlNameChip'); if(chip) chip.textContent = t.name;
+  _tlUndo = []; _tlRedo = []; updateHistoryUI();
+  layout();
+  toast('已切换到「' + t.name + '」（原时间线已存回列表）');
+}
+window.Timelines = { create: createNewTimeline, switch: switchTimeline, list: () => (S.timelines || []) };
+function openTimelinePop(anchor){
+  closeTlPop(); closeSlotMenu();
+  const cur = localStorage.getItem(tlNameKey()) || '时间轴 1';
+  const list = (S.timelines || []);
+  openTlPop(anchor, '<div class="slot-menu-hd">时间线列表（当前：' + esc(cur) + '）</div>'
+    + list.map((t, i) => '<button type="button" data-tl="' + i + '">' + esc(t.name || ('时间线' + (i + 1))) + ' · ' + ((t.clips || []).length) + ' 段</button>').join('')
+    + '<button type="button" data-tl="new">＋ 新建空时间线</button>'
+    + '<div class="slot-menu-note">多条时间线各自独立（当前条内容随 M2 存档保存；列表本机内存保留，刷新后从列表里切换过的条目需重新新建）。</div>',
+    m => m.querySelectorAll('[data-tl]').forEach(b => b.onclick = ev => {
+      ev.stopPropagation(); closeTlPop();
+      if(b.dataset.tl === 'new') createNewTimeline(); else switchTimeline(parseInt(b.dataset.tl, 10));
+    }));
+}
+function buildTlToolbar(){
+  const bar = document.querySelector('.tl-a'); if(!bar || bar._u4built) return;
+  bar._u4built = true;
+  // --- 新增按钮（全部真实动作） ---
+  const btnNew = mkTlBtn('btnNewTl', '新建：新建一条空时间线（当前内容存进时间线列表 · 点名字胶囊切换）', '+');
+  btnNew.onclick = createNewTimeline;
+  const btnMode = mkTlBtn('btnTlMode', '切换鼠标：选择 A / 分割 B / 向左全选 [ / 向右全选 ]', '<span id="modeIcon">➡</span>▾');
+  btnMode.onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openModePop(btnMode); };
+  const btnUndo = mkTlBtn('btnUndo', '撤销（Ctrl+Z）', '↶', 'tl-undo');
+  btnUndo.onclick = undoLastTimeline;
+  const btnRedo = mkTlBtn('btnRedo', '重置 = 重做/恢复（Ctrl+Y）：撤销后再点反做回去', '↷', 'tl-undo');
+  btnRedo.onclick = redoLastTimeline;
+  const btnSplit = mkTlBtn('btnSplit', '分割：在播放头处把选中片段切成两段（Ctrl+B）', '✂');
+  btnSplit.onclick = () => splitSelectedAtPlayhead();
+  const btnTrimL = mkTlBtn('btnTrimLeft', '向左裁剪：删掉播放头左侧、保留右侧', '⇤');
+  btnTrimL.onclick = () => trimSelectedLeft();
+  const btnTrimR = mkTlBtn('btnTrimRight', '向右裁剪：保留播放头左侧、删掉右侧', '⇥');
+  btnTrimR.onclick = () => trimSelectedRight();
+  const btnMark = mkTlBtn('btnMark', '添加标记（手动）：在播放头处打标记', '⚑');
+  btnMark.onclick = () => addMarkAtPlayhead();
+  const btnFreeze = mkTlBtn('btnFreeze', '定格：在播放头处插入 3 秒静帧片段', '❚❚');
+  btnFreeze.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个视频片段'); if(window.TelaFx) window.TelaFx.freezeFrameAtPlayhead(); };
+  const btnRev = mkTlBtn('btnRev', '倒放：选中片段反向取帧（再点取消）', '↺');
+  btnRev.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个片段'); if(window.TelaFx) window.TelaFx.toggleClipReverse(c); };
+  const btnMir = mkTlBtn('btnMir', '镜像：选中片段水平翻转（再点取消）', '⇆');
+  btnMir.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个片段'); if(window.TelaFx) window.TelaFx.toggleClipMirror(c); };
+  const btnCrop = mkTlBtn('btnCrop', '裁剪：调整大小（比例/缩放）', '⛶');
+  btnCrop.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个片段'); if(window.TelaFx) window.TelaFx.openCropDialog(c); };
+  const btnSpeed = mkTlBtn('btnSpeed', '升格：慢动作倍率 1× / 0.5× / 0.25×（时长帧数按倍率重算，非真实插帧）', '▶½');
+  btnSpeed.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个片段'); if(window.TelaFx) window.TelaFx.setClipSpeedStep(c); };
+  // --- 复用既有按钮并改含义 ---
+  const prev = $('btnPrevSeg'), next = $('btnNextSeg');
+  if(prev){ prev.innerHTML = '‹'; prev.title = '上一帧（←）：播放头左移 1 帧（1/24 秒）'; prev.onclick = () => stepFrame(-1); }
+  if(next){ next.innerHTML = '›'; next.title = '下一帧（→）：播放头右移 1 帧（1/24 秒）'; next.onclick = () => stepFrame(1); }
+  const dup = $('toolDup'); if(dup){ dup.title = '复制：把选中片段的素材和提示词复制一份到其后（Ctrl+D）'; }
+  const add = $('toolAdd'); if(add){ add.title = '添加：在主轨末尾追加一段 5.00s（120 帧）空视频素材占位符'; }
+  // --- 撤下旧按钮（能力保留：截帧/版本/旧添加音频入口在右键与参数面板）；先抓住要保留的元素再清 bar ---
+  const runBtn = $('btnRun'), gv = $('grpVideo'), ga = $('grpAudio'), gt = $('grpText');
+  ['btnSnap', 'tkMain', 'tk2', 'btnAudHead', 'tkSub', 'toolVer', 'toolAud', 'tlMenuBtn'].forEach(id => { const b = $(id); if(b) b.remove(); });
+  // --- 按用户顺序重排 ---
+  const g1 = document.createElement('span'); g1.className = 'tb-group';
+  [btnNew, btnMode, btnUndo, btnRedo, btnSplit, btnTrimL, btnTrimR, $('toolDel'), btnMark, btnFreeze, btnRev, btnMir, btnCrop, btnSpeed].forEach(b => b && g1.appendChild(b));
+  const g2 = document.createElement('span'); g2.className = 'tb-group';
+  [$('btnPlay'), prev, next, dup, add, $('btnDriveAud'), $('btnSlotAdd')].forEach(b => b && g2.appendChild(b));
+  const spacer = document.createElement('span'); spacer.style.flex = '1';
+  const chip = $('tlNameChip'); // 先抓引用：下一步 appendChild 会把它移出文档树，getElementById 就找不到了
+  const prio = document.createElement('span'); prio.className = 'tb-group tl-prio'; // tl-prio：窄窗时信息胶囊组整体先让位进 ≫（与既有 fitRows 优先级一致）
+  [$('projChip'), $('tlNameChip'), $('segIdx') && $('segIdx').closest('.tl-info'), $('frameNo') && $('frameNo').closest('.tl-info'), $('totFrames') && $('totFrames').closest('.tl-info'), $('runState')].forEach(el => el && prio.appendChild(el));
+  const g3 = document.createElement('span'); g3.className = 'tb-group tl-opt'; g3.id = 'tlToggles';
+  [$('tgMagnet'), $('tgSnap'), $('tgLink'), $('tgLinkCaret')].forEach(b => b && g3.appendChild(b));
+  const g4 = document.createElement('span'); g4.className = 'tb-group tl-opt';
+  [$('btnClipDisplay'), $('btnClipDisplayCaret'), $('btnTrackSettings'), $('tlZoomCtl')].forEach(b => b && g4.appendChild(b));
+  // 名字胶囊点击 → 时间线列表（V0 多时间线）
+  if(chip && !chip._u4wired){ chip._u4wired = true; chip.style.cursor = 'pointer'; chip.title = '时间线列表：点击切换 / 新建多条时间线'; chip.addEventListener('click', ev => { ev.stopPropagation(); openTimelinePop(chip); }); }
+  [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf'))) return; c.remove(); });
+  [g1, g2, spacer, prio, gv, ga, gt, g3, g4, runBtn].forEach(el => el && bar.appendChild(el));
+  // 选中换组（T2）重新接线后置灰刷新
+  if(window.ClipKit && window.ClipKit.fitRows) setTimeout(() => window.ClipKit.fitRows(), 0);
+  if(typeof updateToolStates === 'function') updateToolStates();
+  if(typeof updateHistoryUI === 'function') updateHistoryUI();
+}
+buildTlToolbar();
