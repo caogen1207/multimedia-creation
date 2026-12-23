@@ -31,21 +31,25 @@ function sortTagsByCat(list){ // 聚类：同类相邻，类别顺序 = TAG_CATS
   const ord = c => TAG_CATS.findIndex(x => x.id === c);
   return [...list].sort((a, b) => ord(a[1]) - ord(b[1]));
 }
+function clearTagRow(box){ // 重渲染不得炸掉 clipkit 的 ≫ 按钮与窗把手（innerHTML='' 会把它们连坐清掉：≫ 永不再现、把手失踪——lead 返修复核发现的连坐 bug）；返回插入锚点保持 [标签…, 把手, ≫] 顺序
+  for (const c of [...box.children]) if (!c.classList.contains('ovf') && !c.classList.contains('pw-bar')) c.remove();
+  return box.querySelector('.pw-bar') || box.querySelector(':scope > .ovf');
+}
 function renderTagCats(){ // 顶行 = 只有分类；枚数 = 「全部」右上角小角标（不再单独占位）
   const box = $('tagCats');
-  box.innerHTML = '';
+  const anchor = clearTagRow(box);
   TAG_CATS.forEach(c => {
     const b = document.createElement('button');
     b.innerHTML = esc(c.name) + (c.id === 'all' ? ' <b class="tg-badge" id="tagCnt">' + TAGS.length + '</b>' : '');
     if(tagCat === c.id) b.classList.add('on');
     b.title = c.id === 'all' ? '看全部（角标 = 已用枚数）' : '只看「' + c.name + '」：预设与已用同步过滤 · 再点一次取消';
     b.onclick = () => { tagCat = (tagCat === c.id ? 'all' : c.id); renderTagCats(); renderTagChips(); renderTagPresets(); };
-    box.appendChild(b);
+    box.insertBefore(b, anchor);
   });
 }
 function renderTagChips(){ // 已用行：按类别聚类 + 小节头「已用/已用·类别」；× 悬停/聚焦才现（键盘 Enter 追加 / Del 删除兜底）
   const box = $('tagUsed');
-  box.innerHTML = '';
+  const anchor = clearTagRow(box);
   const head = document.createElement('span');
   head.className = 'chip-head'; head.textContent = tagCat === 'all' ? '已用' : '已用·' + tagCatName(tagCat);
   box.appendChild(head);
@@ -58,7 +62,7 @@ function renderTagChips(){ // 已用行：按类别聚类 + 小节头「已用/�
     const add = () => { const ta = $('scriptBox'); ta.value += (ta.value ? '\n' : '') + full; toast('已追加标签 ' + full); };
     s.onclick = e => { if(e.target.classList.contains('x')){ del(); return; } add(); };
     s.onkeydown = e => { if(e.key === 'Enter') add(); else if(e.key === 'Delete' || e.key === 'Backspace'){ del(); e.preventDefault(); } };
-    box.appendChild(s);
+    box.insertBefore(s, anchor);
   });
 }
 function renderTagPresets(){ // 预设区：纯标签固定列网格（无分类按钮混排）；单行省略号 + title 全名；点分类 → 只显示该类

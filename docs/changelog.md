@@ -259,3 +259,10 @@
 - 文件：ui\tela-director\{index.html（taglib 三行结构 tagcats/tagUsed/tagpresets，已用行保留 .chips 类 ≫ 盯防不变）、js\main.js（TAG_CATS/TAGS/PRESET_TAGS/tagWrap/useTag/sortTagsByCat/renderTagPresets 重写）、css\base.css（tg-badge/chip-head/×hover/4 色板/tagpresets 网格）、js\tdmenu.js}。
 - 生效方式：纯前端，导演台页面刷新即生效。
 - 测试：smoke 28/28（新增 3 组：①A+B——5 分类钮+角标7、无旧计数 span、预设区 0 按钮 15 标签 grid 3 列省略号、已用聚类同类同色 ≤5 色、实体 3 枚带 <> 风格类不带、× 默认隐藏；②× 悬停 computed opacity 0→1；③C——点分类已用 2 枚+预设 4 枚同步过滤+小节头、再点取消回 7、预设点击入已用角标 8 且提示词追加生效、× 删除复原角标 7）· tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30——v3 既有断言（窗缝/圆角/≫ 让位/标签库条件存在）全部保持不破。
+
+### 标签库默认态返修（lead 实拍 21_tag_default.png 打回，两层机制级修复 + 连坐 bug）
+- 机制级无截断：分类按钮与已用 chip 一律 `flex:none + white-space:nowrap`——个体不压缩不换行、完整名最小宽度，溢出交给容器测，≫ 收纳的是整个按钮/chip 而非半截残字（旧态：个体被压成 49px 宽两行、文字在钮内换行裁掉，容器 scrollWidth==clientWidth，≫ 永远测不到）。实测 352px 窗：分类行内容 496>350 → ≫ 出现（「全部」+3 个完整分类可见、「动作/镜头」整体收进下拉）；已用行 784>350 → ≫ 出现（3-4 枚完整 chip 可见）；任何个体无残字。
+- 第二层根因（probe_h 实测取证）：标签库窗 200px 定高 + .taglib 为 column flex——预设区网格内容偏高时把分类行/已用行**在主轴上压缩到 21/26px**（分类钮盒高被压成 13px，文字溢出盒外）→ 分类行/已用行 `flex:none`，预设区（内部 overflow-y 滚动）独自吸收剩余高度。实测修正后：分类行 32px / 分类钮 24px / chip 26px / 窗体 200px 稳定。
+- 连坐 bug 修复：renderTagCats/renderTagChips 的 `innerHTML=''` 会把行内 clipkit ≫ 按钮与窗把手连坐清空（点过一次分类后 ≫ 永不再挂载、把手失踪）→ 改 clearTagRow() 保留式清空 + insertBefore 锚点，保持 [标签…, 把手, ≫] 行尾顺序。
+- 预设括号一致性核查：DOM textContent 实测预设 15 枚括号齐全——实体 4 枚 `<对手A>` 等 + 对白 3 枚 `<d>…</d>`，与已用态一致，无需改动（视觉若见缺括号是网格 104px 列尾省略号裁切所致，括号在词首不受影响；省略号为 C 规格设计）。
+- 新断言组 smoke f25：1400×900 默认态——分类行/chip 行个体无截断（scrollWidth≤clientWidth）+ 单行高度 ≤28px + 两行均真实溢出且 ≫ 必现 + 预设括号 4+3 与已用一致。测试：smoke 29/29 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
