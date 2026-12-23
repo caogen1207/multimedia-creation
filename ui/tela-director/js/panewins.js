@@ -15,7 +15,7 @@
 	const TRACKS = [
 		{ id: "media", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
 		{ id: "right", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.72 },
-		{ id: "tl", target: ".bottomrow", axis: "h", min: 30, maxRatio: 0.62 },
+		{ id: "tl", target: ".bottomrow", axis: "h", min: 140, maxRatio: 0.62 }, // 140=标题栏+刻度+最矮视频轨48+最矮音频轨28：时间轴的最小高也要能显示内容（轨道高度会自适应压缩，见 tlFit）
 		{ id: "tags", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
 	];
 	const $ = (s, r) => (r || document).querySelector(s);
@@ -171,6 +171,7 @@
 		const tlPx = Math.max(60, Math.min((typeof S.tracks.tl === "number" ? S.tracks.tl : 0.25) * mh, 0.62 * mh));
 		main.style.gridTemplateColumns = "minmax(0,1fr) " + Math.round(rightPx) + "px"; // minmax(0,1fr)：裸 1fr 的轨道最小宽度=内容最小宽度，左列拒绝再窄就会让右列溢出压到监视器上面（遮挡 Run 按钮）
 		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
+		tlFit();
 		// 绝对定位的两根拖拽线跟随边界：竖线只跨上排（文案台|监视器边界），横线贴在时间轴上缘
 		const gR = document.querySelector('.pw-gut[data-track="right"]');
 		if (gR) { gR.style.position = "absolute"; gR.style.margin = "0"; gR.style.width = "7px"; gR.style.height = "auto"; gR.style.top = "0"; gR.style.bottom = tlPx + "px"; gR.style.left = "auto"; gR.style.right = (rightPx - 3) + "px"; }
@@ -181,6 +182,17 @@
 	// 四窗联动保底：任何一个窗改变大小，其余按记忆比例跟着缩（媒体架不跟着缩就会凸出左列、被文案台盖住——"运行按钮被遮"就是这么来的）
 	function relinkTracks(skipId) {
 		for (const tt of TRACKS) if (tt.id !== skipId && (tt.id === "media" || tt.id === "tags")) applyTrack(tt);
+	}
+	// PR 式时间轴自适应：窗口高度不足时压缩视频/音频轨的高度（PR 的时间轴窗口缩小时同样缩轨），而不是挂死固定高度把整个页面顶出窗口
+	function tlFit() {
+		const brow = document.querySelector(".bottomrow"); if (!brow) return;
+		const head = brow.querySelector(".phead");
+		const bodyH = brow.getBoundingClientRect().height - (head ? head.getBoundingClientRect().height : 40);
+		const tracksH = Math.max(76, bodyH - 24); // 24=刻度尺
+		const v = Math.max(48, Math.round(tracksH * 0.64));
+		const a = Math.max(28, tracksH - v);
+		document.documentElement.style.setProperty("--vtrackH", v + "px");
+		document.documentElement.style.setProperty("--atrackH", a + "px");
 	}
 	function applyTrack(t) {
 		const target = document.querySelector(t.target);
@@ -193,6 +205,7 @@
 		target.style.flex = "0 0 auto";
 		if (t.axis === "w") { target.style.width = px + "px"; target.style.minWidth = "0"; }
 		else { target.style.height = px + "px"; target.style.minHeight = "0"; }
+		if (t.id === "tl") tlFit(); // 时间轴行高一变，轨道高度立刻跟随
 	}
 	function startTrackDrag(t, g, e) {
 		try { g.setPointerCapture(e.pointerId); } catch { } // 合成/后台输入的 pointerId 可能无效：抓持失败也没关系，move/up 都挂在 window 上照样拖
@@ -264,7 +277,9 @@
 		".pw-gut-tlx{position:absolute;right:0;top:0;bottom:0;width:7px;flex:none;cursor:ew-resize;z-index:8}",
 		".pw-gut-tlx::after{left:3px;top:0;bottom:0;width:2px;background:#4a5878}",
 		".pw-gut-tlx:hover::after{width:4px;left:2px;background:#6c8cff}",
-		".bottomrow{position:relative}",
+		".bottomrow{position:relative;overflow:hidden}",
+		".rightcol{overflow:hidden}",
+		"#panelTags{overflow:hidden}",
 		".main.tl-ext{display:grid;grid-template-columns:minmax(0,1fr) 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
 		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;width:auto;border-left:1px solid var(--line,#2a2a33)}", // width:auto：拉长模式右列交给网格轨道管，官方固定宽 352px 不放开就会和网格脱开（右缘空白缝）
 		".main.tl-ext .bottomrow{grid-column:1/3;width:auto;height:auto}", // 拉长时右列=文案台整窗；标签库仍在其下方作子窗，不隐藏

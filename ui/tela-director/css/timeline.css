@@ -38,9 +38,9 @@
 .tl-banner.show{display:flex;}
 
 /* ---- 主体：左槽 + 滚动画布 ---- */
-.tl-body{height:168px; flex:none; display:flex; position:relative; align-items:flex-start;}
+.tl-body{flex:1; min-height:0; display:flex; position:relative; align-items:flex-start;}
 .tl-gutter{ width:46px; flex:none; border-right:1px solid var(--line); background:#101013;
-  display:flex; flex-direction:column; height:168px; }
+  display:flex; flex-direction:column; height:100%; }
 .g-zoom{ height:var(--rulerH); display:flex; align-items:center; justify-content:center; gap:2px;
   border-bottom:1px solid var(--line); }
 .g-zoom button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
@@ -56,8 +56,8 @@
   width:28px; height:19px; border-radius:4px; font-size:10px; cursor:pointer; padding:0; }
 
 /* ---- 滚动区与画布 ---- */
-.tl-scroll{flex:1; height:168px; overflow-x:auto; overflow-y:hidden; position:relative;}
-.tl-canvas{position:relative; height:168px;}
+.tl-scroll{flex:1; height:100%; overflow-x:auto; overflow-y:hidden; position:relative;}
+.tl-canvas{position:relative; height:100%;}
 .tl-ruler{ height:var(--rulerH); position:relative; border-bottom:1px solid var(--line);
   background:#101013; cursor:pointer; }
 .tl-ruler .tick{ position:absolute; top:0; bottom:0; border-left:1px solid var(--line);
