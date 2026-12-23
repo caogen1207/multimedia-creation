@@ -112,3 +112,225 @@ $('btnMode').onclick = () => {
   $('btnMode').classList.toggle('on', S.runMode !== 0);
   toast('运行方式：' + RUN_MODES[S.runMode]);
 };
+
+/* ================= V 播放器改造（剪映式） =================
+   V1 标题（左上）：选中时间轴对象 →「播放器-时间线0n」；点素材库素材 →「正在预览-视频/图片/音频」。
+   V3 底部条：左下 时间码 时:分:秒:帧 / 总时长 · 正中 ▶播放（从时间轴顶行搬来）· 右下 缩放(适应/50/100/200)+全屏。 */
+function tlNumber(){
+  const cur = (window.tlNameKey ? window.tlNameKey() : 'qstudio.tl.name');
+  let nm = '';
+  try { nm = localStorage.getItem(cur) || ''; } catch { }
+  const m = /(\d+)/.exec(nm);
+  return m ? String(parseInt(m[1], 10)).padStart(2, '0') : '01';
+}
+function setPlayerTitle(kind, a){
+  const el = $('plTitle');
+  if(!el) return;
+  if(kind === 'asset' && a){
+    const kb = a.kind === 'vid' ? '视频' : a.kind === 'img' ? '图片' : '音频';
+    el.textContent = '正在预览-' + kb;
+    el.dataset.mode = 'asset';
+  } else {
+    el.textContent = '播放器-时间线' + tlNumber();
+    el.dataset.mode = 'timeline';
+  }
+}
+function buildPlayerBar(){
+  const run = $('panelRun'); if(!run || run._vBuilt) return; run._vBuilt = true;
+  // V1 标题：顶行左侧（cbar 之前）
+  const t = document.createElement('span');
+  t.id = 'plTitle'; t.className = 'pl-title'; t.dataset.mode = 'timeline';
+  const cbar = run.querySelector('.cbar');
+  if(cbar) cbar.insertBefore(t, cbar.firstChild); else run.appendChild(t);
+  // V2 ≡ 菜单按钮：cbar 右端
+  const eq = document.createElement('button');
+  eq.type = 'button'; eq.className = 'tb-ic pl-eq'; eq.id = 'btnPlMenu';
+  eq.title = '播放器菜单：调色示波器（开启/关闭）· 导出静帧画面';
+  eq.innerHTML = '≡';
+  if(cbar) cbar.appendChild(eq);
+  // V3 底部条
+  const bar = document.createElement('div');
+  bar.className = 'pl-bar'; bar.id = 'plBar';
+  bar.innerHTML = '<span class="pl-time" id="plTime" title="播放头位置 / 时间轴总长（时:分:秒:帧 @24fps）">00:00:00:00 / 00:00:00:00</span>'
+    + '<span class="pl-center"></span>'
+    + '<span class="pl-right">'
+    + '<button type="button" class="tb-ic" id="plZoomBtn" title="预览缩放：适应 → 50% → 100% → 200% 循环">适应</button>'
+    + '<button type="button" class="tb-ic" id="plFsBtn" title="全屏预览（再点或 Esc 退出）">⛶</button>'
+    + '</span>';
+  run.appendChild(bar);
+  // ▶ 播放按钮从时间轴顶行搬到播放器正中（节点原样搬、原事件绑定保留）
+  const play = $('btnPlay');
+  if(play){ play.classList.add('pl-play'); bar.querySelector('.pl-center').appendChild(play); play.title = '播放 / 暂停（空格）：从当前帧开始'; }
+  // 时间码实时刷新（250ms 轮询 + 拖动/步进由 setPlayT 触发的同周期内自然跟上）
+  const tick = () => {
+    const el = $('plTime'); if(!el) return;
+    try {
+      const cur = fmtTimecode(Math.max(0, Number(S.playT) || 0));
+      const tot = fmtTimecode(Math.max(0, Number(S.total) || 0));
+      el.textContent = cur + ' / ' + tot;
+    } catch { }
+    const z = $('plZoomBtn'); if(z && z._label) z.textContent = z._label;
+  };
+  setInterval(tick, 250); tick();
+  // 预览缩放：真实缩放预览画面（容器 overflow:hidden）
+  const ZOOMS = [['fit', '适应', 1], ['p50', '50%', 0.5], ['p100', '100%', 1], ['p200', '200%', 2]];
+  let zi = 0;
+  $('plZoomBtn').onclick = () => {
+    zi = (zi + 1) % ZOOMS.length;
+    const [id, label, scale] = ZOOMS[zi];
+    $('plZoomBtn')._label = label;
+    $('plZoomBtn').textContent = label;
+    applyPreviewZoom(id === 'fit' ? 0 : scale);
+    toast('预览缩放：' + label + (id === 'fit' ? '（画面自适应窗口）' : ''));
+  };
+  $('plFsBtn').onclick = () => {
+    const el = $('panelRun');
+    try {
+      if(document.fullscreenElement) document.exitFullscreen();
+      else if(el && el.requestFullscreen) el.requestFullscreen();
+      else toast('当前环境不支持全屏');
+    } catch (e) { toast('全屏失败：' + String((e && e.message) || e)); }
+  };
+  setPlayerTitle('timeline');
+}
+function applyPreviewZoom(scale){
+  const st = $('stage'); if(!st) return;
+  st.classList.toggle('pl-fit', !scale);
+  [...st.querySelectorAll('img, video')].forEach(el => {
+    el.style.transform = scale && scale !== 1 ? 'scale(' + scale + ')' : '';
+  });
+}
+buildPlayerBar();
+// V1：素材预览 → 标题换「正在预览-…」（包装 media.js 的 previewAsset，不动他人文件）
+(function wrapPreviewAsset(){
+  const _pa = window.previewAsset;
+  if(typeof _pa === 'function' && !_pa._vWrapped){
+    const w = function(a){ _pa(a); setPlayerTitle('asset', a); };
+    w._vWrapped = true;
+    window.previewAsset = w;
+  }
+})();
+// V1：时间轴上的任何操作 → 标题回「播放器-时间线0n」
+document.addEventListener('pointerdown', e => {
+  const tl = $('panelTl');
+  if(tl && e.target && tl.contains(e.target)) setPlayerTitle('timeline');
+}, true);
+
+/* ================= V2：播放器「≡」菜单（调色示波器 / 导出静帧画面） ================= */
+function closePlMenu(){ const m = $('plMenuPop'); if(m) m.remove(); }
+function openPlMenu(){
+  closePlMenu();
+  const anchor = $('btnPlMenu'); if(!anchor) return;
+  const r = anchor.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'plMenuPop'; m.className = 'slot-menu';
+  m.style.left = Math.max(4, Math.min(r.right - 220, window.innerWidth - 230)) + 'px';
+  m.style.top = (r.bottom + 4) + 'px';
+  const scopeOn = !!$('plScopes');
+  m.innerHTML = '<div class="slot-menu-hd">播放器菜单</div>'
+    + '<button type="button" data-pm="scope-on">' + (scopeOn ? '　' : '✓ ') + '调色示波器 · 开启</button>'
+    + '<button type="button" data-pm="scope-off">' + (scopeOn ? '✓ ' : '　') + '调色示波器 · 关闭</button>'
+    + '<button type="button" data-pm="frame">导出静帧画面（保存到素材库「静帧」文件夹）</button>'
+    + '<div class="slot-menu-note">示波器：波形图 Waveform + 矢量示波器 Vectorscope，随当前预览帧实时绘制。</div>';
+  m.addEventListener('click', e => e.stopPropagation());
+  m.querySelectorAll('button').forEach(b => b.onclick = ev => {
+    ev.stopPropagation(); closePlMenu();
+    const a = b.dataset.pm;
+    if(a === 'scope-on') setScopes(true);
+    else if(a === 'scope-off') setScopes(false);
+    else if(a === 'frame') exportStillFrame();
+  });
+  document.body.appendChild(m);
+}
+if($('btnPlMenu')) $('btnPlMenu').onclick = ev => { ev.stopPropagation(); if($('plMenuPop')) closePlMenu(); else openPlMenu(); };
+document.addEventListener('click', e => { const m = $('plMenuPop'); if(m && !m.contains(e.target) && !(e.target && e.target.id === 'btnPlMenu')) closePlMenu(); });
+
+/* 调色示波器：波形图 + 矢量示波器（当前预览帧像素实时绘制；file:// 画布污染时如实显示限制） */
+let _scopeTimer = null;
+function setScopes(on){
+  const run = $('panelRun'); if(!run) return;
+  if(!on){ const w = $('plScopes'); if(w) w.remove(); if(_scopeTimer){ clearInterval(_scopeTimer); _scopeTimer = null; } toast('调色示波器已关闭'); return; }
+  if($('plScopes')) return;
+  const w = document.createElement('div');
+  w.id = 'plScopes'; w.className = 'pl-scopes';
+  w.innerHTML = '<div class="pl-sc-hd">调色示波器</div>'
+    + '<div class="pl-sc-box"><span>Waveform</span><canvas class="pl-sc-wave" width="180" height="86"></canvas></div>'
+    + '<div class="pl-sc-box"><span>Vectorscope</span><canvas class="pl-sc-vec" width="86" height="86"></canvas></div>'
+    + '<div class="pl-sc-note"></div>';
+  run.appendChild(w);
+  drawScopes();
+  _scopeTimer = setInterval(drawScopes, 220);
+  toast('调色示波器已开启（随预览帧实时刷新）');
+}
+function drawScopes(){
+  const w = $('plScopes'); if(!w) return;
+  const note = w.querySelector('.pl-sc-note');
+  const st = $('stage');
+  const el = st && st.querySelector('video, img');
+  const SW = 180, SH = 86, VW = 86;
+  const wave = w.querySelector('.pl-sc-wave'), vec = w.querySelector('.pl-sc-vec');
+  const gw = wave.getContext('2d'), gv = vec.getContext('2d');
+  gw.fillStyle = '#0c0c11'; gw.fillRect(0, 0, SW, SH);
+  gv.fillStyle = '#0c0c11'; gv.fillRect(0, 0, VW, VW);
+  if(!el){ note.textContent = '当前没有可分析的画面'; return; }
+  const off = document.createElement('canvas'); off.width = 96; off.height = 54;
+  const go = off.getContext('2d', { willReadFrequently: true });
+  let d = null;
+  try { go.drawImage(el, 0, 0, 96, 54); d = go.getImageData(0, 0, 96, 54).data; }
+  catch (e){ note.textContent = '同源限制：file:// 打开时浏览器禁止读取画面像素（通过插件网页打开可实时绘制）'; return; }
+  note.textContent = '';
+  gw.fillStyle = 'rgba(110,231,183,.5)';
+  for(let x = 0; x < 96; x++){
+    for(let y = 0; y < 54; y++){
+      const i = (y * 96 + x) * 4;
+      const Y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      gw.fillRect(x / 96 * SW, SH - 1 - (Y / 255) * (SH - 2), 1.6, 1.6);
+    }
+  }
+  gv.strokeStyle = 'rgba(148,163,184,.35)';
+  gv.beginPath(); gv.arc(VW / 2, VW / 2, VW / 2 - 4, 0, Math.PI * 2); gv.stroke();
+  gv.beginPath(); gv.moveTo(VW / 2, 4); gv.lineTo(VW / 2, VW - 4); gv.moveTo(4, VW / 2); gv.lineTo(VW - 4, VW / 2); gv.stroke();
+  gv.fillStyle = 'rgba(108,140,255,.55)';
+  for(let p = 0; p < 96 * 54; p += 3){
+    const i = p * 4;
+    const R = d[i], G = d[i + 1], B = d[i + 2];
+    const Y = 0.299 * R + 0.587 * G + 0.114 * B;
+    const U = 0.492 * (B - Y), V = 0.877 * (R - Y);
+    gv.fillRect(VW / 2 + U / 128 * (VW / 2 - 6) - 0.8, VW / 2 + V / 128 * (VW / 2 - 6) - 0.8, 1.6, 1.6);
+  }
+}
+
+/* 导出静帧画面：当前预览帧 → PNG → 素材库根/静帧/<素材名>_第N帧.png（HTTP 同源走后端落盘；file:// 如实提示限制） */
+async function exportStillFrame(){
+  const st = $('stage');
+  const el = st && st.querySelector('video, img');
+  if(!el) return toast('当前没有可导出的画面（先选中/预览一个素材）');
+  const frame = Math.max(0, Math.round((Number(S.playT) || 0) * FPS));
+  const c = (typeof selectedClip === 'function' && selectedClip()) || (typeof findFrameClipAt === 'function' ? findFrameClipAt(S.playT) : null);
+  let name = (el.getAttribute('src') || '').split('/').pop() || (c && c.name) || '画面';
+  try { name = decodeURIComponent(name); } catch { }
+  name = name.replace(/\.[a-z0-9]+$/i, '');
+  const cv = document.createElement('canvas');
+  cv.width = el.videoWidth || el.naturalWidth || 1280;
+  cv.height = el.videoHeight || el.naturalHeight || 720;
+  let dataUrl = '';
+  try { cv.getContext('2d').drawImage(el, 0, 0, cv.width, cv.height); dataUrl = cv.toDataURL('image/png'); }
+  catch (e){
+    toast('导出静帧失败：file:// 打开时浏览器禁止读取画面像素，请通过插件网页使用');
+    return;
+  }
+  const payload = { name, frame, dataUrl };
+  try {
+    const base = (window.TelaStore && window.TelaStore.apiUrl) ? window.TelaStore.apiUrl('x').replace(/x$/, '') : '/api/qwen-studio/tela-director/';
+    const url = base.replace(/tela-director\/$/, 'tela-frame-export');
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const out = await r.json();
+    toast('静帧已保存：' + (out.path || out.name || '素材库「静帧」文件夹'));
+  } catch (e) {
+    const a = document.createElement('a');
+    a.href = dataUrl; a.download = name + '_第' + frame + '帧.png';
+    a.click();
+    toast('后端接口不可用（' + String((e && e.message) || e) + '）· 已改为浏览器下载 PNG');
+  }
+}

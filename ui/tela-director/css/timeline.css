@@ -277,3 +277,24 @@
 .gen-chip.off{ color:var(--dim2); }
 .gen-chip .spk{ position:relative; display:inline-block; line-height:1; }
 .gen-chip .spk.mute::after{ content:""; position:absolute; left:-2px; top:50%; width:13px; height:2px; background:#f2545b; border-radius:2px; transform:rotate(-45deg); }
+/* V 播放器改造：标题 / 底部条 / 预览缩放 */
+.pl-title{ color:#c6cfdc; font-size:12px; margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:44%; }
+.pl-title[data-mode="asset"]{ color:var(--cyan); }
+.pl-bar{ position:absolute; left:0; right:0; bottom:0; height:38px; display:flex; align-items:center; gap:10px;
+  padding:0 12px; background:linear-gradient(180deg, rgba(10,10,14,0) 0%, rgba(10,10,14,.82) 55%); z-index: 6; pointer-events:none; }
+.pl-bar > *{ pointer-events:auto; }
+.pl-time{ font-family:Consolas,monospace; font-size:11px; color:#d7dee8; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pl-center{ flex:1; display:flex; justify-content:center; }
+.pl-play{ width:34px; height:30px; border-radius:8px; font-size:14px; background:#23232c; }
+.pl-right{ display:flex; gap:6px; align-items:center; }
+#plZoomBtn{ min-width:38px; font-size:10.5px; }
+#stage.pl-fit img, #stage.pl-fit video{ max-width:100%; max-height:100%; object-fit:contain; }
+#stage img, #stage video{ transition:transform .12s ease-out; }
+/* V2：调色示波器浮层（Waveform + Vectorscope） */
+.pl-scopes{ position:absolute; right:10px; top:44px; width:206px; z-index:7; background:rgba(14,14,20,.92);
+  border:1px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px; }
+.pl-sc-hd{ font-size:11px; color:#c6cfdc; font-weight:600; }
+.pl-sc-box{ display:flex; flex-direction:column; gap:2px; }
+.pl-sc-box span{ font-size:9.5px; color:var(--dim2); letter-spacing:1px; }
+.pl-sc-box canvas{ border:1px solid var(--line); border-radius:6px; background:#0c0c11; }
+.pl-sc-note{ font-size:9.5px; color:#e8b04b; line-height:1.5; }
