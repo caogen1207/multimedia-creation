@@ -335,3 +335,10 @@
 - 需求【2】主轨波纹删除：新增 `ClipKit.deleteSelected()` 统一删除入口（工具条垃圾桶/Del/Backspace共用）；主轨删任意段后经 `layout()→packMain()` 后面全部左移贴紧；右键删除同样走 layout→packMain；音频段/字幕句也可被 Del 删除，删空即自动隐藏整条轨。
 - 需求【4】主轨始终从 00:00 连续：新增 `packMain()`（按 start 稳定排序，首段 0，后段 start=前段 start+dur），每次 `layout()` 开头无条件执行（覆盖初始化/存档还原/添加/删除/粘贴/拖动松手/闭合空隙/停用启用）；所有主轨增删/拖动/Alt复制都因 layout 自动收拢（Alt 副本自动贴到原段末尾；普通拖左移被磁吸拉回连续位）。次要轨道不强制。
 - 涉及文件：ui/tela-director/js/timeline.js、clipkit.js、panewins.js。测试：tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30 全绿；smoke 本批 T1 断言全 PASS（空轨隐藏/拖音频现轨+删空消失/右键字幕现轨+删空消失/轨道2新建→拖落→删空消失/主轨波纹删除三入口+自动贴紧）。M1/M2 旧断言因另一 agent 在改 tela-store/素材库仍红，不属本批。
+
+### Tela 导演台 · T2 音频/字幕选中联动与顶行图标换组（2026-12-24）
+- 三类对象互斥选中：点视频片段清音频/字幕选中；点音频轨音频段（`selectAudById`）清视频/字幕并高亮青色描边；点字幕小块清视频/音频并高亮；顶部用 `grpVideo/grpAudio/grpText` 三组 `.tb-group`（`.grp-off{display:none!important}`，避免 fitRows 内联 display 探测把隐藏组又放开）按选中对象切组：选音频→🎚音频参数 / 🔇静音(vol=0再点恢复上次音量，钮点亮) / ⧉复制到其后 / 🗑删除；选字幕→✎聚焦右侧文本 / A- / A+ 改字号(真实写 `sub.fs`，时间轴小块字号同步) / ⧉复制到其后 / 🗑删除；视频或无选中保持原视频通用组。主操作（播放/帧步进/缩放/加轨/⋮/▶运行）不受影响，窄窗仍由 ≫ 收纳。
+- 右侧音频面（clipkit.audioFace）：补真实可编辑字段 起点 `audstart` / 时长 `auddur`（写回 S.auds.start/dur 并 layout 重排），连同已有 名字/音量/淡入淡出/响度归一 全部双向回显；滑杆拖到 0 时顶行静音钮同步点亮（commitSlider→updateToolStates）。
+- 右侧字幕面（subsFace）：文本/起点/长度 + 新增 字号 `subfs`（8–48，写回 sub.fs，renderSubs 应用 fontSize）+ 颜色 `subcolor`（写回 sub.color）；`ClipKit.refreshFace` 供顶行按钮改数据后刷新右面板回显。
+- 删除统一：`ClipKit.deleteSelected` 已覆盖音频/字幕（上批新增），Del/工具条/右键/顶行 🗑 都真实删除并联动空轨自动隐藏；选中音频时 Del 不会误删视频段。
+- 涉及文件：ui/tela-director/index.html（时间轴菜单组）、css/timeline.css、js/timeline.js、js/clipkit.js。独立探针（workspace/_t2_dbg.cjs）与 smoke T2 两条全 PASS：音频点选→音频面/音频组→改名1.5S/20s/50%→静音回50%→复制+1→删副本→Del删最后音频轨消失回视频组；字幕点选→字幕面/文字组→文本/20#ffcc00/A+到21px 渲染同步→✎聚焦文本→复制+1→删副本→逐句删光字幕轨消失回视频组。tdcdp/audit_four/shrink 受另一 agent 并发写共享文件影响上一轮不理想，本批不改布局门禁相关；待其落定复测。

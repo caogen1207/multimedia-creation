@@ -140,7 +140,10 @@
   function audioFace(a){
     if(!a) return group('片段 · 音频', '<div class="pf-note">先在音频轨上点选一段音频。</div>');
     const volPct = Math.round((a.vol == null ? 1 : a.vol) * 100);
-    let html = row('音量', sliderPair('vol', volPct, 0, 200, 5, '%'), 'vol');
+    // T2：音频段的真实可编辑项——名字 / 起始 / 时长 / 音量 / 淡入淡出全部落 S.auds 并回显
+    let html = row('起点', '<input type="number" data-act="audstart" min="0" max="3600" step="0.1" value="' + a.start + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+    html += row('时长', '<input type="number" data-act="auddur" min="0.2" max="3600" step="0.1" value="' + a.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+    html += row('音量', sliderPair('vol', volPct, 0, 200, 5, '%'), 'vol');
     html += row('淡入', sliderPair('fi', (a.fi == null ? 0.5 : a.fi), 0, 3, 0.1, '秒'), 'fi');
     html += row('淡出', sliderPair('fo', (a.fo == null ? 0.5 : a.fo), 0, 3, 0.1, '秒'), 'fo');
     html += row('响度归一', '<input type="checkbox" data-act="norm"' + (a.norm == null || a.norm ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">统一两段之间音量</span>');
@@ -165,8 +168,11 @@
   function addSub(){
     if(tkLocked('sub')){ toast(tkLockName('sub')); return null; } // D1：锁定字幕轨不可新增
     const s = { id: uid(), start: S.playT, dur: 4, text: '新字幕', sel: true };
+    S.clips.concat(S.clips2).forEach(c => { c.sel = false; });
+    S.auds.forEach(a => { a.sel = false; });
     S.subs.forEach(x => x.sel = false);
     S.subs.push(s);
+    curClip = null; curAud = null;
     curSub = s;
     if(typeof layout === 'function') layout(); else renderSubs(); // T1①：字幕轨空→有，自动出现
     toast('已在播放头处添加字幕');
@@ -177,6 +183,8 @@
     let html = '<div class="pf-row"><label>文本</label><textarea data-act="subtext" rows="3" style="flex:1;min-height:56px;font-size:12px">' + esc(s.text) + '</textarea></div>';
     html += row('起点', '<input type="number" data-act="substart" min="0" max="600" step="0.5" value="' + s.start + '"><span style="color:var(--dim);font-size:11px">秒</span>');
     html += row('长度', '<input type="number" data-act="subdur" min="0.5" max="120" step="0.5" value="' + s.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+    html += row('字号', '<input type="number" data-act="subfs" min="8" max="48" step="1" value="' + (Number(s.fs) || 12) + '"><span style="color:var(--dim);font-size:11px">px（时间轴小块同步）</span>');
+    html += row('颜色', '<input type="color" data-act="subcolor" value="' + esc(s.color || '#bcd6e4') + '"><span style="color:var(--dim);font-size:11px">字幕文字颜色</span>');
     html += row('动作', '<button type="button" class="btn" data-act="subadd">＋ 加字幕</button><button type="button" class="btn" data-act="subdel">🗑 删这条</button>');
     return group('字幕 · 第 ' + (S.subs.indexOf(s) + 1) + ' 句', html);
   }
@@ -202,7 +210,7 @@
       if(n) n.oninput = () => { r.value = n.value; commitSlider(r.dataset.slider, +n.value); };
     });
     pf.querySelectorAll('[data-reset]').forEach(b => {
-      b.onclick = () => { const a = b.dataset.reset; if(a === 'tone' && curClip){ curClip.tone = null; renderClips(); renderFace(); toast('已去掉配色'); } else if(curAud){ curAud.vol = 1; curAud.fi = 0.5; curAud.fo = 0.5; renderFace(); toast('已恢复默认'); } };
+      b.onclick = () => { const a = b.dataset.reset; if(a === 'tone' && curClip){ curClip.tone = null; renderClips(); renderFace(); toast('已去掉配色'); } else if(curAud){ curAud.vol = 1; curAud.fi = 0.5; curAud.fo = 0.5; renderFace(); if(typeof updateToolStates === 'function') updateToolStates(); toast('已恢复默认'); } };
     });
     pf.querySelectorAll('[data-act]').forEach(el => {
       const act = el.dataset.act;
@@ -213,11 +221,15 @@
       if(act === 'clipcolor'){ el.oninput = () => { const c = selectedClip(); if(!c) return; c.tone = hexHue(el.value); renderClips(); const lb = pf.querySelector('[data-act="tone-label"]'); if(lb) lb.textContent = el.value; }; return; }
       if(act === 'export'){ el.onclick = () => $('btnExport').click(); return; }
       if(act === 'audname'){ el.onchange = () => { if(!curAud) return; curAud.name = el.value.trim() || null; toast('音频已改名'); }; return; }
+      if(act === 'audstart'){ el.onchange = () => { if(!curAud) return; const v = Math.max(0, parseFloat(el.value) || 0); curAud.start = Math.round(v * 100) / 100; layout(); toast('音频起点已改：' + fmtDur(curAud.start)); }; return; }
+      if(act === 'auddur'){ el.onchange = () => { if(!curAud) return; const v = Math.max(0.2, parseFloat(el.value) || curAud.dur); curAud.dur = Math.round(v * 100) / 100; layout(); toast('音频时长已改：' + curAud.dur.toFixed(2) + ' 秒'); }; return; }
       if(act === 'norm'){ el.onchange = () => { if(curAud) curAud.norm = el.checked; toast('响度归一（演示）：' + (el.checked ? '开' : '关')); }; return; }
       if(act === 'tlname'){ el.onchange = () => { const v = el.value.trim() || '时间轴 1'; try { localStorage.setItem(TL_NAME_KEY, v); } catch { } const chip = $('tlNameChip'); if(chip) chip.textContent = v; toast('时间轴名字已保存'); }; return; }
       if(act === 'subtext'){ el.oninput = () => { if(curSub){ curSub.text = el.value; renderSubs(); } }; return; }
       if(act === 'substart'){ el.onchange = () => { if(curSub){ curSub.start = Math.max(0, parseFloat(el.value) || 0); renderSubs(); } }; return; }
       if(act === 'subdur'){ el.onchange = () => { if(curSub){ curSub.dur = Math.max(0.5, parseFloat(el.value) || 0.5); renderSubs(); } }; return; }
+      if(act === 'subfs'){ el.onchange = () => { if(curSub){ curSub.fs = Math.max(8, Math.min(48, parseInt(el.value, 10) || 12)); el.value = curSub.fs; renderSubs(); toast('字幕字号：' + curSub.fs + 'px'); } }; return; }
+      if(act === 'subcolor'){ el.oninput = () => { if(curSub){ curSub.color = el.value; renderSubs(); } }; return; }
       if(act === 'subadd'){ el.onclick = () => { if(addSub()) renderFace(); }; return; }
       if(act === 'subdel'){ el.onclick = () => { if(tkLocked('sub')) return toast(tkLockName('sub')); if(!curSub) return; S.subs = S.subs.filter(x => x !== curSub); curSub = null; layout(); if(face === 'subs') showFace(S.subs.some(x => x.sel) ? 'subs' : 'props'); toast('已删除该字幕' + (S.subs.length ? '' : ' · 字幕轨已空，自动隐藏')); }; return; }
     });
@@ -232,6 +244,7 @@
     if(name === 'vol') curAud.vol = v / 100;
     if(name === 'fi') curAud.fi = v;
     if(name === 'fo') curAud.fo = v;
+    if(typeof updateToolStates === 'function') updateToolStates(); // T2：音量拖到0时顶行静音钮同步点亮
   }
   function applyDur(c, nd){
     nd = Math.max(1, Math.min(600, nd));
@@ -398,6 +411,14 @@
     }
     S.auds.forEach(x => x.sel = (x.id === id)); drawWave();
     const a = S.auds.find(x => x.id === id) || null; curAud = a;
+    if(a){ // T2：选音频与视频/字幕互斥；清掉它们的选中高亮并切音频参数面
+      S.clips.concat(S.clips2).forEach(c => { c.sel = false; });
+      S.subs.forEach(s => { s.sel = false; });
+      curClip = null; curSub = null;
+    }
+    if(typeof renderClips === 'function') renderClips();
+    if(typeof renderSubs === 'function') renderSubs();
+    if(typeof updateToolStates === 'function') updateToolStates();
     if(a) showFace('audio');
   }
 
@@ -594,6 +615,7 @@
     onAudSelect: selectAudById,
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
+    refreshFace: () => { if(face !== 'script') renderFace(); }, // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显
     fitRows: fitRows,
     deleteSelected: deleteSelected, // T1②/T2：统一删除入口（主轨波纹 / 音频 / 字幕）
     // D1：轨道头状态变化后，若当前面依赖的选中对象已被清掉，则退回时间轴属性面

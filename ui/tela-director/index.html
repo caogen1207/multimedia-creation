@@ -102,12 +102,26 @@
               <button type="button" class="tb-ic" id="btnAudHead" title="音频轨：音频直接跟素材走">&#9834;</button>
               <button type="button" class="tb-ic" id="tkSub" title="字幕轨：点小块在提示词窗弹出字幕面；高度不够自动折叠">&#25991;</button>
             </span>
-            <span class="tb-group">
+            <span class="tb-group" id="grpVideo">
               <button type="button" class="tb-ic" id="toolVer" title="文件夹：选择当前段已生成的版本（或点片段上的 V）">&#128193;</button>
               <button type="button" class="tb-ic" id="toolDup" title="复制：复制当前段的素材和提示词，加到当前段后（Ctrl+D）">&#11041;</button>
               <button type="button" class="tb-ic" id="toolAdd" title="加号：在当前段后添加一段">&#65291;</button>
               <button type="button" class="tb-ic" id="toolDel" title="垃圾桶：删除当前段（Del）">&#128465;</button>
               <button type="button" class="tb-ic" id="toolAud" title="音符：在播放头位置添加音频素材（可多段，音频跟素材走）">&#127925;</button>
+            </span>
+            <!-- T2：按选中类型换组的图标组——选音频出音频组，选字幕出文字组，选视频/无选中用上面的视频通用组 -->
+            <span class="tb-group grp-off" id="grpAudio">
+              <button type="button" class="tb-ic" id="taEdit" title="音频参数：名字 / 音量 / 淡入淡出 / 起始 / 时长（打开右侧音频面）">&#127899;</button>
+              <button type="button" class="tb-ic" id="taMute" title="静音选中音频：音量设 0，再点恢复（真实改音量）">&#128263;</button>
+              <button type="button" class="tb-ic" id="taDup" title="复制选中音频到其后（+1 段）">&#11041;</button>
+              <button type="button" class="tb-ic" id="taDel" title="删除选中音频段（Del）">&#128465;</button>
+            </span>
+            <span class="tb-group grp-off" id="grpText">
+              <button type="button" class="tb-ic" id="tsEdit" title="编辑选中字幕文本：聚焦右侧文本输入">&#9998;</button>
+              <button type="button" class="tb-ic" id="tsSmaller" title="选中字幕字号减小 1px（最小 8px）">A-</button>
+              <button type="button" class="tb-ic" id="tsBigger" title="选中字幕字号增大 1px（最大 48px）">A+</button>
+              <button type="button" class="tb-ic" id="tsDup" title="复制选中字幕句到其后（+1 句）">&#11041;</button>
+              <button type="button" class="tb-ic" id="tsDel" title="删除选中字幕句（Del）">&#128465;</button>
             </span>
             <span style="flex:1"></span>
             <!-- v3批次B：胶囊并入右组贴近缩放%（lead 验收项）；段数/净时长合并、帧时间标签压缩；胶囊+信息 = tl-prio 窄窗先让位进 ≫ -->

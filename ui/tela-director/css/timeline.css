@@ -12,6 +12,7 @@
 .pass-toggle button.on{background:#2a2a32; color:var(--txt);}
 .tl-info{color:var(--dim); font-size:12px; white-space:nowrap;}
 .tl-info b{color:var(--txt); font-weight:600;}
+.tb-group.grp-off{display:none!important} /* T2：按选中类型换组时隐藏不适用图标组（压过 fitRows 的内联 display 探测） */
 
 /* ---- 参数行（v3：装进「⋮」参数面板，不再常驻窗口） ---- */
 .tl-b{ display:flex; align-items:center; gap:8px; padding:2px 0; color:var(--dim); font-size:12px;

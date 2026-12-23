@@ -130,13 +130,28 @@ function renderTrackClips(v, list, numBase, tkKey){
   updateToolStates();
 }
 
-/* P7/P22：工具条可用态随选中变化——不适用的按钮置灰留位、不消失（剪映式），tooltip 已有 title 悬停即显 */
+/* P7/P22 + T2：工具条可用态随选中变化；顶行图标组按选中类型换脸（视频/通用 ↔ 音频 ↔ 字幕） */
+function selectedAudioItem(){ return S.auds.find(a => a.sel && !tkHidden('aud')) || null; }
+function selectedSubItem(){ return S.subs.find(s => s.sel && !tkHidden('sub')) || null; }
 function updateToolStates(){
   const has = !!selectedClip();
   ['toolVer', 'toolDup', 'toolDel'].forEach(id => {
     const b = $(id);
     if(b) b.classList.toggle('off', !has);
   });
+  const a = has ? null : selectedAudioItem();
+  const s = (has || a) ? null : selectedSubItem();
+  const mode = a ? 'audio' : s ? 'sub' : 'video';
+  const gV = $('grpVideo'), gA = $('grpAudio'), gT = $('grpText');
+  // T2：用 .grp-off（display:none!important）而不是 inline style——fitRows 的收纳探测会把 inline display 重置为空
+  if(gV) gV.classList.toggle('grp-off', mode !== 'video');
+  if(gA) gA.classList.toggle('grp-off', mode !== 'audio');
+  if(gT) gT.classList.toggle('grp-off', mode !== 'sub');
+  if(a){
+    const mb = $('taMute');
+    if(mb){ const muted = (a.vol == null ? 1 : a.vol) <= 0.0001; mb.classList.toggle('on', muted); mb.title = muted ? '取消静音（恢复上次音量）' : '静音选中音频：音量设 0，再点恢复'; }
+  }
+  if(window.ClipKit && typeof window.ClipKit.fitRows === 'function') window.ClipKit.fitRows();
 }
 
 /* ---------- 音频波形轨 ---------- */
@@ -235,11 +250,15 @@ function renderSubs(){
     d.style.left = (s.start * S.zoom) + 'px';
     d.style.width = Math.max(s.dur * S.zoom - 2, 24) + 'px';
     d.textContent = s.text || '（空字幕）';
+    if(s.fs) d.style.fontSize = Math.max(8, Math.min(48, +s.fs)) + 'px'; // T2：字幕字号真实参与时间轴小块渲染
+    if(s.color) d.style.color = s.color;
     d.dataset.id = s.id;
     d.onclick = e => {
       e.stopPropagation();
       if(tkLocked('sub')){ toast(tkLockName('sub')); return; }
+      S.clips.forEach(x => x.sel = false); S.clips2.forEach(x => x.sel = false); S.auds.forEach(x => x.sel = false); // T2：三类互斥选中
       S.subs.forEach(x => x.sel = (x === s));
+      renderClips(); drawWave();
       renderSubs();
       if(window.ClipKit) window.ClipKit.onSubSelect(s);
     };
@@ -279,7 +298,9 @@ function selectClip(id){
   if(tkHidden(key)) return; // 隐藏轨不可选（眼睛恢复后可选）
   if(target.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } // D2②：停用片段不参与选择/运行
   [S.clips, S.clips2].forEach(arr => arr.forEach(c => { c.sel = (c === target); }));
+  S.auds.forEach(x => { x.sel = false; }); S.subs.forEach(x => { x.sel = false; }); // T2：选视频时清掉音频/字幕选中（互斥）
   renderClips();
+  drawWave(); renderSubs();
   updateInfo();
   if(window.ClipKit) window.ClipKit.onSelect(target); // P21：选片段 → 提示词窗原位换脸（画面/音频面），不开新窗
 }
@@ -480,6 +501,56 @@ $('toolAud').onclick = () => {
   toast('已在播放头处添加音频（音频跟素材走）');
 };
 $('btnAudHead').onclick = () => toast('音频轨：音频会直接跟素材走');
+
+/* ---------- T2：选中音频 / 字幕后的顶行图标组（真实动作，不是装饰） ---------- */
+function refreshClipFace(){ if(window.ClipKit && typeof window.ClipKit.refreshFace === 'function') window.ClipKit.refreshFace(); }
+if($('taEdit')) $('taEdit').onclick = () => { const a = selectedAudioItem(); if(!a) return toast('未选中音频'); if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id); toast('已打开音频参数面：名字 / 音量 / 淡入淡出 / 起始 / 时长'); };
+if($('taMute')) $('taMute').onclick = () => {
+  if(tkLocked('aud')) return toast(tkLockName('aud'));
+  const a = selectedAudioItem(); if(!a) return toast('未选中音频');
+  const cur = (a.vol == null ? 1 : a.vol);
+  if(cur > 0.0001){ a._prevVol = cur; a.vol = 0; toast('已静音选中音频（音量 0%，再点「取消静音」恢复）'); }
+  else { a.vol = (a._prevVol == null || a._prevVol <= 0) ? 1 : a._prevVol; toast('已取消静音（音量 ' + Math.round(a.vol * 100) + '%）'); }
+  refreshClipFace(); updateToolStates();
+};
+if($('taDup')) $('taDup').onclick = () => {
+  if(tkLocked('aud')) return toast(tkLockName('aud'));
+  const a = selectedAudioItem(); if(!a) return toast('未选中音频');
+  S.auds.forEach(x => { x.sel = false; });
+  const cp = Object.assign({}, a, { id: uid(), start: Math.round((a.start + a.dur) * 100) / 100, sel: true });
+  S.auds.push(cp);
+  if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(cp.id);
+  layout();
+  toast('已复制音频段到其后（' + fmtDur(cp.start) + ' 起）');
+};
+if($('taDel')) $('taDel').onclick = () => { if(window.ClipKit && window.ClipKit.deleteSelected) window.ClipKit.deleteSelected(); };
+if($('tsEdit')) $('tsEdit').onclick = () => {
+  if(tkLocked('sub')) return toast(tkLockName('sub'));
+  const s = selectedSubItem(); if(!s) return toast('未选中字幕');
+  if(window.ClipKit && window.ClipKit.onSubSelect) window.ClipKit.onSubSelect(s);
+  const ta = document.querySelector('#paramFace [data-act="subtext"]');
+  if(ta){ ta.focus(); if(ta.select) ta.select(); toast('已聚焦字幕文本，直接修改即生效'); }
+};
+function stepSubFont(delta){
+  if(tkLocked('sub')) return toast(tkLockName('sub'));
+  const s = selectedSubItem(); if(!s) return toast('未选中字幕');
+  s.fs = Math.max(8, Math.min(48, (Number(s.fs) || 12) + delta));
+  renderSubs(); refreshClipFace(); updateToolStates();
+  toast('字幕字号：' + s.fs + 'px（时间轴小块同步）');
+}
+if($('tsSmaller')) $('tsSmaller').onclick = () => stepSubFont(-1);
+if($('tsBigger')) $('tsBigger').onclick = () => stepSubFont(1);
+if($('tsDup')) $('tsDup').onclick = () => {
+  if(tkLocked('sub')) return toast(tkLockName('sub'));
+  const s = selectedSubItem(); if(!s) return toast('未选中字幕');
+  S.subs.forEach(x => { x.sel = false; });
+  const cp = Object.assign({}, s, { id: uid(), start: Math.round((s.start + s.dur) * 100) / 100, sel: true });
+  S.subs.push(cp);
+  if(window.ClipKit && window.ClipKit.onSubSelect) window.ClipKit.onSubSelect(cp);
+  layout();
+  toast('已复制字幕句到其后（' + fmtDur(cp.start) + ' 起）');
+};
+if($('tsDel')) $('tsDel').onclick = () => { if(window.ClipKit && window.ClipKit.deleteSelected) window.ClipKit.deleteSelected(); };
 
 /* v3：顶行「⋮」参数面板开合（原参数条 + 1采2采 + 起播/角色收进面板；点面板外自动关） */
 $('tlMenuBtn').onclick = (e) => { e.stopPropagation(); const m = $('tlMenuPanel'); m.hidden = !m.hidden; };
