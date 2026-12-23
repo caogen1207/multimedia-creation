@@ -13,30 +13,38 @@
   document.head.appendChild(st);
 })();
 
+/* 批次D2-6：「参考图片·本段用」常驻板块退役——参考图的展示/增删/勾选全部迁入「片段」视图（clipRefsHead/clipRefsGrid，
+   选中时间轴片段自动切来时可见）；卡片右键新增「＋ 加为当前片段参考」。S.refs 数据与 Picture 引用语义不变。 */
+function refCardEl(r, idx){
+  const d = document.createElement('div');
+  d.className = 'card' + (r.sel ? ' sel' : '');
+  d.innerHTML = '<img src="' + r.url + '"><span class="num">' + (idx + 1) +
+    '</span><span class="tag">' + esc(r.name) + '</span><span class="del">&#10005;</span>';
+  d.onclick = e => {
+    if(e.target.classList.contains('del')){
+      S.refs = S.refs.filter(x => x !== r);
+    } else {
+      r.sel = !r.sel;
+    }
+    renderRefs(); if(window.TelaStore) TelaStore.markDirty();
+  };
+  return d;
+}
 function renderRefs(){
-  const g = $('refGrid');
+  const head = $('clipRefsHead'), g = $('clipRefsGrid');
+  if(!g || !head) return;
+  const show = (S.src === 'clip');
+  head.hidden = !show; g.hidden = !show;
+  const cnt = $('refUse'); if(cnt) cnt.textContent = S.refs.filter(r => r.sel).length;
+  if(!show) return;
   g.innerHTML = '';
-  S.refs.forEach((r, idx) => {
-    const d = document.createElement('div');
-    d.className = 'card' + (r.sel ? ' sel' : '');
-    d.innerHTML = '<img src="' + r.url + '"><span class="num">' + (idx + 1) +
-      '</span><span class="tag">' + esc(r.name) + '</span><span class="del">&#10005;</span>';
-    d.onclick = e => {
-      if(e.target.classList.contains('del')){
-        S.refs = S.refs.filter(x => x !== r);
-      } else {
-        r.sel = !r.sel;
-      }
-      renderRefs();
-    };
-    g.appendChild(d);
-  });
+  S.refs.forEach((r, idx) => g.appendChild(refCardEl(r, idx)));
   const add = document.createElement('div');
   add.className = 'addcard';
   add.innerHTML = '<span style="font-size:20px">＋</span><span>添加参考图</span>';
   add.onclick = () => pickFiles('ref');
   g.appendChild(add);
-  $('refUse').textContent = S.refs.filter(r => r.sel).length;
+  applyGridLayout(S.layout);
 }
 
 function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.srcId === a.id || x.url === a.url); } // P1：已排进时间轴的素材标"已添加"（批次B起只作角标，不再是筛选项）
@@ -74,7 +82,7 @@ function sortAssets(arr){
   const dir = S.sortDir === 'asc' ? 1 : -1;
   arr.sort((a, b) => dir * (f(a, b) || String(a.id).localeCompare(String(b.id))));
 }
-const GCELL_STEPS = [90, 120, 160, 210];
+const GCELL_STEPS = [34, 45, 57, 71, 85, 90, 120, 160, 210]; // 批次D1-4：− 向下扩 5 档（34/45/57/71/85），34 为真正下限才禁用
 function applyGridZoom(){ const g = $('allGrid'); if(g) g.style.setProperty('--gcell', (S.gcell || 90) + 'px'); }
 function setGridZoom(v){ S.gcell = v; lsSetK(GCELL_LS, String(v)); applyGridZoom(); if(window.TelaStore) TelaStore.markDirty(); }
 function smartCutName(name, max){
@@ -165,17 +173,26 @@ function renderAll(){
     d.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); openCardMenu(a, e.clientX, e.clientY); };
     g.appendChild(d);
   });
-  updateStat();
+  updateStat(list); // 批次D2-7：把 renderAll 的交集合交给两维文案
+  renderRefs(); // 批次D2-6：片段视图的参考图网格随每次重渲染同步（非片段视图时内部直接隐藏返回）
 }
 
 function updateStat(){
-  const i = S.all.filter(a => a.kind === 'img').length;
-  const v = S.all.filter(a => a.kind === 'vid').length;
-  const u = S.all.filter(a => a.kind === 'aud').length;
-  const used = S.all.filter(isUsedAsset).length;
+  const list = Array.isArray(arguments[0]) ? arguments[0] : S.all;
+  const srcL = (typeof SRC_LABEL !== 'undefined' && SRC_LABEL[S.src]) || '全部';
+  const typeL = (typeof TYPE_LABEL !== 'undefined' && TYPE_LABEL[S.mtype || 'all']) || '全部';
+  const n = list.length;
+  $('mediaCnt').textContent = srcL + '×' + typeL + ' · ' + n + ' 项'; // 批次D1-2「段 x」退役 / D2-7 计数随两维动态
+  const sh = $('allSubhead'); if(sh) sh.textContent = srcL + '素材 · ' + typeL;
+  if(S.mtype && S.mtype !== 'all'){ $('filterStat').textContent = n + ' 项'; return; } // 选定具体类型维：显示该维计数
+  const i = list.filter(a => a.kind === 'img').length;
+  const v = list.filter(a => a.kind === 'vid').length;
+  const u = list.filter(a => a.kind === 'aud').length;
+  const used = list.filter(isUsedAsset).length;
   $('filterStat').textContent = '图 ' + i + ' · 视频 ' + v + ' · 音频 ' + u + ' · 已用 ' + used;
-  $('mediaCnt').textContent = '段 ' + (S.clips.length + S.clips2.length);
 }
+const SRC_LABEL = { all: '全部', clip: '片段', fav: '收藏' };
+const TYPE_LABEL = { all: '全部', img: '图片', vid: '视频', mus: '音乐', voi: '语音', char: '角色', scene: '场景', prop: '道具', comp: '构图' };
 
 /* —— 顶行：来源/语境维（全部/片段/收藏 是筛选位，再点已选 = 回到全部；导入是动作位不落筛选态） —— */
 document.querySelectorAll('#mTabs .mt[data-src]').forEach(b => {
@@ -214,6 +231,34 @@ $('mediaSearch').oninput = e => { S.q = e.target.value; renderAll(); };
   applyGridZoom(); paintZoom();
 })();
 
+/* —— 批次D1-5：布局三选（竖向 3:4 · 横向 16:9 · 方图 1:1）——localStorage qstudio.tela.layout + M2 快照 ui.layout 持久（同缩放待遇） —— */
+const LAYOUT_LS = 'qstudio.tela.layout';
+const LAYOUT_AR = { tall: '3/4', wide: '16/9', square: '1/1' };
+const LAYOUT_LABEL = { tall: '竖向 3:4', wide: '横向 16:9', square: '方图 1:1' };
+function applyGridLayout(k){
+  if(!LAYOUT_AR[k]) k = 'tall';
+  S.layout = k;
+  ['allGrid', 'clipRefsGrid'].forEach(id => { const g = $(id); if(g) g.style.setProperty('--cardAR', LAYOUT_AR[k]); });
+}
+let layoutMenu = null;
+function closeLayoutMenu(){ if(layoutMenu){ layoutMenu.remove(); layoutMenu = null; } }
+function openLayoutMenu(btn){
+  if(layoutMenu){ closeLayoutMenu(); return; }
+  closeCardMenu(); closeImportMenu();
+  const r = btn.getBoundingClientRect();
+  layoutMenu = document.createElement('div');
+  layoutMenu.className = 'm-import-menu';
+  layoutMenu.style.left = Math.max(8, Math.min(r.left - 40, window.innerWidth - 190)) + 'px';
+  layoutMenu.style.top = (r.bottom + 6) + 'px';
+  layoutMenu.innerHTML = '<div class="mi-head">缩略图布局</div>' + ['tall', 'wide', 'square'].map(k =>
+    '<button type="button" data-lay="' + k + '"' + (S.layout === k ? ' class="on"' : '') + '>' + LAYOUT_LABEL[k] + (S.layout === k ? ' ✓' : '') + '</button>').join('');
+  layoutMenu.querySelectorAll('[data-lay]').forEach(b => { b.onclick = () => { closeLayoutMenu(); applyGridLayout(b.dataset.lay); lsSetK(LAYOUT_LS, S.layout); if(window.TelaStore) TelaStore.markDirty(); toast('缩略图布局：' + LAYOUT_LABEL[S.layout]); }; });
+  document.body.appendChild(layoutMenu);
+  setTimeout(() => { document.addEventListener('click', onDocCloseLayout, { once: true }); }, 0);
+}
+function onDocCloseLayout(e){ if(layoutMenu && layoutMenu.contains(e.target)) return; closeLayoutMenu(); }
+(function initLayout(){ S.layout = lsGetK(LAYOUT_LS) || 'tall'; applyGridLayout(S.layout); const b = $('gridLayout'); if(b) b.onclick = () => openLayoutMenu(b); })();
+
 /* —— 批次C：素材卡右键菜单（收藏/取消收藏 · 预览 · 移除）—— 样式复用 .m-import-menu —— */
 let cardMenu = null;
 function closeCardMenu(){ if(cardMenu){ cardMenu.remove(); cardMenu = null; } }
@@ -223,9 +268,19 @@ function openCardMenu(a, x, y){
   cardMenu = document.createElement('div');
   cardMenu.className = 'm-import-menu';
   cardMenu.innerHTML = '<div class="mi-head">素材</div><button type="button" data-cm="fav"><span class="ci">' + (fav ? '★' : '☆') + '</span><span class="ct">' + (fav ? '取消收藏' : '收藏') + '</span></button>'
+    + '<button type="button" data-cm="ref"><span class="ci">＋</span><span class="ct">加为当前片段参考</span></button>'
     + '<button type="button" data-cm="preview"><span class="ci">▶</span><span class="ct">预览到大监视器</span></button>'
     + '<button type="button" data-cm="del"><span class="ci">✕</span><span class="ct">移除</span></button>';
   cardMenu.querySelector('[data-cm="fav"]').onclick = () => { closeCardMenu(); toggleFav(a); };
+  cardMenu.querySelector('[data-cm="ref"]').onclick = () => {
+    closeCardMenu();
+    if(S.refs.length >= 9){ toast('参考图已达 9 张上限'); return; }
+    if(S.refs.some(r => r.url === a.url)){ toast('该素材已在参考图组'); return; }
+    S.refs.push({ id: uid(), url: a.url, name: a.name, sel: true });
+    if(window.TelaStore) TelaStore.markDirty();
+    renderRefs();
+    toast('已加入片段参考：第 ' + S.refs.length + ' 张（切「片段」视图可管理，参与 Picture 引用组）');
+  };
   cardMenu.querySelector('[data-cm="preview"]').onclick = () => { closeCardMenu(); previewAsset(a); };
   cardMenu.querySelector('[data-cm="del"]').onclick = () => { closeCardMenu(); window.mediaDeleteAsset(a); renderAll(); toast('已从媒体架移除：' + a.name); };
   document.body.appendChild(cardMenu);
@@ -239,8 +294,17 @@ function onDocCloseCard(e){ if(cardMenu && cardMenu.contains(e.target)) return; 
 /* —— 片段视图联动：选中态指纹轮询（不碰 clipkit 在途代码），选中变 → 重渲染 —— */
 let lastSelFp = '';
 setInterval(() => {
-  const fp = S.clips.concat(S.clips2, S.auds).filter(x => x.sel).map(x => x.id).join(',') + '|' + S.clips.length + '/' + S.clips2.length + '/' + S.auds.length;
-  if(fp !== lastSelFp){ lastSelFp = fp; renderAll(); }
+  const selArr = S.clips.concat(S.clips2, S.auds).filter(x => x.sel);
+  const fp = selArr.map(x => x.id).join(',') + '|' + S.clips.length + '/' + S.clips2.length + '/' + S.auds.length;
+  if(lastSelFp === ''){ lastSelFp = fp; renderAll(); return; } // 首轮只记录基线：showcase 自动选中首片段不算「用户选片段」，开页仍落「全部」视图（M1 语义）
+  if(fp !== lastSelFp){
+    lastSelFp = fp;
+    // 批次D2-6a：时间轴选中片段 → 媒体架自动切「片段」视图（全取消自动回「全部」；顶行钮手动切换不受影响）
+    if(selArr.length && S.src !== 'clip') S.src = 'clip';
+    else if(!selArr.length && S.src === 'clip') S.src = 'all';
+    document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
+    renderAll();
+  }
 }, 600);
 
 /* —— 导入（顶行动作位）：导入文件（单/多个）或导入整目录 —— */

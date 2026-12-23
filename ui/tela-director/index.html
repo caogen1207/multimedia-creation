@@ -39,9 +39,10 @@
             <button type="button" class="mt" data-src="clip" title="片段：点选时间轴上的片段后，这里显示它引用的全部素材"><span class="mi">&#9699;</span><span>片段</span></button>
             <button type="button" class="mt" data-src="fav" title="收藏：被收藏的素材（localStorage 持久）"><span class="mi">&#9733;</span><span>收藏</span></button>
             <button type="button" class="mt" id="mImport" data-src="import" title="导入：本地整个目录 或 单/多个文件 进架"><span class="mi">&#11015;</span><span>导入</span></button>
-            <span class="tb-cnt" id="mediaCnt">段 0</span>
+            <span class="tb-cnt" id="mediaCnt" title="来源维 × 类型维 实时计数">—</span>
           </div>
-          <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="检索层：按名字过滤"><span class="m-tools"><select id="matSort" title="排序键"><option value="created">创建时间</option><option value="imported">导入时间</option><option value="name">名称</option><option value="type">文件类型</option><option value="dur">时长</option></select><button type="button" class="tb-ic" id="matSortDir" title="升降序">&#8595;</button><span class="m-sep"></span><button type="button" class="tb-ic" id="gridZoomOut" title="缩小素材卡">&#8722;</button><button type="button" class="tb-ic" id="gridZoomIn" title="放大素材卡">&#65291;</button></span></div>
+          <!-- 批次D1：剪映式搜索框（深色圆角+放大镜图标）；「段 x」计数退役为两维动态计数（mediaCnt）；缩放 − 向下扩 5 档；＋ 后布局三选（竖 3:4 / 横 16:9 / 方 1:1，持久化同缩放待遇） -->
+          <div class="m-search"><span class="sbox"><input id="mediaSearch" type="search" placeholder="搜索素材名…" title="检索层：按名字实时过滤"></span><span class="m-tools"><select id="matSort" title="排序键"><option value="created">创建时间</option><option value="imported">导入时间</option><option value="name">名称</option><option value="type">文件类型</option><option value="dur">时长</option></select><button type="button" class="tb-ic" id="matSortDir" title="升降序">&#8595;</button><span class="m-sep"></span><button type="button" class="tb-ic" id="gridZoomOut" title="缩小素材卡（比 90px 还低 5 档）">&#8722;</button><button type="button" class="tb-ic" id="gridZoomIn" title="放大素材卡">&#65291;</button><button type="button" class="tb-ic" id="gridLayout" title="缩略图布局：竖向 3:4 · 横向 16:9 · 方图 1:1（刷新保持）">&#9625;</button></span></div>
           <div class="m-body">
             <!-- 批次B：左侧竖向列 = 类型维（再点已选=回全部），与顶行来源维求交；「已用」不再是筛选项、只作卡片角标 -->
             <div class="m-funnel" id="mFunnel" title="类型维：图片/视频按媒体类型；音乐/语音按推导；角色/场景/道具/构图按生成语境的分镜类型（JSON sidecar）">
@@ -56,9 +57,10 @@
               <button type="button" data-m="comp">构图</button>
             </div>
             <div class="mediascroll">
-              <div class="subhead"><span>参考图片 · 本段用 <b id="refUse">0</b></span><span>最多 9 张</span></div>
-              <div class="grid" id="refGrid"></div>
-              <div class="subhead" style="margin-top:12px;"><span>全部素材</span><span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span></div>
+              <!-- 批次D2：「参考图片·本段用」常驻板块退役——交互迁入「片段」视图（选中时间轴片段自动切来）与卡片右键「加为当前片段参考」，功能不减 -->
+              <div class="subhead" id="clipRefsHead" hidden><span>片段参考图 · 当前片段引用 <b id="refUse">0</b></span><span>最多 9 张 · 参与 Picture 引用组</span></div>
+              <div class="grid" id="clipRefsGrid" hidden></div>
+              <div class="subhead" style="margin-top:12px;"><span id="allSubhead">全部素材</span><span class="stat" id="filterStat">图 0 · 视频 0 · 音频 0</span></div>
               <div class="grid" id="allGrid"></div>
             </div>
           </div>

@@ -85,7 +85,7 @@
       removedMaterialIds: removed,
       favs: (S.favs && Array.from(S.favs)) || [],
       imported: ((S.all || []).filter((a) => a.importedAt).map((a) => ({ id: a.id, name: a.name, kind: a.kind, subtype: a.subtype, size: a.size || 0, importedAt: a.importedAt }))),
-      ui: { panelLayout: lsGet(PANEL_LS), tlName: lsGet(TL_NAME_KEY), gcell: lsGet('qstudio.tela.gcell'), sort: lsGet('qstudio.tela.sort'), sortDir: lsGet('qstudio.tela.sortDir') },
+      ui: { panelLayout: lsGet(PANEL_LS), tlName: lsGet(TL_NAME_KEY), gcell: lsGet('qstudio.tela.gcell'), sort: lsGet('qstudio.tela.sort'), sortDir: lsGet('qstudio.tela.sortDir'), layout: lsGet('qstudio.tela.layout') }, // 批次D1：缩略图布局三选持久
     };
     return { schema: 1, materialRoot: materialRoot(), state: st };
   }
@@ -141,6 +141,7 @@
       if (typeof st.ui.gcell === 'string') lsSet('qstudio.tela.gcell', st.ui.gcell);
       if (typeof st.ui.sort === 'string') lsSet('qstudio.tela.sort', st.ui.sort);
       if (typeof st.ui.sortDir === 'string') lsSet('qstudio.tela.sortDir', st.ui.sortDir);
+      if (typeof st.ui.layout === 'string') lsSet('qstudio.tela.layout', st.ui.layout); // 批次D1：media.js 在脚本期读该键应用 --cardAR
       if (typeof st.ui.panelLayout === 'string' && st.ui.panelLayout !== before && window.PaneWins && typeof window.PaneWins.applyState === 'function') {
         try { window.PaneWins.applyState(JSON.parse(st.ui.panelLayout)); } catch { }
       }
