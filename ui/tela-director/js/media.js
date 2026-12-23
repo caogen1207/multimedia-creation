@@ -55,6 +55,36 @@ function toggleFav(a){
 window.toggleFav = toggleFav; // 批次C 右键菜单将调用
 S.favs = loadFavs();
 
+/* —— 批次C：排序（5键×升降）+ 卡片缩放档位 + 时长徽章格式化 + 智能名称截断（保 头+…+尾+后缀） —— */
+const SORT_LS = 'qstudio.tela.sort', SORTD_LS = 'qstudio.tela.sortDir', GCELL_LS = 'qstudio.tela.gcell';
+function lsGetK(k){ try { return localStorage.getItem(k); } catch { return null; } }
+function lsSetK(k, v){ try { localStorage.setItem(k, v); } catch { } }
+function assetTs(a){ if(a._tsCached !== undefined) return a._tsCached; const raw = a.mtime || a.generatedAt || a.importedAt || null; let t = raw ? Date.parse(String(raw)) : NaN; if(!Number.isFinite(t)) t = 0; a._tsCached = t; return t; }
+function extOf(n){ const m = String(n || '').match(/[^.]+$/); return m ? m[0].toLowerCase() : ''; }
+const SORTERS = {
+  created: (a, b) => assetTs(a) - assetTs(b),
+  imported: (a, b) => ((a.importedAt ? Date.parse(a.importedAt) || 0 : 0) - (b.importedAt ? Date.parse(b.importedAt) || 0 : 0)) || (assetTs(a) - assetTs(b)),
+  name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh'),
+  type: (a, b) => String(a.kind).localeCompare(String(b.kind)) || extOf(a.name).localeCompare(extOf(b.name)) || String(a.name || '').localeCompare(String(b.name || ''), 'zh'),
+  dur: (a, b) => (Number.isFinite(a.dur) ? a.dur : 0) - (Number.isFinite(b.dur) ? b.dur : 0),
+};
+function sortAssets(arr){
+  const f = SORTERS[S.sort] || SORTERS.created;
+  const dir = S.sortDir === 'asc' ? 1 : -1;
+  arr.sort((a, b) => dir * (f(a, b) || String(a.id).localeCompare(String(b.id))));
+}
+const GCELL_STEPS = [90, 120, 160, 210];
+function applyGridZoom(){ const g = $('allGrid'); if(g) g.style.setProperty('--gcell', (S.gcell || 90) + 'px'); }
+function setGridZoom(v){ S.gcell = v; lsSetK(GCELL_LS, String(v)); applyGridZoom(); if(window.TelaStore) TelaStore.markDirty(); }
+function smartCutName(name, max){
+  name = String(name || ''); const m = name.match(/\.[^.]{1,6}$/); const ext = m ? m[0] : ''; const stem = name.slice(0, name.length - ext.length);
+  if(name.length <= max) return name;
+  const budget = Math.max(8, max - ext.length - 1);
+  const tailN = Math.min(5, Math.max(2, Math.floor(budget * 0.35))); const headN = budget - tailN;
+  return stem.slice(0, headN) + '…' + stem.slice(stem.length - tailN) + ext;
+}
+function fmtDur(v){ if(!Number.isFinite(v) || v <= 0) return ''; const s = Math.round(v); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+
 /* —— 片段视图：当前选中片段（轨道段/音频段）引用的素材集合 —— */
 function selectedRefIds(){
   const ids = new Set(), urls = new Set();
@@ -91,6 +121,7 @@ function renderAll(){
     if(q && String(a.name || '').toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
+  sortAssets(list); // 批次C：5 键 × 升降序
   if(!list.length){
     const tip = document.createElement('div');
     tip.style.cssText = 'grid-column:1/-1;color:var(--dim2);font-size:12px;padding:8px 2px';
@@ -106,7 +137,7 @@ function renderAll(){
     if(a.kind === 'vid') inner = '<video src="' + esc(a.url) + '" muted preload="metadata" playsinline></video>';
     else if(a.kind === 'aud') inner = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)">&#127925;</div>';
     else inner = '<img src="' + esc(a.url) + '" loading="lazy" decoding="async" alt="' + esc(a.name || '') + '">';
-    d.innerHTML = inner + (isFav(a) ? '<span class="favmark">★</span>' : '') + '<span class="tag">' + esc(a.name) + '</span><span class="added">已添加</span><span class="del">&#10005;</span>';
+    d.innerHTML = inner + (isFav(a) ? '<span class="favmark">★</span>' : '') + '<span class="tag" title="' + esc(a.name) + '">' + esc(smartCutName(a.name, 26)) + '</span>' + (a.kind !== 'img' && Number.isFinite(a.dur) ? '<span class="mdur">' + fmtDur(a.dur) + '</span>' : '') + '<span class="added">已添加</span><span class="del">&#10005;</span>';
     d.draggable = true;
     d.ondragstart = e => {
       e.dataTransfer.setData('application/x-tela-asset', JSON.stringify({ id: a.id, kind: a.kind, name: a.name, url: a.url, dur: a.dur, rel: a.rel, subtype: a.subtype }));
@@ -115,17 +146,22 @@ function renderAll(){
     if(a.kind === 'vid'){
       const vd = d.querySelector('video');
       if(vd) vd.addEventListener('loadedmetadata', () => {
-        if(!Number.isFinite(a.dur) && Number.isFinite(vd.duration) && vd.duration > 0){ a.dur = Math.round(vd.duration * 1000) / 1000; }
+        if(!Number.isFinite(a.dur) && Number.isFinite(vd.duration) && vd.duration > 0){
+          a.dur = Math.round(vd.duration * 1000) / 1000;
+          const bd = d.querySelector('.mdur'); const dt = fmtDur(a.dur);
+          if(!bd && dt){ const sp = document.createElement('span'); sp.className = 'mdur'; sp.textContent = dt; d.appendChild(sp); } else if(bd) bd.textContent = dt;
+        }
       }, { once: true });
     }
     d.onclick = e => {
       if(e.target.classList.contains('del')){
-        S.all = S.all.filter(x => x !== a);
+        window.mediaDeleteAsset(a);
       } else {
         previewAsset(a);
       }
       renderAll();
     };
+    d.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); openCardMenu(a, e.clientX, e.clientY); };
     g.appendChild(d);
   });
   updateStat();
@@ -160,6 +196,44 @@ document.querySelectorAll('#mFunnel button[data-m]').forEach(b => {
   };
 });
 $('mediaSearch').oninput = e => { S.q = e.target.value; renderAll(); };
+
+/* —— 批次C：排序下拉 + 升降钮 + 卡片缩放 −/＋（localStorage + M2 快照 ui 持久） —— */
+(function initSortZoom(){
+  const sel = $('matSort'), dirBtn = $('matSortDir');
+  S.sort = lsGetK(SORT_LS) || 'created'; S.sortDir = lsGetK(SORTD_LS) || 'desc'; S.gcell = parseInt(lsGetK(GCELL_LS), 10) || 90;
+  if(!GCELL_STEPS.includes(S.gcell)) S.gcell = 90;
+  if(sel){ sel.value = S.sort; sel.onchange = () => { S.sort = sel.value; lsSetK(SORT_LS, S.sort); renderAll(); if(window.TelaStore) TelaStore.markDirty(); }; }
+  const paintDir = () => { if(dirBtn){ dirBtn.innerHTML = S.sortDir === 'asc' ? '&#8593;' : '&#8595;'; dirBtn.title = S.sortDir === 'asc' ? '当前升序 · 点击变降序' : '当前降序 · 点击变升序'; } };
+  if(dirBtn){ dirBtn.onclick = () => { S.sortDir = S.sortDir === 'asc' ? 'desc' : 'asc'; lsSetK(SORTD_LS, S.sortDir); paintDir(); renderAll(); if(window.TelaStore) TelaStore.markDirty(); }; }
+  paintDir();
+  const zo = $('gridZoomOut'), zi = $('gridZoomIn');
+  const paintZoom = () => { if(zo) zo.classList.toggle('off', S.gcell <= GCELL_STEPS[0]); if(zi) zi.classList.toggle('off', S.gcell >= GCELL_STEPS[GCELL_STEPS.length - 1]); };
+  if(zo) zo.onclick = () => { const i = GCELL_STEPS.indexOf(S.gcell); if(i > 0) setGridZoom(GCELL_STEPS[i - 1]); paintZoom(); };
+  if(zi) zi.onclick = () => { const i = GCELL_STEPS.indexOf(S.gcell); setGridZoom(GCELL_STEPS[i < 0 ? 1 : Math.min(i + 1, GCELL_STEPS.length - 1)]); paintZoom(); };
+  applyGridZoom(); paintZoom();
+})();
+
+/* —— 批次C：素材卡右键菜单（收藏/取消收藏 · 预览 · 移除）—— 样式复用 .m-import-menu —— */
+let cardMenu = null;
+function closeCardMenu(){ if(cardMenu){ cardMenu.remove(); cardMenu = null; } }
+function openCardMenu(a, x, y){
+  closeCardMenu(); closeImportMenu();
+  const fav = isFav(a);
+  cardMenu = document.createElement('div');
+  cardMenu.className = 'm-import-menu';
+  cardMenu.innerHTML = '<button type="button" data-cm="fav">' + (fav ? '★ 取消收藏' : '☆ 收藏') + '</button>'
+    + '<button type="button" data-cm="preview">▶ 预览到大监视器</button>'
+    + '<button type="button" data-cm="del">✕ 从媒体架移除</button>';
+  cardMenu.querySelector('[data-cm="fav"]').onclick = () => { closeCardMenu(); toggleFav(a); };
+  cardMenu.querySelector('[data-cm="preview"]').onclick = () => { closeCardMenu(); previewAsset(a); };
+  cardMenu.querySelector('[data-cm="del"]').onclick = () => { closeCardMenu(); window.mediaDeleteAsset(a); renderAll(); toast('已从媒体架移除：' + a.name); };
+  document.body.appendChild(cardMenu);
+  const r = cardMenu.getBoundingClientRect();
+  cardMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+  cardMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+  setTimeout(() => { document.addEventListener('click', onDocCloseCard, { once: true }); }, 0);
+}
+function onDocCloseCard(e){ if(cardMenu && cardMenu.contains(e.target)) return; closeCardMenu(); }
 
 /* —— 片段视图联动：选中态指纹轮询（不碰 clipkit 在途代码），选中变 → 重渲染 —— */
 let lastSelFp = '';
@@ -208,7 +282,10 @@ function importKindFromName(name){
 function addImportedFile(f){
   const type = importKindFromName(f.name);
   if(!type) return false;
-  S.all.push({ id: stableImportId(f), url: URL.createObjectURL(f), name: f.name, kind: type.kind, subtype: type.subtype, dur: null, importedAt: new Date().toISOString(), file: f.name });
+  const id = stableImportId(f);
+  if(S.all.some(x => x.id === id)) return false; // 同一文件重复导入去重（稳定 id）
+  S.all.push({ id, url: URL.createObjectURL(f), name: f.name, kind: type.kind, subtype: type.subtype, dur: null, size: f.size, importedAt: new Date().toISOString(), file: f.name });
+  impPut(id, f, { name: f.name, kind: type.kind, subtype: type.subtype, size: f.size, importedAt: new Date().toISOString() }); // IndexedDB 持久 blob（跨会话复活；meta 随 M2 快照 imported 字段）
   return true;
 }
 $('filePick').onchange = e => {
@@ -223,6 +300,7 @@ $('filePick').onchange = e => {
     else skipped++;
   });
   renderRefs(); renderAll();
+  if(target !== 'ref' && window.TelaStore) TelaStore.markDirty();
   toast('已导入 ' + n + ' 个素材' + (skipped ? '（' + skipped + ' 个类型不支持/超出上限）' : ''));
 };
 $('folderPick').onchange = e => {
@@ -230,8 +308,34 @@ $('folderPick').onchange = e => {
   let n = 0, skipped = 0;
   files.forEach(f => { if(addImportedFile(f)) n++; else skipped++; });
   renderAll();
+  if(n && window.TelaStore) TelaStore.markDirty();
   toast('目录导入 ' + n + ' 个素材' + (skipped ? '（滤除 ' + skipped + ' 个非媒体文件）' : ''));
 };
+
+/* —— 批次C：导入素材 IndexedDB 持久化（blob 存浏览器本地，跨会话复活；快照 imported 数组是复活白名单——被移除的导入项不会还魂） —— */
+const IMP_DB = 'qstudio.tela.imports';
+let _impdb = null;
+function impDb(){ if(_impdb !== null) return Promise.resolve(_impdb); return new Promise(res => { try { const rq = indexedDB.open(IMP_DB, 1); rq.onupgradeneeded = () => { if(!rq.result.objectStoreNames.contains('blobs')) rq.result.createObjectStore('blobs'); }; rq.onsuccess = () => { _impdb = rq.result; res(_impdb); }; rq.onerror = () => { _impdb = false; res(false); }; } catch { _impdb = false; res(false); } }); }
+function impPut(id, blob, meta){ impDb().then(db => { if(!db) return; try { const tx = db.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put({ blob, meta }, id); } catch { } }); }
+function impDel(id){ impDb().then(db => { if(!db) return; try { db.transaction('blobs', 'readwrite').objectStore('blobs').delete(id); } catch { } }); }
+async function impGetAll(){ const db = await impDb(); if(!db) return []; return new Promise(res => { try { const tx = db.transaction('blobs', 'readonly'); const store = tx.objectStore('blobs'); const vk = store.getAllKeys(); const vv = store.getAll(); let k = null, v = null, settled = false; const fin = () => { if(settled || k === null || v === null) return; settled = true; res(k.map((kk, i) => ({ id: kk, val: v[i] }))); }; vk.onsuccess = () => { k = vk.result; fin(); }; vv.onsuccess = () => { v = vv.result; fin(); }; tx.onerror = () => { settled = true; res([]); }; tx.onabort = () => { settled = true; res([]); }; } catch { res([]); } }); }
+async function restoreImported(){
+  const list = await impGetAll(); if(!list.length) return 0;
+  const whitelist = Array.isArray(S.importedMeta) ? new Set(S.importedMeta.map(m => m && m.id)) : null; // 快照没有 imported 字段(老档/无档)→全复活；有字段(哪怕空)→按白名单
+  let n = 0;
+  list.forEach(({ id, val }) => {
+    if(!val || !val.blob) return;
+    if(S.all.some(x => x.id === id)) return;
+    if(whitelist && !whitelist.has(id)) { impDel(id); return; }
+    const meta = val.meta || {};
+    S.all.push({ id, name: meta.name || String(id), kind: meta.kind || 'img', subtype: meta.subtype || null, dur: null, size: meta.size || 0, importedAt: meta.importedAt || null, file: meta.name || null, url: URL.createObjectURL(val.blob), persisted: true });
+    n++;
+  });
+  if(n) renderAll();
+  return n;
+}
+window.mediaDeleteAsset = (a) => { S.all = S.all.filter(x => x !== a); if(a.importedAt) impDel(a.id); if(window.TelaStore) TelaStore.markDirty(); }; // 批次C：移除导入项时连 IDB blob 一起删（白名单同步，防复活）
+setTimeout(() => { restoreImported().catch(() => { }); }, 600); // 晚于 init/快照还原(S.all 已就位)、又留出完整的 轮询+防抖 回写窗口——测试卫生友好
 
 function previewAsset(a){
   const st = $('stage');

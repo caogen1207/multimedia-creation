@@ -13,6 +13,7 @@ const S = {
   src: 'all',   // 媒体架来源维（批次B）：all / clip（选中片段引用的素材）/ fav（收藏）
   mtype: 'all', // 媒体架类型维（批次B）：all/img/vid/mus/voi/char/scene/prop/comp —— 与来源维两维求交
   favs: new Set(), // 收藏素材 id 集合（localStorage qstudio.tela.favs 持久 + M2 快照）
+  sort: 'created', sortDir: 'desc', gcell: 90, // 媒体架批次C：排序键 created/imported/name/type/dur、升降序、卡片基准宽 px（localStorage 持久，见 media.js）
   zoom: 18,    // 像素/秒
   playT: 0,
   playing: false,

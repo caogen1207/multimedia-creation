@@ -41,7 +41,7 @@
             <button type="button" class="mt" id="mImport" data-src="import" title="导入：本地整个目录 或 单/多个文件 进架"><span class="mi">&#11015;</span><span>导入</span></button>
             <span class="tb-cnt" id="mediaCnt">段 0</span>
           </div>
-          <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="检索层：按名字过滤"></div>
+          <div class="m-search"><input id="mediaSearch" type="search" placeholder="搜索素材名…（实时过滤）" title="检索层：按名字过滤"><span class="m-tools"><select id="matSort" title="排序键"><option value="created">创建时间</option><option value="imported">导入时间</option><option value="name">名称</option><option value="type">文件类型</option><option value="dur">时长</option></select><button type="button" class="tb-ic" id="matSortDir" title="升降序">&#8595;</button><span class="m-sep"></span><button type="button" class="tb-ic" id="gridZoomOut" title="缩小素材卡">&#8722;</button><button type="button" class="tb-ic" id="gridZoomIn" title="放大素材卡">&#65291;</button></span></div>
           <div class="m-body">
             <!-- 批次B：左侧竖向列 = 类型维（再点已选=回全部），与顶行来源维求交；「已用」不再是筛选项、只作卡片角标 -->
             <div class="m-funnel" id="mFunnel" title="类型维：图片/视频按媒体类型；音乐/语音按推导；角色/场景/道具/构图按生成语境的分镜类型（JSON sidecar）">

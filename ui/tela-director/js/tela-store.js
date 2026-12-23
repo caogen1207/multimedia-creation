@@ -84,7 +84,8 @@
       tags: { used: tags, cat: (typeof tagCat !== 'undefined' ? tagCat : 'all') },
       removedMaterialIds: removed,
       favs: (S.favs && Array.from(S.favs)) || [],
-      ui: { panelLayout: lsGet(PANEL_LS), tlName: lsGet(TL_NAME_KEY) },
+      imported: ((S.all || []).filter((a) => a.importedAt).map((a) => ({ id: a.id, name: a.name, kind: a.kind, subtype: a.subtype, size: a.size || 0, importedAt: a.importedAt }))),
+      ui: { panelLayout: lsGet(PANEL_LS), tlName: lsGet(TL_NAME_KEY), gcell: lsGet('qstudio.tela.gcell'), sort: lsGet('qstudio.tela.sort'), sortDir: lsGet('qstudio.tela.sortDir') },
     };
     return { schema: 1, materialRoot: materialRoot(), state: st };
   }
@@ -125,6 +126,7 @@
     if (typeof tagCat !== 'undefined') { try { tagCat = (st.tags && typeof st.tags.cat === 'string') ? st.tags.cat : 'all'; } catch { } }
     S.scriptText = typeof st.scriptText === 'string' ? st.scriptText : '';
     S.favs = new Set(Array.isArray(st.favs) ? st.favs : []);
+    S.importedMeta = Array.isArray(st.imported) ? st.imported : [];
     S._copy = null;
     // 旧 id 之上抬高 uid 计数，防新片段/字幕/标记撞 id
     let maxId = 0;
@@ -136,6 +138,9 @@
       const before = lsGet(PANEL_LS);
       if (typeof st.ui.panelLayout === 'string') lsSet(PANEL_LS, st.ui.panelLayout);
       if (typeof st.ui.tlName === 'string') lsSet(TL_NAME_KEY, st.ui.tlName);
+      if (typeof st.ui.gcell === 'string') lsSet('qstudio.tela.gcell', st.ui.gcell);
+      if (typeof st.ui.sort === 'string') lsSet('qstudio.tela.sort', st.ui.sort);
+      if (typeof st.ui.sortDir === 'string') lsSet('qstudio.tela.sortDir', st.ui.sortDir);
       if (typeof st.ui.panelLayout === 'string' && st.ui.panelLayout !== before && window.PaneWins && typeof window.PaneWins.applyState === 'function') {
         try { window.PaneWins.applyState(JSON.parse(st.ui.panelLayout)); } catch { }
       }
@@ -176,10 +181,12 @@
       if (raw) { try { const j = JSON.parse(raw); if (j && j.state && typeof j.state === 'object') { env = j; source = 'mirror'; } } catch { } }
     }
     if (!env) return false;
+    await ready(); // 批次C 加固：还原依赖 manifestCache——无论哪个调用方/脚本链提前触发还原，先保证清单就绪（否则 S.all 会被赋成空清单）
     try {
       applyStateToMemory(env.state);
       restoredFrom = source;
       lastSavedAt = env.savedAt || null;
+      try { lastSig = JSON.stringify(buildSnapshot()); } catch { } // 批次C 修复：还原即基线复位——防止「还原改变 S → 签名轮询判脏 → 把刚还原的现场再写回存档」的回写循环（clear 后复活毒档的根源）
       return true;
     } catch (e) { console.warn('[tela] restore failed', e); return false; }
   }

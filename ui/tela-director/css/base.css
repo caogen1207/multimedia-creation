@@ -54,10 +54,13 @@ body{
 .mediascroll{flex:1; overflow:auto; padding:10px 12px;}
 .subhead{display:flex; justify-content:space-between; color:var(--dim); font-size:12px; margin:4px 0 8px;}
 .subhead .add{color:var(--blue); cursor:pointer;}
-.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px;} /* P9：素材列数随列宽自适应，每张卡硬底线 90px（剪映式），列再窄也不会把卡片压碎 */
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr)); gap:8px;} /* P9：素材列数随列宽自适应，每张卡硬底线 90px（剪映式），列再窄也不会把卡片压碎；批次C：--gcell 由媒体架 −/＋ 缩放钮控制(90/120/160/210) */
 /* P2：媒体架三层漏斗——①检索框（名字实时过滤）②状态列（全部/已用/未用）③类型列（图/视频/音频），竖列不占横向阅读区 */
-.m-search{padding:8px 10px; border-bottom:1px solid var(--line)}
-.m-search input{width:100%; font-size:12px; padding:6px 9px}
+.m-search{padding:8px 10px; border-bottom:1px solid var(--line); display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.m-search input{flex:1; min-width:110px; font-size:12px; padding:6px 9px}
+.m-tools{display:flex; gap:4px; align-items:center; flex:none}
+.m-tools select{background:#1c1c22; border:1px solid var(--line); color:#cfe3ea; font-size:11px; border-radius:5px; padding:3px 4px; cursor:pointer}
+.m-sep{width:1px; height:16px; background:var(--line); margin:0 2px}
 .m-body{display:flex; flex:1; min-height:0}
 .m-funnel{width:48px; flex:none; border-right:1px solid var(--line); display:flex; flex-direction:column; gap:2px; padding:7px 4px; background:#101014}
 .m-funnel button{border:none; background:transparent; color:var(--dim); font-size:11px; padding:8px 2px; border-radius:6px; cursor:pointer; text-align:center; white-space:nowrap}
@@ -99,6 +102,8 @@ body{
 .card .added{ position:absolute; right:4px; top:4px; background:rgba(34,211,238,.88); color:#04252b;
   font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; display:none; z-index:2; }
 .card.used .added{display:block;}
+/* 批次C：视频/音频卡右下时长徽章（与左下名字对称，P20 片段徽章同款视觉，不复用 timeline.css 以免跨文件耦合） */
+.card .mdur{ position:absolute; right:4px; bottom:4px; background:rgba(0,0,0,.72); color:#fff; font-size:10px; padding:1px 6px; border-radius:4px; font-variant-numeric:tabular-nums; }
 .addcard{ border:1px dashed var(--line); border-radius:8px; aspect-ratio:3/4;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   color:var(--dim2); cursor:pointer; font-size:12px; gap:4px; }
