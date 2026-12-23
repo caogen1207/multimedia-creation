@@ -160,9 +160,17 @@
   let badgeEl = null;
   let saveWrap = null;
   let dirty = false;
+  let explicitDirty = false; // 批次C 返修②根治：区分「用户操作显式脏」与「签名漂移脏」（外部清 localStorage/IDB、跨页清档引起的签名变化）——后者在存档已被清除时不得自动回写新存档（尊重清档，杜绝跨页复活）
   let started = false;
   let badgeMode = 'ready';
   let badgeTs = null;
+  /* 批次C 返修②：还原链「落定」信号——restoreIntoState 无论命中/落空都会 resolve；
+     media.js 的 IDB 复活等它之后再决策（importedMeta 白名单与 S.all 都已就位），
+     杜绝「白名单未就位=全放行」与「库开得太早给外部清库挂 blocked 连接」两个竞态 */
+  let _restoreSettledFn = null;
+  const restoreSettledP = new Promise((r) => { _restoreSettledFn = r; });
+  setTimeout(() => { if (_restoreSettledFn) { _restoreSettledFn(); _restoreSettledFn = null; } }, 9000); // 兜底 9 秒强制落定（永不悬挂）
+  function settleRestoreGate() { if (_restoreSettledFn) { _restoreSettledFn(); _restoreSettledFn = null; } }
 
   async function restoreIntoState() {
     let env = null, source = null;
@@ -180,15 +188,16 @@
       const raw = lsGet(STATE_LS);
       if (raw) { try { const j = JSON.parse(raw); if (j && j.state && typeof j.state === 'object') { env = j; source = 'mirror'; } } catch { } }
     }
-    if (!env) return false;
+    if (!env) { settleRestoreGate(); return false; } // 无存档路径同样落定（showcase 场景）
     await ready(); // 批次C 加固：还原依赖 manifestCache——无论哪个调用方/脚本链提前触发还原，先保证清单就绪（否则 S.all 会被赋成空清单）
     try {
       applyStateToMemory(env.state);
       restoredFrom = source;
       lastSavedAt = env.savedAt || null;
       try { lastSig = JSON.stringify(buildSnapshot()); } catch { } // 批次C 修复：还原即基线复位——防止「还原改变 S → 签名轮询判脏 → 把刚还原的现场再写回存档」的回写循环（clear 后复活毒档的根源）
+      settleRestoreGate();
       return true;
-    } catch (e) { console.warn('[tela] restore failed', e); return false; }
+    } catch (e) { console.warn('[tela] restore failed', e); settleRestoreGate(); return false; }
   }
 
   /* ================= M2：保存 ================= */
@@ -209,9 +218,27 @@
     badgeEl.textContent = map[mode] || mode;
     badgeEl.title = (restoredFrom === 'disk' ? '存档来源：磁盘 config/tela-director-state.json' : restoredFrom === 'mirror' ? '存档来源：浏览器本地镜像（file:// 或后端不可用）' : '自动保存：操作后约 0.65 秒写入；点「保存状态」立即写');
   }
+  function isSeedFallback() {
+    // main.js 的 init() 失败会走 seed() 演示兜底（主角/背景2/对手A 三张假参考 + S.all 空）——兜底演示数据绝不能进用户存档（批次C 实测它正是「removed 全量假档」的来源之一）
+    try { return S.refs && S.refs.length === 3 && S.refs[0] && S.refs[0].name === '主角' && S.refs[1] && S.refs[1].name === '背景2' && (!S.all || !S.all.some(a => a && (a.file || /^file:/.test(String(a.url || ''))))); } catch { return false; }
+  }
+  function isUnapplied() {
+    // init 竞态半空窗（await 清单未完、seed 未跑/跑半）：清单里明明有真实素材，媒体架却没有任何真实 file:/blob: 资产，
+    // 或三张参考全是 seed 占位签名（假名+data: 占位图）——此窗口的自动保存只会写「removed 全量」假档，一律拦截（手动「保存状态」不受限）
+    try {
+      const items = (manifestCache && manifestCache.items) || [];
+      if (items.length < 4) return false;
+      const realAssets = (S.all || []).some(a => a && (a.file || /^file:/.test(String(a.url || '')) || /^blob:/.test(String(a.url || ''))));
+      const seedNames = ['主角', '背景2', '对手A'];
+      const fakeRefs = S.refs && S.refs.length === 3 && S.refs.every(r => r && seedNames.indexOf(r.name) >= 0 && /^data:/.test(String(r.url || '')));
+      return !realAssets || !!fakeRefs;
+    } catch { return false; }
+  }
   async function saveNow(manual) {
     if (!initialized && !manual) return { ok: false, skipped: true };
     if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; } // 手动保存也吃掉待触发的防抖定时器，免得重复写/清完又回写
+    if (!manual && !explicitDirty && !lsGet(STATE_LS)) { dirty = false; return { ok: true, skipped: true, reason: 'drift-only + archive cleared' } } // 漂移型自动保存：外部已清存档 → 不新建
+    if (!manual && (isSeedFallback() || isUnapplied())) { dirty = false; explicitDirty = false; return { ok: true, skipped: true, reason: 'seed/unapplied window (demo & half-built state never persisted)' } }
     const env = buildEnvelope();
     try { lsSet(STATE_LS, JSON.stringify(env)); } catch { }
     try { lastSig = JSON.stringify(buildSnapshot()); } catch { }
@@ -219,6 +246,7 @@
     if (!isHttp()) {
       lastSavedAt = env.savedAt;
       dirty = false;
+      explicitDirty = false;
       setBadge('mirror', env.savedAt);
       if (manual) toast('参数配置已保存到本地镜像（file:// 模式；刷新/重开可恢复）');
       return { ok: true, mode: 'mirror', savedAt: env.savedAt };
@@ -232,6 +260,7 @@
       if (!r.ok || !j.ok) throw new Error((j && (j.error || j.message)) || ('HTTP ' + r.status));
       lastSavedAt = j.savedAt || env.savedAt;
       dirty = false;
+      explicitDirty = false;
       setBadge('saved', lastSavedAt);
       if (manual) toast('参数配置已保存 → 磁盘文件（' + formatClock(lastSavedAt) + '）');
       result = j;
@@ -243,13 +272,15 @@
     } finally {
       saving = false;
       dirty = false;
+      explicitDirty = false;
       if (pendingSave) { pendingSave = false; setTimeout(() => { saveNow(false); }, 0); }
     }
     return result;
   }
-  function markDirty() {
+  function markDirty(explicit) {
     if (!initialized || suppress) return;
     dirty = true;
+    if (explicit !== false) explicitDirty = true; // 外部真实操作默认显式；poll 漂移传 false
     if (autosaveTimer) clearTimeout(autosaveTimer);
     setBadge('pending');
     autosaveTimer = setTimeout(() => { autosaveTimer = null; saveNow(false); }, 650);
@@ -258,7 +289,11 @@
     if (!initialized || suppress || saving) return;
     try {
       const sig = JSON.stringify(buildSnapshot());
-      if (sig !== lastSig) { lastSig = sig; markDirty(); }
+      if (sig !== lastSig) {
+        lastSig = sig;
+        if (!explicitDirty && !lsGet(STATE_LS)) return; // 仅漂移且存档已被外部清掉：不排保存——测试/用户清档后复活毒档的总根
+        markDirty(false); // 签名漂移 ≠ 用户操作：不许把显式位带上去
+      }
     } catch { }
   }
   function flushBeforeUnload() {
@@ -267,6 +302,8 @@
       // 不止看 dirty：输入框刚改完还没轮到 450ms 轮询时也能在关闭前保存（比较当前快照签名）
       const sig = JSON.stringify(buildSnapshot());
       if (!dirty && sig === lastSig) return;
+      if (!explicitDirty && !lsGet(STATE_LS)) { dirty = false; return; } // 漂移型且存档已清：卸载时同样不复活
+      if (isSeedFallback() || isUnapplied()) { dirty = false; return; } // 卸载兜底也不写演示/半空数据
       const env = buildEnvelope();
       lastSig = sig;
       lsSet(STATE_LS, JSON.stringify(env));
@@ -361,6 +398,7 @@
   window.TelaStore = {
     ready, manifest, materialRoot, toAssets, mediaUrl, apiUrl, isHttp, DEFAULT_ROOT,
     restoreIntoState, afterInit, applyStateToMemory, buildSnapshot, buildEnvelope, saveNow, markDirty, exportStateFile, importEnvelope,
+    whenRestoreSettled: () => restoreSettledP, // 批次C 返修②：还原链落定信号——media.js 的 IDB 复活时序闸门
     STATE_LS_KEY: STATE_LS, PANEL_LS_KEY: PANEL_LS,
     info: () => ({ restoredFrom, lastSavedAt, initialized, mode: isHttp() ? 'http' : 'file' }),
   };

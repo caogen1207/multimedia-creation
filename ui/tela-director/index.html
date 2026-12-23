@@ -272,8 +272,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<input type="file" id="filePick" multiple accept="image/*,video/*,audio/*" style="display:none">
-<input type="file" id="folderPick" webkitdirectory multiple style="display:none">
+<!-- 导入选择器改为运行时动态创建（media.js makePickInput——菜单点击后页内真实出现 input；旧常驻 hidden filePick/folderPick 已移除，避免自动化与真人链路的「隐形 input 挡路」） -->
 
 <script src="data/materials.js"></script>
 <script src="js/panewins.js"></script>

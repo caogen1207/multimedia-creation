@@ -422,3 +422,12 @@
   - R5 示波器补 RGB 分量/直方图（Waveform+Vectorscope+RGB 三块）；导出静帧 HTTP 真落盘实测通过（临时 TELA_MATERIALS_ROOT/静帧/<素材名>_第N帧.png）；W1 胶囊改 tl-keep 常驻运行前，1400 与 760 窄窗均可见。
   - R6/R7 核对：顶行无播放键、监视器底部播放键与空格从当前帧走正常；lib/index.js 两条新路由（tela-frame-export / tela-fs）与新模块 tela-director-frames.js / tela-director-fs.js 防穿越+原子写，测试服务器已补齐同两套路由；需重载插件生效。
   - 文件：ui/tela-director/js/{clipkit,timeline,run}.js、css/timeline.css、scripts/tela-director-test-server.mjs、docs/changelog.md；他人 WIP（base.css/index.html/media.js/tela-store.js）未触碰。
+
+
+- **2026-12-24 · 批次C 返修（打回①②）+ 持久化竞态根治（impl-4-batches）**：
+  - ① 时长徽章按验收移到缩略图**右上角**（base.css .card .mdur top/right 4px，不再占名字行）；菜单项改 .ci 图标 + .ct 纯文本（「收藏/预览到大监视器/移除」），两个菜单加标题行（「素材」/「导入到媒体架」——兼修自动化按文本找元素误击外层容器的坑）；收藏空态文案改「还没有收藏 —— 右键素材卡选「☆ 收藏」…」引导。
+  - ② 导入 UI 链路重构（media.js）：菜单点击后运行时真实创建 input[type=file multiple]（1×1 透明可视，非 display:none），[data-imp=file]→pickFiles、新增目录项→pickFolder(webkitdirectory)；不再依赖常驻隐形 #filePick/#folderPick（index.html 已移除死元素——旧元素会挡自动化 waitForSelector 首匹配）；cancel 不立即摘 input（headless chooser 被拦也触发 cancel，秒摘让 input 一闪而过），统一 30s 回收 + onchange 完成即摘。真人链路：点「导入」→「导入文件」→ 页内出现系统文件框。
+  - ③ 持久化三连竞态根治（tela-store.js/media.js，全部批次C 遗留问题的总根）：a) 显式脏 vs 签名漂移脏分离（markDirty(explicit)/pollChanges 漂移 markDirty(false)；漂移且存档已被外部清除时自动保存与卸载兜底都不再新建存档——测试/用户清档后「复活毒档」的源头断绝）；b) seed 兜底/半空窗拦截（isSeedFallback+isUnapplied：init 竞态里 S 还没换上真实素材时，自动保存一律 skip——「removed 全量假存档」正是这么写出来的）；c) 还原闸门 whenRestoreSettled：IDB 复活链等还原落定（9s 兜底永不悬挂）再决策，防「S.all 重建覆盖先复活项」与「白名单未就位=全放行」；白名单三级取源（内存→直读存档→全放行）；storage.estimate 门控防「清库页 blocked 连接被晚执行的 deleteDatabase 抹掉新写入」。
+  - smoke 重开页检查窗口 2800→5400ms（复活链被闸门串行化后必须盖过最慢合法链）。
+  - 门禁全绿：**smoke 66/66（上轮 5 项豁免红已被 R 系列修复清零）· tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30**；lead 验收脚本 media_review_c2 全程 PASS（DUR-POS TOP-RIGHT · MENU-FAV/FAV-PERSIST · MENU-IMPORT/IMPORT-COUNT 176/IMPORT-F5 176 · MENU-REMOVE/REMOVE-F5 175）。
+  - 文件：ui/tela-director/js/{media,tela-store}.js、css/base.css、index.html、workspace/smoke.cjs（测试）。

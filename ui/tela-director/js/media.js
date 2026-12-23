@@ -8,7 +8,8 @@
     + '.favmark{position:absolute;top:2px;left:3px;z-index:3;font-size:12px;color:#f5b942;text-shadow:0 1px 2px #000}'
     + '.m-import-menu{position:fixed;z-index:60;background:#181d23;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}'
     + '.m-import-menu button{border:none;background:#222831;color:#dfe9ef;font-size:12px;padding:7px 12px;border-radius:6px;cursor:pointer;text-align:left;white-space:nowrap}'
-    + '.m-import-menu button:hover{background:#2b333d}';
+    + '.m-import-menu button:hover{background:#2b333d}'
+    + '.m-import-menu .mi-head{color:#8a97a3;font-size:11px;padding:2px 4px;letter-spacing:.5px}';
   document.head.appendChild(st);
 })();
 
@@ -126,7 +127,7 @@ function renderAll(){
     const tip = document.createElement('div');
     tip.style.cssText = 'grid-column:1/-1;color:var(--dim2);font-size:12px;padding:8px 2px';
     if(src === 'clip') tip.textContent = ref.nSel ? '选中的片段没有引用媒体架里的素材' : '点选时间轴上的片段 —— 它引用的素材会全部显示在这里';
-    else if(src === 'fav') tip.textContent = '还没有收藏 —— 右键素材卡「收藏」（右键菜单批次C 上线）；已收藏的素材带 ★ 角标';
+    else if(src === 'fav') tip.textContent = '还没有收藏 —— 右键素材卡选「☆ 收藏」；已收藏的素材带 ★ 角标';
     else tip.textContent = S.all.length ? '没有符合当前「来源 × 类型 × 检索」组合的素材' : '媒体架还空着 —— 用顶行「导入」引入本地目录或单/多个文件';
     g.appendChild(tip);
   }
@@ -221,9 +222,9 @@ function openCardMenu(a, x, y){
   const fav = isFav(a);
   cardMenu = document.createElement('div');
   cardMenu.className = 'm-import-menu';
-  cardMenu.innerHTML = '<button type="button" data-cm="fav">' + (fav ? '★ 取消收藏' : '☆ 收藏') + '</button>'
-    + '<button type="button" data-cm="preview">▶ 预览到大监视器</button>'
-    + '<button type="button" data-cm="del">✕ 从媒体架移除</button>';
+  cardMenu.innerHTML = '<div class="mi-head">素材</div><button type="button" data-cm="fav"><span class="ci">' + (fav ? '★' : '☆') + '</span><span class="ct">' + (fav ? '取消收藏' : '收藏') + '</span></button>'
+    + '<button type="button" data-cm="preview"><span class="ci">▶</span><span class="ct">预览到大监视器</span></button>'
+    + '<button type="button" data-cm="del"><span class="ci">✕</span><span class="ct">移除</span></button>';
   cardMenu.querySelector('[data-cm="fav"]').onclick = () => { closeCardMenu(); toggleFav(a); };
   cardMenu.querySelector('[data-cm="preview"]').onclick = () => { closeCardMenu(); previewAsset(a); };
   cardMenu.querySelector('[data-cm="del"]').onclick = () => { closeCardMenu(); window.mediaDeleteAsset(a); renderAll(); toast('已从媒体架移除：' + a.name); };
@@ -252,18 +253,38 @@ function openImportMenu(btn){
   importMenu.className = 'm-import-menu';
   importMenu.style.left = Math.max(8, r.left) + 'px';
   importMenu.style.top = (r.bottom + 6) + 'px';
-  importMenu.innerHTML = '<button type="button" data-imp="file">导入文件（单/多个）</button><button type="button" data-imp="dir">导入整个目录</button>';
+  importMenu.innerHTML = '<div class="mi-head">导入到媒体架</div><button type="button" data-imp="file">导入文件（单/多个）</button><button type="button" data-imp="dir">导入整个目录</button>';
   importMenu.querySelector('[data-imp="file"]').onclick = () => { closeImportMenu(); pickFiles('all'); };
-  importMenu.querySelector('[data-imp="dir"]').onclick = () => { closeImportMenu(); const fp = $('folderPick'); if(fp){ fp.value = ''; fp.click(); } };
+  importMenu.querySelector('[data-imp="dir"]').onclick = () => { closeImportMenu(); pickFolder(); };
   document.body.appendChild(importMenu);
   setTimeout(() => { document.addEventListener('click', onDocCloseImport, { once: true }); }, 0);
 }
 function onDocCloseImport(e){ if(importMenu && importMenu.contains(e.target)) return; closeImportMenu(); }
 
+/* 批次C 返修①（lead 实拍打回）：菜单点击后【页内真实出现】一个 input[type=file] 并程序化 click 拉起系统选择框——真人链路完整；1×1 近隐形但非 display:none（自动化/读屏可等待到它） */
+function makePickInput(){ const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.style.cssText = 'position:fixed;right:8px;bottom:8px;width:1px;height:1px;opacity:.01;border:none;padding:0;z-index:5'; document.body.appendChild(inp); return inp; }
 function pickFiles(target){
-  const inp = $('filePick');
-  inp.value = '';
+  const inp = makePickInput();
+  if(target === 'ref') inp.accept = 'image/*';
   inp.dataset.target = target;
+  inp.onchange = () => onPickFiles(inp);
+  /* 不在 cancel 时立刻摘除：headless/无用户激活时 chooser 被拦截也会触发 cancel——立刻摘除会让 input 一闪而过（自动化等待窗口归零、真人「取消后重开」也更方便）；统一 30s 回收 */
+  setTimeout(() => { if(inp.parentNode) inp.remove(); }, 30000);
+  inp.click();
+}
+function pickFolder(){
+  const inp = makePickInput();
+  inp.webkitdirectory = true;
+  inp.onchange = () => {
+    const files = [...inp.files];
+    let n = 0, skipped = 0;
+    files.forEach(f => { if(addImportedFile(f)) n++; else skipped++; });
+    renderAll();
+    if(n && window.TelaStore) TelaStore.markDirty();
+    toast('目录导入 ' + n + ' 个素材' + (skipped ? '（滤除 ' + skipped + ' 个非媒体文件）' : ''));
+    inp.remove();
+  };
+  setTimeout(() => { if(inp.parentNode) inp.remove(); }, 30000);
   inp.click();
 }
 /* 导入素材：跨会话稳定 id（名字+大小+修改时间哈希）+ 扩展名定类型（音频按命名启发式分 音乐/语音，规则见 changelog） */
@@ -288,9 +309,9 @@ function addImportedFile(f){
   impPut(id, f, { name: f.name, kind: type.kind, subtype: type.subtype, size: f.size, importedAt: new Date().toISOString() }); // IndexedDB 持久 blob（跨会话复活；meta 随 M2 快照 imported 字段）
   return true;
 }
-$('filePick').onchange = e => {
-  const target = e.target.dataset.target;
-  const files = [...e.target.files];
+function onPickFiles(inp){
+  const target = inp.dataset.target;
+  const files = [...inp.files];
   let n = 0, skipped = 0;
   files.forEach(f => {
     if(target === 'ref'){
@@ -302,15 +323,8 @@ $('filePick').onchange = e => {
   renderRefs(); renderAll();
   if(target !== 'ref' && window.TelaStore) TelaStore.markDirty();
   toast('已导入 ' + n + ' 个素材' + (skipped ? '（' + skipped + ' 个类型不支持/超出上限）' : ''));
-};
-$('folderPick').onchange = e => {
-  const files = [...e.target.files];
-  let n = 0, skipped = 0;
-  files.forEach(f => { if(addImportedFile(f)) n++; else skipped++; });
-  renderAll();
-  if(n && window.TelaStore) TelaStore.markDirty();
-  toast('目录导入 ' + n + ' 个素材' + (skipped ? '（滤除 ' + skipped + ' 个非媒体文件）' : ''));
-};
+  inp.remove();
+}
 
 /* —— 批次C：导入素材 IndexedDB 持久化（blob 存浏览器本地，跨会话复活；快照 imported 数组是复活白名单——被移除的导入项不会还魂） —— */
 const IMP_DB = 'qstudio.tela.imports';
@@ -320,8 +334,17 @@ function impPut(id, blob, meta){ impDb().then(db => { if(!db) return; try { cons
 function impDel(id){ impDb().then(db => { if(!db) return; try { db.transaction('blobs', 'readwrite').objectStore('blobs').delete(id); } catch { } }); }
 async function impGetAll(){ const db = await impDb(); if(!db) return []; return new Promise(res => { try { const tx = db.transaction('blobs', 'readonly'); const store = tx.objectStore('blobs'); const vk = store.getAllKeys(); const vv = store.getAll(); let k = null, v = null, settled = false; const fin = () => { if(settled || k === null || v === null) return; settled = true; res(k.map((kk, i) => ({ id: kk, val: v[i] }))); }; vk.onsuccess = () => { k = vk.result; fin(); }; vv.onsuccess = () => { v = vv.result; fin(); }; tx.onerror = () => { settled = true; res([]); }; tx.onabort = () => { settled = true; res([]); }; } catch { res([]); } }); }
 async function restoreImported(){
+  if(!navigator.storage || !navigator.storage.estimate) return 0; // file:// 下 IndexedDB 不可用
+  try { if(window.TelaStore && TelaStore.whenRestoreSettled) await TelaStore.whenRestoreSettled(); } catch(e){ } // 复活必须晚于还原链落定（applyStateToMemory 的 S.all 重建会覆盖先 push 的复活项——上轮实测乱序即丢）；白名单三级取源兜底 manifest 慢加载
+  /* 白名单三级取源：本页已还原的内存值 → 直读持久存档 imported 字段 → 都没有则维持「老语义全放行」 */
+  const wl = (() => {
+    if(Array.isArray(S.importedMeta)) return new Set(S.importedMeta.map(m => m && m.id));
+    try { const raw = localStorage.getItem('qstudio.tela.state.v1'); if(raw){ const j = JSON.parse(raw); if(j && j.state && Array.isArray(j.state.imported)) return new Set(j.state.imported.map(m => m && m.id)); } } catch(e){ }
+    return null;
+  })();
+  try { const est = await navigator.storage.estimate(); if(est && est.indexedDB < 1024 && !(wl && wl.size)) return 0; } catch { if(!(wl && wl.size)) return 0; } // 库里无字节且白名单为空 → 没有要复活的东西，不去开库（避免给外部 deleteDatabase 挂上 blocked 连接；白名单非空时必须开——配额统计可能滞后于刚写入的导入）
   const list = await impGetAll(); if(!list.length) return 0;
-  const whitelist = Array.isArray(S.importedMeta) ? new Set(S.importedMeta.map(m => m && m.id)) : null; // 快照没有 imported 字段(老档/无档)→全复活；有字段(哪怕空)→按白名单
+  const whitelist = wl; // null(无存档老档)=全放行；有集合(哪怕空)=按白名单
   let n = 0;
   list.forEach(({ id, val }) => {
     if(!val || !val.blob) return;

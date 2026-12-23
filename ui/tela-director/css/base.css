@@ -103,7 +103,7 @@ body{
   font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; display:none; z-index:2; }
 .card.used .added{display:block;}
 /* 批次C：视频/音频卡右下时长徽章（与左下名字对称，P20 片段徽章同款视觉，不复用 timeline.css 以免跨文件耦合） */
-.card .mdur{ position:absolute; right:4px; bottom:4px; background:rgba(0,0,0,.72); color:#fff; font-size:10px; padding:1px 6px; border-radius:4px; font-variant-numeric:tabular-nums; }
+.card .mdur{ position:absolute; right:4px; top:4px; background:rgba(0,0,0,.72); color:#fff; font-size:10px; padding:1px 6px; border-radius:4px; font-variant-numeric:tabular-nums; }
 .addcard{ border:1px dashed var(--line); border-radius:8px; aspect-ratio:3/4;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   color:var(--dim2); cursor:pointer; font-size:12px; gap:4px; }
