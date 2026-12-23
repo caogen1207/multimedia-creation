@@ -270,3 +270,10 @@
 .clip.ph .miss{ display:none; }
 /* U4：显示设置——首/尾帧小图显隐（接帧条已退役，无 .join 渲染） */
 .tl-hide-slots .clip-slot{ display:none !important; }
+/* W1：胶囊信息条（比例 · 分辨率 · 时长 · 声道；只显示不设置） */
+.gen-chip{ display:inline-flex; align-items:center; gap:4px; padding:1px 9px; border:1px solid var(--line); border-radius:999px;
+  background:#14141b; color:#c6cfdc; font-size:10.5px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.gen-chip b{ color:var(--cyan); font-weight:600; }
+.gen-chip.off{ color:var(--dim2); }
+.gen-chip .spk{ position:relative; display:inline-block; line-height:1; }
+.gen-chip .spk.mute::after{ content:""; position:absolute; left:-2px; top:50%; width:13px; height:2px; background:#f2545b; border-radius:2px; transform:rotate(-45deg); }

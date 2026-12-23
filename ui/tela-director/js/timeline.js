@@ -391,6 +391,7 @@ function renderTrackClips(v, list, numBase, tkKey){
   });
   updateToolStates();
   scheduleClipWaves(); // T4：DOM 排好后量宽度画视频波形（真峰值异步到位后重绘）
+  if(typeof updateGenChip === 'function') updateGenChip(); // W1：胶囊信息条随渲染/选中实时刷新（防御式：脚本加载中不炸）
 }
 
 /* P7/P22 + T2：工具条可用态随选中变化；顶行图标组按选中类型换脸（视频/通用 ↔ 音频 ↔ 字幕） */
@@ -786,6 +787,7 @@ function setPlayT(t){
   positionPlayhead();
   updateInfo();
   schedulePreview(); // T3：无论拖动/步进/播放/点击标尺，画面随当前时刻立即更新
+  if(typeof updateGenChip === 'function') updateGenChip(); // W1：播放头移动 → 回退显示播放头所在片段的参数摘要
 }
 function pausePlayback(){
   if(!S.playing) return;
@@ -1495,7 +1497,7 @@ function ensureDriveAudBtn(){
   return b;
 }
 ensureDriveAudBtn();
-if($('toolAdd')) $('toolAdd').title = '添加：在主轨末尾追加一段 5.00s（120 帧）空视频素材占位符';
+if($('toolAdd')) $('toolAdd').title = '添加空视频素材占位符（5 秒）：在主轨末尾追加一段 5.00s（120 帧）虚线占位段';
 tlDropHandlers();
 
 /* T1①：轨道2 的明确创建入口——顶部「2」按钮 / 时间轴空白右键「新建轨道2」。空轨消失后靠它再现空轨槽投放素材。 */
@@ -2132,7 +2134,7 @@ function buildTlToolbar(){
   if(prev){ prev.innerHTML = '‹'; prev.title = '上一帧（←）：播放头左移 1 帧（1/24 秒）'; prev.onclick = () => stepFrame(-1); }
   if(next){ next.innerHTML = '›'; next.title = '下一帧（→）：播放头右移 1 帧（1/24 秒）'; next.onclick = () => stepFrame(1); }
   const dup = $('toolDup'); if(dup){ dup.title = '复制：把选中片段的素材和提示词复制一份到其后（Ctrl+D）'; }
-  const add = $('toolAdd'); if(add){ add.title = '添加：在主轨末尾追加一段 5.00s（120 帧）空视频素材占位符'; }
+  const add = $('toolAdd'); if(add){ add.title = '添加空视频素材占位符（5 秒）：在主轨末尾追加一段 5.00s（120 帧）虚线占位段'; }
   // --- 撤下旧按钮（能力保留：截帧/版本/旧添加音频入口在右键与参数面板）；先抓住要保留的元素再清 bar ---
   const runBtn = $('btnRun'), gv = $('grpVideo'), ga = $('grpAudio'), gt = $('grpText');
   ['btnSnap', 'tkMain', 'tk2', 'btnAudHead', 'tkSub', 'toolVer', 'toolAud', 'tlMenuBtn'].forEach(id => { const b = $(id); if(b) b.remove(); });
@@ -2159,3 +2161,39 @@ function buildTlToolbar(){
   if(typeof updateHistoryUI === 'function') updateHistoryUI();
 }
 buildTlToolbar();
+
+/* ================= W1：胶囊信息条（运行按钮前 · 只显示不设置） =================
+   内容 = 当前选中片段（无选中=播放头所在片段）的 比例 · 分辨率 · 时长 · 声道；
+   数据源 = 片段自己的 genParams（W2 的 9 菜单参数面板写这里，随 S 快照持久化）；
+   声道：正常=🔊；genParams.sound===false（不生成声音）=红斜线静音喇叭。窄窗按 tl-prio 让位进 ≫。 */
+function ensureGenParams(c){
+  if(!c) return null;
+  if(!c.genParams || typeof c.genParams !== 'object') c.genParams = {};
+  const g = c.genParams;
+  if(!g.ratio) g.ratio = (c.crop && c.crop.ratio && c.crop.ratio !== 'free') ? c.crop.ratio : '16:9';
+  if(!g.width) g.width = 1280;
+  if(!g.height) g.height = 720;
+  if(g.sound == null) g.sound = true;
+  return g;
+}
+function updateGenChip(){
+  let el = $('genChip');
+  const runBtn = $('btnRun');
+  if(!el){
+    el = document.createElement('span');
+    el.id = 'genChip'; el.className = 'gen-chip tl-prio';
+    el.title = '当前片段生成参数摘要（只显示 · 修改请去右侧参数面板）';
+    const host = (runBtn && runBtn.parentElement) || document.querySelector('.tl-a');
+    if(host){ if(runBtn && runBtn.parentElement === host) host.insertBefore(el, runBtn); else host.appendChild(el); }
+  }
+  const c = selectedClip() || (typeof findFrameClipAt === 'function' ? findFrameClipAt(S.playT) : null);
+  if(!c){ el.classList.add('off'); el.innerHTML = '<span class="gc-none">未选中</span>'; return; }
+  el.classList.remove('off');
+  const g = ensureGenParams(c);
+  const snd = g.sound !== false;
+  el.innerHTML = '<b>' + esc(g.ratio) + '</b> · ' + g.width + '×' + g.height + ' · ' + Number(c.dur).toFixed(1) + 's'
+    + ' <span class="spk' + (snd ? '' : ' mute') + '" title="' + (snd ? '声道：正常生成声音' : '已选「不生成声音」') + '">🔊</span>';
+}
+window.ensureGenParams = ensureGenParams;
+window.updateGenChip = updateGenChip;
+updateGenChip();
