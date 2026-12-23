@@ -347,7 +347,14 @@ function renderTrackClips(v, list, numBase, tkKey){
     inner += '<span class="cnum">' + fidx + '</span>';
     if(!c.gen) inner += '<span class="miss">缺1采</span>';
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
+    // U2b：倒放/镜像/升格/裁剪 状态小徽标（长在片段信息带上，随时可见）
+    if(c.reversed) inner += '<span class="cflag" title="倒放（源片反向取帧）">倒</span>';
+    if(c.mirrored) inner += '<span class="cflag" title="水平镜像">镜</span>';
+    if(clipSpeed(c) !== 1) inner += '<span class="cflag" title="升格慢放 ' + clipSpeed(c) + '×（非真实插帧，按倍率慢放）">升' + clipSpeed(c) + '×</span>';
+    if(c.crop && c.crop.ratio && c.crop.ratio !== 'free') inner += '<span class="cflag" title="已裁剪：' + esc(c.crop.ratio) + ' · 缩放 ' + (c.crop.zoom || 1) + '×">裁</span>';
     d.innerHTML = inner;
+    const tbMedia = d.querySelector('.clip-body img, .clip-body video');
+    if(tbMedia) applyMediaTransform(tbMedia, c); // U2b：缩略图同步镜像/裁剪视觉
     d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
     if(window.getClipGenMode){
       const gm = window.getClipGenMode(c);
@@ -751,12 +758,15 @@ function renderPreviewAt(t){
     const applySeek = () => {
       if(_pvEl !== v) return;
       const liveLocal = Math.max(0, Math.min(c.dur, S.playT - c.start)); // 用此刻播放头算（新视频元数据晚到时不追旧位置）
-      if(!S.playing){ try { if(!v.paused) v.pause(); } catch { } if(v.readyState >= 1){ try { if(Math.abs(v.currentTime - liveLocal) > 0.004) v.currentTime = liveLocal; } catch { } } }
+      const srcT = clipSourceTime(c, liveLocal); // U2b：倒放/升格 → 源片时间映射（普通片段 = 入点 + local×速度）
+      if(!S.playing || c.reversed){ try { if(!v.paused) v.pause(); } catch { } if(v.readyState >= 1){ try { if(Math.abs(v.currentTime - srcT) > 0.004) v.currentTime = srcT; } catch { } } }
       else if(v.readyState >= 2){
-        if(Math.abs(v.currentTime - liveLocal) > 0.18){ try { v.currentTime = liveLocal; } catch { } }
+        if(Math.abs(v.currentTime - srcT) > 0.18){ try { v.currentTime = srcT; } catch { } }
         if(v.paused){ const pr = v.play(); if(pr && pr.catch) pr.catch(() => { }); }
       }
     };
+    try { v.playbackRate = clipSpeed(c); } catch { } // U2b：升格慢放倍率（0.5×/0.25×）
+    applyMediaTransform(v, c); // U2b：镜像/裁剪视觉
     if(!srcChanged && v.readyState >= 1) applySeek();
     else if(!_pvTailing){ _pvTailing = true; const once = () => { _pvTailing = false; applySeek(); }; v.addEventListener('loadedmetadata', once, { once: true }); v.addEventListener('canplay', once, { once: true }); }
   } else {
@@ -767,6 +777,7 @@ function renderPreviewAt(t){
       im = document.createElement('img'); st.appendChild(im); _pvEl = im; _pvKind = 'img'; _pvSrc = '';
     }
     if(_pvSrc !== src){ _pvSrc = src; im.src = src; }
+    applyMediaTransform(im, c); // U2b：图片预览同步镜像/裁剪
   }
 }
 function schedulePreview(){ if(_pvRaf) return; _pvRaf = requestAnimationFrame(() => { _pvRaf = 0; try { renderPreviewAt(S.playT); } catch { } }); }
@@ -1629,7 +1640,196 @@ async function fillEmptySlotsByRun(){
   if(res.captured){ syncGenModes(); renderClips(); updateInfo(); }
   return res;
 }
+/* ================= U2b：定格 / 倒放 / 镜像 / 裁剪弹层 / 升格（慢动作倍率） =================
+   边界如实：全部在「时间轴数据 + 预览层」真实生效；导出成片链路仍是演示（run.js 本地假进度），未接 AI 后端。
+   倒放预览=逐帧反向取帧（HTML5 视频不支持负 playbackRate，播放中按帧 seek）；升格=倍率慢放（非真实插帧）。 */
+function clipSourceTime(c, local){
+  const sp = clipSpeed(c), inP = Number(c && c.inPoint) || 0;
+  const l = Math.max(0, Math.min(Number(c && c.dur) || 0, local));
+  return c && c.reversed ? inP + (c.dur - l) * sp : inP + l * sp;
+}
+function applyMediaTransform(el, c){
+  if(!el || !c) return;
+  const mir = c.mirrored ? ' scaleX(-1)' : '';
+  const crop = c.crop;
+  if(!crop || !crop.ratio || crop.ratio === 'free'){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : ''); el.style.clipPath = ''; return; }
+  // 比例裁剪：按源画面宽高比裁掉多余部分（1:1 / 16:9 / 9:16 / 4:3）；zoom>1 用 scale 真放大（容器 overflow:hidden 裁边）
+  const nat = el.videoWidth ? [el.videoWidth, el.videoHeight] : (el.naturalWidth ? [el.naturalWidth, el.naturalHeight] : [16, 9]);
+  const a = (nat[0] || 16) / (nat[1] || 9);
+  const RZ = { '1:1': 1, '16:9': 16 / 9, '9:16': 9 / 16, '4:3': 4 / 3 };
+  const rz = RZ[crop.ratio];
+  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : ''); el.style.clipPath = ''; return; }
+  const fr = a > rz ? (rz / a) : (a / rz);
+  let iv = 0, ih = 0;
+  if(a > rz) ih = (1 - fr) * 50; else iv = (1 - fr) * 50;
+  const z = Math.max(1, Math.min(3, Number(crop.zoom) || 1));
+  el.style.clipPath = 'inset(' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '% ' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '%)';
+  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' scale(' + z + ')';
+}
+/* 从视频片段截取指定片内时刻的一帧 → JPEG dataURL（倒放片段按反向映射取源帧）。
+   file:// 下 canvas 可能被污染抛 SecurityError，调用方如实降级（定格用静态占位图），不伪造成功。 */
+function captureClipFrameAt(c, localTime){
+  return new Promise((resolve, reject) => {
+    if(!isVideoClip(c)) return reject(new Error('不是视频素材'));
+    const src = c.versions[c.cur];
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    let done = false;
+    const cleanup = () => { clearTimeout(timer); try { v.pause(); } catch { } try { v.removeAttribute('src'); v.load(); } catch { } try { v.remove(); } catch { } };
+    const fail = err => { if(done) return; done = true; cleanup(); reject(err instanceof Error ? err : new Error(String(err))); };
+    const timer = setTimeout(() => fail(new Error('截帧超时')), 9000);
+    v.addEventListener('loadedmetadata', () => {
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (Number(c.dur) || 0.1);
+      const target = Math.max(0, Math.min(dur - 1 / FPS, clipSourceTime(c, localTime)));
+      try { v.currentTime = target; } catch (e) { fail(e); }
+    });
+    v.addEventListener('seeked', () => {
+      if(done) return;
+      try {
+        const w = v.videoWidth || 512, h = v.videoHeight || 320;
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(v, 0, 0, w, h);
+        const data = cv.toDataURL('image/jpeg', 0.82);
+        done = true; cleanup(); resolve(data);
+      } catch (e) { fail(e); }
+    });
+    v.addEventListener('error', () => fail(new Error('视频加载失败')));
+    v.src = src;
+    document.body.appendChild(v);
+    try { v.load(); } catch { }
+  });
+}
+/* 定格：在播放头处把选中主轨/轨道2 视频片段切开，中间插入 3s（72帧）静帧段 */
+async function freezeFrameAtPlayhead(){
+  const c = selectedClip();
+  if(!c || (S.clips.indexOf(c) < 0 && S.clips2.indexOf(c) < 0)) return toast('请先选中主轨/轨道2上的视频片段');
+  const key = trackKeyOf(c);
+  if(tkLocked(key)) return toast(tkLockName(key));
+  if(c.disabled) return toast('片段已停用，启用后才能定格');
+  const t = S.playT;
+  if(t <= c.start + 1e-4 || t >= c.start + c.dur - 1e-4) return toast('把播放头放到该片段内部再点「定格」');
+  let img = '';
+  try { img = await captureClipFrameAt(c, t - c.start); }
+  catch (e) { img = placeholder(640, 360, '#233a5e', '定格帧'); toast('定格截帧失败（' + String((e && e.message) || e) + '）· 已用静态占位图代替（HTTP 同源页面可真实截帧）'); }
+  pushUndo('定格');
+  const arr = trackOf(c), isMain = arr === S.clips;
+  const fTot = Math.max(2, Math.round(c.dur * FPS));
+  let fL = Math.round((t - c.start) * FPS); fL = Math.max(1, Math.min(fTot - 1, fL));
+  const durL = fL / FPS;
+  const oldTail = c.tailSlot || null;
+  const right = Object.assign({}, c, {
+    id: uid(), start: isMain ? 0 : Math.round((c.start + durL + 3) * 1000) / 1000,
+    dur: Math.round((fTot - fL) / FPS * 1000) / 1000,
+    versions: (c.versions || []).slice(), tags: (c.tags || []).slice(), sel: false, frozen: false
+  });
+  right.inPoint = Math.round(((c.inPoint || 0) + durL * clipSpeed(c)) * 1000) / 1000;
+  right.headSlot = null; right.tailSlot = oldTail;
+  const frz = {
+    id: uid(), start: isMain ? 0 : Math.round((c.start + durL) * 1000) / 1000,
+    dur: 3, versions: [img], cur: 0, gen: true, join: 0, tags: [], sel: true,
+    frozen: true, mediaKind: 'img', name: (c.name || '段') + '·定格', inPoint: 0
+  };
+  c.dur = Math.round(durL * 1000) / 1000; c.tailSlot = null;
+  arr.splice(arr.indexOf(c) + 1, 0, frz, right);
+  [S.clips, S.clips2].forEach(x => x.forEach(z => { z.sel = (z === frz); }));
+  S.auds.forEach(x => x.sel = false); S.subs.forEach(x => x.sel = false);
+  syncGenModes(); layout();
+  if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(frz);
+  toast('已定格 3.00s（72 帧）· 前/后两段自动接好，可继续裁剪/拖动/撤销');
+  return true;
+}
+function toggleClipReverse(c){
+  const key = trackKeyOf(c); if(!c || tkLocked(key)) return toast(tkLockName(key));
+  if(!(c.gen && c.versions && c.versions.length)) return toast('只有已生成素材的片段才能倒放');
+  pushUndo(c.reversed ? '取消倒放' : '倒放');
+  c.reversed = !c.reversed;
+  layout();
+  if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+  toast(c.reversed ? '已倒放：预览按源片反向取帧（片段带「倒」标 · 再点取消）' : '已取消倒放');
+}
+function toggleClipMirror(c){
+  const key = trackKeyOf(c); if(!c || tkLocked(key)) return toast(tkLockName(key));
+  if(!(c.gen && c.versions && c.versions.length)) return toast('只有已生成素材的片段才能镜像');
+  pushUndo(c.mirrored ? '取消镜像' : '镜像');
+  c.mirrored = !c.mirrored;
+  layout();
+  if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+  toast(c.mirrored ? '已水平镜像（缩略图/预览同步翻转 · 再点取消）' : '已取消镜像');
+}
+function setClipSpeedStep(c){
+  const key = trackKeyOf(c); if(!c || tkLocked(key)) return toast(tkLockName(key));
+  if(!isClipVideoMedia(c)) return toast('只有视频片段支持升格（慢放）');
+  if(c.disabled) return toast('片段已停用，启用后才能升格');
+  const next = { '1': 0.5, '0.5': 0.25, '0.25': 1 }[String(clipSpeed(c))] || 1;
+  pushUndo('升格倍率 → ' + next + '×');
+  const consume = c.dur * clipSpeed(c); // 保留已裁出的源片区间
+  c.speed = next === 1 ? null : next;
+  c.dur = Math.round((consume / next) * FPS) / FPS;
+  syncGenModes(); layout();
+  if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+  toast(next === 1 ? '已恢复 1× 常速' : '升格慢放 ' + next + '× · 时长/帧数 ×' + Math.round(1 / next) + '（预览按慢速映射，非真实插帧）');
+}
+/* 裁剪弹层（仿剪映「调整大小」）：比例 + 缩放滑杆 + 实时预览；旋转按用户要求不做、AI扩展不做 */
+let _cropDlg = null;
+function closeCropDialog(){ if(_cropDlg){ _cropDlg.remove(); _cropDlg = null; } }
+function openCropDialog(c){
+  if(!c) return toast('请先选中要裁剪的片段');
+  const key = trackKeyOf(c); if(tkLocked(key)) return toast(tkLockName(key));
+  const src = c.versions && c.versions[c.cur];
+  if(!src) return toast('该片段还没有素材画面，无法裁剪');
+  closeCropDialog();
+  const isV = isClipVideoMedia(c);
+  const dlg = document.createElement('div');
+  dlg.className = 'crop-dlg';
+  const mediaTag = isV ? 'video class="crop-src" muted playsinline' : 'img class="crop-src"';
+  dlg.innerHTML = '<div class="crop-box">'
+    + '<div class="crop-hd"><b>调整大小 / 裁剪</b><span class="crop-x" title="关闭（Esc）">✕</span></div>'
+    + '<div class="crop-tabs"><span class="on">裁剪</span><span class="dis" title="暂未提供">AI 扩展</span></div>'
+    + '<div class="crop-pv">' + (isV ? '<video class="crop-src" muted playsinline src="' + esc(src) + '"></video>' : '<img class="crop-src" src="' + esc(src) + '">') + '</div>'
+    + '<div class="crop-row"><label>比例</label><div class="crop-ratios"></div></div>'
+    + '<div class="crop-row"><label>缩放</label><input type="range" class="crop-zoom" min="100" max="300" step="1" value="100"><span class="crop-zv">100%</span></div>'
+    + '<div class="crop-ft"><button type="button" class="btn crop-clear">移除裁剪</button><span style="flex:1"></span>'
+    + '<button type="button" class="btn crop-cancel">取消</button><button type="button" class="btn primary crop-ok">确定</button></div></div>';
+  document.body.appendChild(dlg); _cropDlg = dlg;
+  const pv = dlg.querySelector('.crop-src');
+  const state = { ratio: (c.crop && c.crop.ratio) || 'free', zoom: (c.crop && c.crop.zoom) || 1 };
+  const ratios = [['free', '自由'], ['1:1', '1:1'], ['16:9', '16:9'], ['9:16', '9:16'], ['4:3', '4:3']];
+  const rbox = dlg.querySelector('.crop-ratios');
+  ratios.forEach(([v, lb]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'crop-rb' + (state.ratio === v ? ' on' : ''); b.textContent = lb;
+    b.onclick = () => {
+      state.ratio = v;
+      rbox.querySelectorAll('.crop-rb').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      applyMediaTransform(pv, { mirrored: c.mirrored, crop: state });
+    };
+    rbox.appendChild(b);
+  });
+  const zs = dlg.querySelector('.crop-zoom'), zv = dlg.querySelector('.crop-zv');
+  zs.value = Math.round((state.zoom || 1) * 100); zv.textContent = zs.value + '%';
+  const applyPv = () => applyMediaTransform(pv, { mirrored: c.mirrored, crop: state });
+  zs.oninput = () => { state.zoom = parseInt(zs.value, 10) / 100; zv.textContent = zs.value + '%'; applyPv(); };
+  applyPv();
+  dlg.querySelector('.crop-x').onclick = closeCropDialog;
+  dlg.querySelector('.crop-cancel').onclick = closeCropDialog;
+  dlg.querySelector('.crop-ok').onclick = () => {
+    pushUndo('裁剪');
+    if(state.ratio === 'free' && (!state.zoom || Math.abs(state.zoom - 1) < 0.005)) delete c.crop;
+    else c.crop = { ratio: state.ratio, zoom: Math.round((state.zoom || 1) * 100) / 100 };
+    closeCropDialog(); layout();
+    toast(c.crop ? ('已应用裁剪：' + c.crop.ratio + ' · 缩放 ' + c.crop.zoom + '×（可撤销）') : '裁剪已清空');
+  };
+  dlg.querySelector('.crop-clear').onclick = () => {
+    pushUndo('移除裁剪');
+    delete c.crop;
+    closeCropDialog(); layout();
+    toast('已移除裁剪，恢复原始画面');
+  };
+}
 window.TelaSlots = { getClipGenMode, genModeLabel, addSlotToSelected, setSlotImage, fillEmptySlotsByRun, captureClipLastFrame, isVideoClip };
+window.TelaFx = { clipSourceTime, applyMediaTransform, captureClipFrameAt, freezeFrameAtPlayhead, toggleClipReverse, toggleClipMirror, setClipSpeedStep, openCropDialog, closeCropDialog, clipSpeed };
 
 /* ================= T4：顶行右侧控件（三开关 / 显示设置▾ / 尺子齿轮浮层 / 缩放滑轨） ================= */
 let _tlPop = null;

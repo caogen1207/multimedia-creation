@@ -236,3 +236,28 @@
 #panelTl.tl-mode-split .clip .cfile::after{ content:" ✂"; color:var(--cyan); }
 #panelTl.tl-mode-leftall .clip, #panelTl.tl-mode-leftall #aTrack{ cursor: w-resize; }
 #panelTl.tl-mode-rightall .clip, #panelTl.tl-mode-rightall #aTrack{ cursor: e-resize; }
+
+/* ================= U2b：倒放/镜像/升格/裁剪 徽标 + 裁剪弹层 ================= */
+.clip .cflag{ position:absolute; left:22px; top:2px; z-index:6; background:rgba(34,211,238,.85); color:#04252b;
+  font-size:9px; font-weight:700; padding:0 4px; border-radius:4px; pointer-events:none; }
+.clip-body{ overflow:hidden; }
+#stage{ overflow:hidden; }
+.crop-dlg{ position:fixed; inset:0; z-index:120; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
+.crop-dlg .crop-box{ width:min(520px, 92vw); background:#18181f; border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+  display:flex; flex-direction:column; gap:10px; color:var(--txt); }
+.crop-hd{ display:flex; align-items:center; justify-content:space-between; font-size:13px; }
+.crop-hd .crop-x{ cursor:pointer; color:var(--dim); padding:2px 6px; border-radius:5px; }
+.crop-hd .crop-x:hover{ color:var(--cyan); background:#22222b; }
+.crop-tabs{ display:flex; gap:12px; font-size:12px; }
+.crop-tabs .on{ color:var(--cyan); border-bottom:2px solid var(--cyan); padding-bottom:3px; }
+.crop-tabs .dis{ color:var(--dim2); cursor:not-allowed; }
+.crop-pv{ height:230px; background:#0d0d11; border:1px solid var(--line); border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.crop-pv .crop-src{ max-width:100%; max-height:100%; }
+.crop-row{ display:flex; align-items:center; gap:10px; font-size:12px; }
+.crop-row label{ color:var(--dim); min-width:34px; }
+.crop-ratios{ display:flex; gap:6px; flex-wrap:wrap; }
+.crop-rb{ border:1px solid var(--line); background:#22222b; color:var(--txt); font-size:11px; padding:3px 10px; border-radius:6px; cursor:pointer; }
+.crop-rb.on{ border-color:var(--cyan); color:var(--cyan); background:rgba(34,211,238,.12); }
+.crop-zoom{ flex:1; accent-color:var(--cyan); }
+.crop-zv{ font-family:Consolas,monospace; font-size:11px; min-width:42px; text-align:right; }
+.crop-ft{ display:flex; gap:8px; align-items:center; }

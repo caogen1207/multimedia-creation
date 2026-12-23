@@ -371,6 +371,12 @@
       { ic: '⧉', t: '复制此段到其后', k: 'Ctrl+D', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能复制'); selectClip(c.id); $('toolDup').click(); } },
       { ic: 'V', t: '切换版本', k: 'V', dis: !(c.gen && c.versions.length > 1) || !!c.disabled, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能切换版本'); selectClip(c.id); if(selectedClip() === c) cycleVersion(); } },
       { ic: '◆', t: '接帧设置', sub: true, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能设置接帧'); selectClip(c.id); if(selectedClip() === c) toast('接帧就在参数条上，已选中该段可直接改'); } },
+      // U2b：定格 / 倒放 / 镜像 / 裁剪 / 升格（右键入口；顶行按钮见 U4）
+      { ic: '❚❚', t: '定格（播放头处插入 3s 静帧）', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); selectClip(c.id); if(window.TelaFx) window.TelaFx.freezeFrameAtPlayhead(); } },
+      { ic: '⟲', t: c.reversed ? '取消倒放' : '倒放', f: () => { if(window.TelaFx) window.TelaFx.toggleClipReverse(c); } },
+      { ic: '⇋', t: c.mirrored ? '取消镜像' : '镜像', f: () => { if(window.TelaFx) window.TelaFx.toggleClipMirror(c); } },
+      { ic: '⛶', t: '裁剪（比例 / 缩放）', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); selectClip(c.id); if(window.TelaFx) window.TelaFx.openCropDialog(c); } },
+      { ic: '▶½', t: '升格（当前 ' + clipSpeed(c) + '× · 点击切换 1×/0.5×/0.25×）', f: () => { if(window.TelaFx) window.TelaFx.setClipSpeedStep(c); } },
       { ic: '⤓', t: '导出当前段', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，不计入导出'); selectClip(c.id); if(selectedClip() === c) $('btnExport').click(); } },
       { ic: c.disabled ? '▶' : '⏸', t: c.disabled ? '启用片段' : '停用片段', f: () => toggleClipDisabled(c) }, // D2②
       { ic: '⇤', t: '闭合本轨空隙', f: () => closeGaps(key) }, // D2③
@@ -591,7 +597,7 @@
     document.addEventListener('keydown', e => {
       const tag = e.target.tagName;
       if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
-      if(e.key === 'Escape'){ closeMenu(); closeOvf(); closeKbdHelp(); return; }
+      if(e.key === 'Escape'){ closeMenu(); closeOvf(); closeKbdHelp(); if(window.TelaFx && window.TelaFx.closeCropDialog) window.TelaFx.closeCropDialog(); return; }
       if(e.key === '?'){ e.preventDefault(); toggleKbdHelp(); return; }
       const ctrl = e.ctrlKey || e.metaKey;
       if(ctrl && (e.key === 'c' || e.key === 'C')){ const c = selectedClip(); if(c && S.clips.filter(x => x.sel).length === 1) copyClip(c); return; }
