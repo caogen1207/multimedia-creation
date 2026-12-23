@@ -331,7 +331,7 @@
   /* 单行裁切行（CSS 已 nowrap+overflow hidden）：各窗顶行菜单 + 分类行 / 标签条 / 提示词窗页签行。
      之前 .tagcats/.chips 是 flex-wrap 换行 —— 横向溢出永不发生，≫ 永远不挂载（lead 复核发现的失效根因）。
      v3：把手/折叠钮常驻菜单行尾部，菜单行必须纳入 ≫ 收纳，否则窄窗时把手被裁掉、窗没法折叠。 */
-  const ROWS = ['.filters', '.tagcats', '.chips', '.script .tabs', '.m-tabs', '.tl-a', '.cbar'];
+  const ROWS = ['.tagcats', '.chips', '.script .tabs', '.m-tabs', '.tl-a', '.cbar']; // 批次C：撤除死行 .filters——媒体窗 v2 重构后 DOM 里已无此行（fitRows 永远 continue）
   let _fitTimer = null;
   function fitSoon(){ clearTimeout(_fitTimer); _fitTimer = setTimeout(fitRows, 90); }
   function fitRows(){

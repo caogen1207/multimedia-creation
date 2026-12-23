@@ -243,3 +243,10 @@
 - 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\clipkit.js, js\panewins.js, js\timeline.js, js\run.js, js\tdmenu.js}。
 - 生效方式：纯前端，导演台页面刷新即生效（老会话若遗留折叠/布局状态：菜单 工作区→重置布局 一键清）。
 - 测试：tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30 · smoke 24/24（新增两组断言：①提示词窗——页签序/运行钮归时间轴顶行且 cbar 无残留/标签库离页即消失且提示词窗占满整列 6px 内、回页复原；②优先级让位——1000×560 窄窗 ⋮/▶/缩放/图标组全部保可见、≫ 下拉列出 ≥3 个让位项，1400 全归位零溢出）。
+
+## 2026-12-23 批次C实装（v3 收尾）：≫ 统一接线终版断言 + 死行清理
+- 清理 clipkit 盯防死行：`.filters` 是媒体窗 v2 重构（批次A）后 DOM 里已不存在的旧行——fitRows 对它永远 continue、CSS nowrap 注入空转——从 ROWS 撤除；盯防收敛为 6 行：标签分类行 / 标签条 / 提示词窗页签行 / 媒体架顶行 / 时间轴顶行 / 监视器顶行。
+- 终版断言组（smoke 新增，760×560 窄窗实测）：6 盯防行 ≫ 全挂载；溢出行 ≫ 必现；时间轴顶行 ≫ 下拉列得出 ≥3 个让位项（胶囊/信息数值在条目里读得回）；**媒体架窗把手经 ≫ 收纳进下拉、点击下拉条目 → 窗真实折叠**（把手转发点击链路端到端验证，随后复原）。断言教训记录：`:scope` 选择器必须相对行元素查询（`document.querySelector('.tl-a :scope > .ovf')` 是坏语法恒不命中）。
+- v3 批次A-C 终版断言复核全绿：五窗圆角≥8px描边+窗缝实测 2.0px（audit 76/76 含四对缝隙）· 提示词窗页签序+标签库条件存在/复原（smoke）· 运行▶归时间轴顶行且 cbar 无残留（smoke）· 素材两维漏斗 5类×3态 正交（smoke）· 优先级让位——1400×900 顶行 sw 1044=cw 1044 零溢出全可见无 ≫，1280×720 与 1000×560 播放/轨道/⋮/▶ 全保位+≫出现+信息进下拉（smoke）· 双视频轨拖落/波形/字幕/滤镜/右键/Ctrl 键组（tdcdp 24/24）· 缩小联动与最小高保底（shrink 30/30）· 全程无 JS 错误。
+- 文件：ui\tela-director\js\clipkit.js（ROWS 撤 .filters）、docs\changelog.md。测试脚本 workspace\{smoke,tdcdp,audit_four,shrink_audit,fit_probe,layout_probe}.cjs 留 workspace 未入库（.gitignore）。
+- 测试：smoke 25/25 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
