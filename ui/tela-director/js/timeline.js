@@ -56,19 +56,19 @@ function renderClips(){
     if(!S.clips.length){ // P18：空时间轴引导（剪映式"拖素材开始创作"）
       vMain.innerHTML = '<div class="tl-guide">&#9995; 把素材拖到这里开始创作 · 或点时间轴上的「＋」添加一段</div>';
     }
-    renderTrackClips(vMain, S.clips, 0);
+    renderTrackClips(vMain, S.clips, 0, 'v1');
   }
   if(vSub){
     if(tkHidden('v2')){
       vSub.innerHTML = '<div class="tl-hidden-note">&#128065; 轨道 2 已隐藏（数据保留）· 点轨道头眼睛恢复</div>';
     } else {
       if(!S.clips2.length) vSub.innerHTML = '<div class="tl-empty-slot">&#8623; 轨道 2 · 空轨槽：从媒体架把素材拖到这里自动落段</div>'; // P17：空轨常显、可接受落段
-      renderTrackClips(vSub, S.clips2, S.clips.length);
+      renderTrackClips(vSub, S.clips2, S.clips.length, 'v2');
     }
   }
   updateToolStates();
 }
-function renderTrackClips(v, list, numBase){
+function renderTrackClips(v, list, numBase, tkKey){
   list.forEach((c, i) => {
     const d = document.createElement('div');
     d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty') + (c.disabled ? ' disabled' : '');
@@ -88,6 +88,7 @@ function renderTrackClips(v, list, numBase){
     d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
     d.onclick = () => { if(window._tlDragMoved) return; if(c.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } selectClip(c.id); };
     d.ondblclick = () => { if(c.gen && !c.disabled) previewClip(c); };
+    attachClipDrag(d, c, tkKey || 'v1'); // D2④：Alt+拖拽复制 / 普通拖拽移动时间位置
     v.appendChild(d);
 
     // 接帧条（同一轨相邻两段都已生成且接帧数>0 时显示）
@@ -490,9 +491,113 @@ document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
   if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if((e.ctrlKey || e.metaKey) && (e.key === 'j' || e.key === 'J')){ e.preventDefault(); addMarkAtPlayhead(); } // D2①：手动标记点（剪映 Ctrl+J）
   else if(!e.ctrlKey && !e.metaKey && (e.key === 'v' || e.key === 'V')){ cycleVersion(); } // 带 Ctrl 的 V（粘贴）归 clipkit
   else if(e.key === 'Delete' || e.key === 'Backspace'){ $('toolDel').click(); }
 });
+
+/* ---------- D2①：手动标记点 / D2④：Alt+拖拽复制 / D2③：闭合空隙 ---------- */
+function addMarkAtPlayhead(){
+  const t = Math.round(S.playT * 100) / 100;
+  if((S.marks || []).some(m => Math.abs(m.t - t) < 0.01)) return toast('播放头处已有标记 ' + fmtDur(t));
+  S.marks.push({ id: uid(), t });
+  renderRuler();
+  toast('已手动打标记 ' + fmtDur(t) + '（点小旗跳转 · 右键删除）');
+}
+
+/* D2④：片段拖拽（真实指针事件）。不按 Alt = 改时间位置；按住 Alt 拖出副本，原片段留在原位不动。
+   拖拽期间只移动 DOM transform，松手才落数据 + 重新渲染；<4px 的位移不触发拖拽（保留点击选中）。 */
+function attachClipDrag(d, c, tkKey){
+  // 片段里的缩略图默认是浏览器原生可拖图片：不关掉会触发原生 dragstart → pointercancel，拖拽只走 3px 就被取消
+  d.draggable = false;
+  d.querySelectorAll('img').forEach(im => { im.draggable = false; });
+  d.addEventListener('dragstart', e => e.preventDefault());
+  d.addEventListener('pointerdown', e => {
+    if(e.button !== 0) return;
+    if(tkLocked(tkKey)){ toast(tkLockName(tkKey)); return; } // 锁定轨不可拖
+    if(c.disabled || tkHidden(tkKey)) return;
+    const arr = tkKey === 'v2' ? S.clips2 : S.clips;
+    const startX = e.clientX, orig = c.start;
+    let moved = false, alt = !!e.altKey, dx = 0;
+    const onMove = ev => {
+      dx = ev.clientX - startX;
+      if(Math.abs(dx) > 3) moved = true;
+      if(ev.altKey) alt = true;
+      if(moved){
+        d.style.transform = 'translateX(' + dx + 'px)';
+        d.style.zIndex = 12; d.style.opacity = '.82'; d.style.cursor = 'grabbing';
+        d.classList.toggle('drag-copy', alt);
+      }
+    };
+    const onUp = ev => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if(ev && ev.altKey) alt = true;
+      d.style.transform = ''; d.style.zIndex = ''; d.style.opacity = ''; d.style.cursor = '';
+      d.classList.remove('drag-copy');
+      if(!moved) return; // 没拖动 → 交给 onclick 走普通选中
+      window._tlDragMoved = true;
+      setTimeout(() => { window._tlDragMoved = false; }, 0);
+      const ns = Math.max(0, Math.round((orig + dx / S.zoom) * 10) / 10);
+      if(alt){
+        const cp = Object.assign({}, c, { id: uid(), start: ns, versions: c.versions.slice(), tags: (c.tags || []).slice(), sel: true, disabled: false });
+        arr.forEach(x => { x.sel = false; });
+        arr.push(cp);
+        arr.sort((a, b) => a.start - b.start);
+        layout();
+        if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(cp);
+        toast('Alt+拖拽：已复制一份到 ' + fmtDur(ns) + '（原片段留在原位未动）');
+      } else {
+        if(Math.abs(ns - orig) < 0.05) return;
+        arr.forEach(x => { x.sel = false; });
+        c.sel = true;
+        c.start = ns;
+        arr.sort((a, b) => a.start - b.start);
+        layout();
+        if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(c);
+        toast('片段已拖到 ' + fmtDur(ns));
+      }
+    };
+    const onCancel = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      d.style.transform = ''; d.style.zIndex = ''; d.style.opacity = ''; d.style.cursor = '';
+      d.classList.remove('drag-copy');
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  });
+}
+
+/* D2③：闭合空隙——把该轨的片段按时间顺序逐个左移补齐前面的空缝（可单轨可批量）。有序数组按起点重排，衔接成 0 缝隙。 */
+function shiftTrackGaps(key){
+  const arr = key === 'v1' ? S.clips : key === 'v2' ? S.clips2 : key === 'aud' ? S.auds : key === 'sub' ? S.subs : null;
+  if(!arr) return 0;
+  arr.sort((a, b) => a.start - b.start);
+  let cursor = 0, moved = 0;
+  arr.forEach(c => {
+    if(c.start > cursor + 0.001){ c.start = Math.round(cursor * 1000) / 1000; moved++; }
+    cursor = Math.max(cursor, c.start + c.dur);
+  });
+  return moved;
+}
+function closeGaps(key){
+  if(!key || key === 'all'){
+    const locked = TK_KEYS.filter(k => tkLocked(k));
+    let moved = 0;
+    TK_KEYS.forEach(k => { if(!tkLocked(k)) moved += shiftTrackGaps(k); });
+    layout();
+    toast(moved ? ('已闭合全部轨道空隙：共左移 ' + moved + ' 段' + (locked.length ? '（锁定的轨跳过）' : '')) : '当前没有需要闭合的空隙');
+    return moved;
+  }
+  if(tkLocked(key)){ toast(tkLockName(key)); return 0; }
+  const n = shiftTrackGaps(key);
+  layout();
+  toast(n ? ('已闭合「' + TK_LABELS[key] + '」的空隙：' + n + ' 段左移补齐') : ('「' + TK_LABELS[key] + '」没有需要闭合的空隙'));
+  return n;
+}
 
 /* ---------- P17：媒体架卡片拖到时间轴 → 自动建段落段（剪映：拖入空轨槽自动新建轨道落段） ---------- */
 function tlDropHandlers(){

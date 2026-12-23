@@ -65,8 +65,29 @@ $('btnRun').onclick = () => {
     }
   }, 120);
 };
-$('btnExport').onclick = () => toast('导出当前段（演示）');
-$('btnExportAll').onclick = () => toast('合并导出全部片段（演示）');
+/* D2②：导出单真实过滤停用片段（derived from S：gen && !disabled）；
+   注意导出演算仍是本地演示 toast（没有后端/文件产出），过滤逻辑真实生效在 buildExportPlan/S.lastExportPlan */
+function buildExportPlan(){
+  const list = S.clips.concat(S.clips2).filter(c => c.gen && !c.disabled);
+  return list.map((c, i) => ({
+    order: i + 1, clipId: c.id, track: S.clips.indexOf(c) >= 0 ? 'v1' : 'v2',
+    start: c.start, dur: c.dur, cur: c.cur, name: c.name || null,
+  }));
+}
+window.buildExportPlan = buildExportPlan;
+$('btnExport').onclick = () => {
+  const c = selectedClip();
+  if(!c) return toast('未选中片段');
+  if(c.disabled) return toast('该片段已停用，不计入导出');
+  S.lastExportPlan = buildExportPlan().filter(x => x.clipId === c.id);
+  toast('导出当前段（演示）：' + c.dur.toFixed(1) + 's 已列入导出单');
+};
+$('btnExportAll').onclick = () => {
+  const plan = buildExportPlan();
+  S.lastExportPlan = plan;
+  if(!plan.length) return toast('没有可导出的已生成片段（停用片段不计入导出）');
+  toast('合并导出：' + plan.length + ' 段 · 净 ' + fmtDur(plan.reduce((s, x) => s + x.dur, 0)) + '（演示：已停用片段已过滤）');
+};
 
 /* v3：监视器顶行「覆写」图标钮——点击循环 覆盖→续接→首尾帧（原运行条上的「运行方式」下拉收进这里） */
 const RUN_MODES = ['覆盖', '续接', '首尾帧'];

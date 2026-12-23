@@ -285,3 +285,11 @@
   - S 独奏：S.trackSolo 一次只一条轨；独奏轨强制可见/可听（覆盖自身手动 hidden/muted），其余三轨有效隐藏+有效静音（tkHidden/tkMuted 派生，不改写各自手动状态）；再点同一 S 取消，原手动隐藏/静音原样回来；点另一轨 S 切换独奏。
 - 边界如实说明：导演台当前没有真实音频播放/后端导出（播放只是走时间轴、导出是 demo toast），所以静音/隐藏对「真实发声/真实导出文件」的边界只做到状态+时间轴显示层；rAF 播放头与 demo 导出提示未接音频引擎。选轨选择联动 syncAfterTracks：锁定/隐藏清掉当前选中时提示词窗退回时间轴属性面。
 - 测试：新增 smoke D1 五组断言（轨道头骨架/锁定全链/四轨隐藏数据保留/静音独奏状态恢复/真实拖矮折叠状态保留与轨头同步）。smoke 35/35 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
+
+### 剪映时间轴隐藏功能实装 · D2 效率三件套 + 快捷键速查（2026-12-23）
+- ① 手动标记点：Ctrl+J 在播放头处打标记（S.marks[{id,t}]，同位置不重复叠加），标尺上渲染琥珀小旗 .tl-mark（title 显示时间）；点旗跳播放头、右键旗删除（toast + 标尺即时刷新）；整屏重渲染（renderRuler）标记不丢。
+- ② 停用片段：片段右键菜单「停用片段/启用片段」（.clip.disabled 灰化斜纹 opacity .55、不可选/不可拖、清掉选中；selectedClip() 过滤 disabled）。净时长 updateInfo 剔除 disabled（42.00→32.00 实测）；导出链 buildExportPlan() 真实过滤 disabled（window.buildExportPlan / S.lastExportPlan；合并导出 toast 报「3 段 · 净 00:32.00（演示：已停用片段已过滤）」），右键启用恢复 42.00/4 段/可选。边界如实说明：导出演算仍是本地 demo toast（后端无真实文件导出），过滤逻辑在唯一导出计划入口真实生效。
+- ③ 闭合空隙：window.closeGaps(key|null='all')——按起点排序后逐个左移补缝（首段归 0，cursor=前段终点，重叠保持），支持 v1/v2/aud/sub 单轨与全轨批量（锁定轨跳过并 toast 说明）。入口：轨道空白右键（v1/v2/aud/sub 各自菜单动态项「闭合「<轨名>」空隙」+「闭合全部轨道空隙」）、片段右键「闭合本轨空隙」、音频右键「闭合音频轨空隙」。新增 vTrack2 右键监听（此前轨道2 无右键）。
+- ④ Alt+拖拽复制片段：renderTrackClips 为每个片段挂真实 pointerdown/pointermove/pointerup 拖拽（原无片段拖拽）。普通拖拽=改 c.start（0.1s 取整，排序重排）；按住 Alt 拖出=克隆（新 id、继承 versions/tags/name/dur/join/gen/tone，sel=true，原片段留在原位未动）；拖拽中 transform 预览，<4px 不当拖拽保留点击选中；锁定/停用轨不可拖。修了真 bug：片段缩略图 img 原生 draggable 触发浏览器 dragstart→pointercancel（拖 3px 被取消、dx 截断），现 d.draggable=false + img.draggable=false + dragstart preventDefault，pointercancel 只还原样式不落数据。
+- ⑤ 快捷键速查：⋮ 参数面板新增「⌨ 快捷键速查」按钮（index.html #btnShortcuts），? 键亦可（输入框聚焦时不触发）；fixed overlay .kbdov/.kbd-card（z-index 95，不挤压布局，实测 panelTl 几何不变）列出导演台当前真实可用的 14 条：空格/Delete·Backspace/V/Ctrl+C/V/D/A/Ctrl+J/?/Esc/Alt+拖拽/滚轮缩放/双击预览/右键菜单；卡片内点击不关、Esc 关、点背景关。
+- 测试（独跑）：smoke 40/40（+D2 五组断言：标记/停用导出过滤/闭合空隙含批量与锁定跳过/Alt 真实鼠标拖拽复制+普通拖拽移动/速查 overlay 开关与几何不扰）；tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。

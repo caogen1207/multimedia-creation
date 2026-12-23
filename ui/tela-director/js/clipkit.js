@@ -58,6 +58,21 @@
     '.ctxm .ic{width:16px; text-align:center; opacity:.85}',
     '.ctxm .k{margin-left:auto; color:#7b8496; font-size:11px; padding-left:14px; white-space:nowrap}',
     '.ctxm .sep{height:1px; background:#2a2f3d; margin:5px 4px}',
+    '.clip.drag-copy{outline:2px dashed var(--cyan); outline-offset:-2px; opacity:.9 !important}',
+    // D2⑤：快捷键速查 overlay（fixed 浮层，不挤压布局）
+    '.kbdov{position:fixed; inset:0; z-index:95; background:rgba(4,6,12,.62); display:flex; align-items:center; justify-content:center}',
+    '.kbdov[hidden]{display:none}',
+    '.kbd-card{width:min(720px,92vw); max-height:82vh; overflow:auto; background:#14151b; border:1px solid #303647; border-radius:14px; box-shadow:0 18px 50px rgba(0,0,0,.6); padding:16px 18px}',
+    '.kbd-hd{display:flex; align-items:center; gap:10px; margin-bottom:10px}',
+    '.kbd-hd b{font-size:15px; color:#eaf0ff}',
+    '.kbd-hd span{font-size:11px; color:var(--dim)}',
+    '.kbd-hd .kbd-x{margin-left:auto; border:1px solid var(--line); background:#1c1c22; color:#aab3c5; border-radius:7px; width:26px; height:24px; cursor:pointer}',
+    '.kbd-hd .kbd-x:hover{color:#fff; border-color:var(--cyan)}',
+    '.kbd-grid{display:grid; grid-template-columns:1fr 1fr; gap:4px 18px}',
+    '@media(max-width:700px){.kbd-grid{grid-template-columns:1fr}}',
+    '.kbd-row{display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px dashed #23232a; font-size:12px; color:#c6cfdc}',
+    '.kbd-row span{flex:1; min-width:0}',
+    '.kbd-row kbd{flex:none; font:11px Consolas,monospace; color:var(--cyan); background:#1b1b24; border:1px solid #2f3345; border-radius:5px; padding:2px 7px; white-space:nowrap}',
   ].join('');
   document.head.appendChild(css);
 
@@ -266,16 +281,40 @@
     { t: '全选片段', k: 'Ctrl+A', f: selectAllClips },
     { t: '时间轴属性', f: () => showFace('props') },
   ];
+  function toggleClipDisabled(c){
+    const key = trackKeyOf(c);
+    if(tkLocked(key)) return toast(tkLockName(key));
+    c.disabled = !c.disabled;
+    if(c.sel) c.sel = false;
+    renderClips(); updateInfo();
+    if(face === 'video'){
+      if(selectedClip()) renderFace(); else showFace('props');
+    }
+    toast(c.disabled ? '已停用片段：灰化斜纹 · 不可选/不参与运行 · 不计入净时长/导出（右键可启用）' : '已启用片段：恢复可选 · 计入净时长/导出');
+  }
+  function deleteClipDirect(c){
+    const key = trackKeyOf(c);
+    if(tkLocked(key)) return toast(tkLockName(key));
+    const arr = trackOf(c), i = arr.indexOf(c);
+    if(i < 0) return;
+    arr.splice(i, 1);
+    layout();
+    if(face === 'video'){ if(selectedClip()) renderFace(); else showFace('props'); }
+    toast('已删除片段');
+  }
   function clipMenuItems(c){
+    const key = trackKeyOf(c);
     return [
       { ic: '✏', t: '重命名', k: 'Enter', f: () => renameClip(c) },
       { ic: '⧉', t: '复制到剪贴板', k: 'Ctrl+C', f: () => copyClip(c) },
-      { ic: '⧉', t: '复制此段到其后', k: 'Ctrl+D', f: () => { selectClip(c.id); $('toolDup').click(); } },
-      { ic: 'V', t: '切换版本', k: 'V', dis: !(c.gen && c.versions.length > 1), f: () => { selectClip(c.id); cycleVersion(); } },
-      { ic: '◆', t: '接帧设置', sub: true, f: () => { selectClip(c.id); toast('接帧就在参数条上，已选中该段可直接改'); } },
-      { ic: '⤓', t: '导出当前段', f: () => $('btnExport').click() },
+      { ic: '⧉', t: '复制此段到其后', k: 'Ctrl+D', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能复制'); selectClip(c.id); $('toolDup').click(); } },
+      { ic: 'V', t: '切换版本', k: 'V', dis: !(c.gen && c.versions.length > 1) || !!c.disabled, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能切换版本'); selectClip(c.id); if(selectedClip() === c) cycleVersion(); } },
+      { ic: '◆', t: '接帧设置', sub: true, f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，启用后才能设置接帧'); selectClip(c.id); if(selectedClip() === c) toast('接帧就在参数条上，已选中该段可直接改'); } },
+      { ic: '⤓', t: '导出当前段', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，不计入导出'); selectClip(c.id); if(selectedClip() === c) $('btnExport').click(); } },
+      { ic: c.disabled ? '▶' : '⏸', t: c.disabled ? '启用片段' : '停用片段', f: () => toggleClipDisabled(c) }, // D2②
+      { ic: '⇤', t: '闭合本轨空隙', f: () => closeGaps(key) }, // D2③
       { sep: true },
-      { ic: '🗑', t: '删除此段', k: 'Del', f: () => { selectClip(c.id); $('toolDel').click(); } },
+      { ic: '🗑', t: '删除此段', k: 'Del', f: () => deleteClipDirect(c) },
     ].concat(tailItems);
   }
   function audioMenuItems(a){
@@ -284,17 +323,22 @@
       { ic: '🎚', t: '音量 / 淡入淡出', f: () => selectAudById(a.id) },
       { ic: '✂', t: '编辑音频', sub: true, f: () => toast('编辑音频子页即将上线（演示）') },
       { ic: '♫', t: '音频分离', sub: true, f: () => toast('音频分离即将上线（演示）') },
+      { ic: '⇤', t: '闭合音频轨空隙', f: () => closeGaps('aud') },
       { sep: true },
       { ic: '🗑', t: '删除', k: 'Del', f: () => { if(tkLocked('aud')) return toast(tkLockName('aud')); S.auds = S.auds.filter(x => x !== a); if(curAud === a) curAud = null; drawWave(); updateInfo(); toast('已删除音频段'); } },
     ].concat(tailItems);
   }
-  function emptyMenuItems(){
-    return [
+  function emptyMenuItems(trackKey){
+    const items = [
       { ic: '＋', t: '添加一段', k: '＋', f: () => $('toolAdd').click() },
       { ic: '♪', t: '在播放头添加音频', f: () => $('toolAud').click() },
       { ic: '文', t: '添加字幕', f: () => { addSub(); showFace('subs'); } }, // P6：空轨/空白处直达字幕
       { ic: '▤', t: '时间轴属性', sub: true, f: () => showFace('props') },
-    ].concat(tailItems);
+    ];
+    if(trackKey && TK_LABELS[trackKey]) items.push({ ic: '⇤', t: '闭合「' + TK_LABELS[trackKey] + '」空隙', f: () => closeGaps(trackKey) });
+    items.push({ ic: '⇤', t: '闭合全部轨道空隙', f: () => closeGaps('all') });
+    items.push({ ic: '⌨', t: '快捷键速查', k: '?', f: () => openKbdHelp() });
+    return items.concat(tailItems);
   }
   function renameClip(c){
     const v = prompt('片段名字', c.name || ('段' + (S.clips.indexOf(c) + 1)));
@@ -397,27 +441,72 @@
     ovfDd.style.top = (r.bottom + 4) + 'px';
   }
 
+  /* ================= D2⑤：快捷键速查 overlay（⋮ 参数面板入口按钮 + ? 键；Esc / 点外部关闭；fixed 不挤压布局） ================= */
+  const KBD_ROWS = [
+    ['播放 / 暂停', '空格'],
+    ['删除选中片段', 'Delete / Backspace'],
+    ['切换当前片段版本', 'V'],
+    ['复制选中片段（剪贴板）', 'Ctrl+C'],
+    ['粘贴片段到选中段之后', 'Ctrl+V'],
+    ['复制当前段到其后（Ctrl+D）', 'Ctrl+D'],
+    ['全选可编辑片段（跳过锁定/停用）', 'Ctrl+A'],
+    ['在播放头处打手动标记点', 'Ctrl+J'],
+    ['打开 / 关闭本快捷键速查', '?'],
+    ['关闭菜单 / 速查面板', 'Esc'],
+    ['按住 Alt 拖动片段 = 拖出副本（原段不动）', 'Alt+拖拽'],
+    ['鼠标在时间轴上滚动 = 缩放时间轴', '滚轮'],
+    ['双击已生成的片段 = 在监视器预览该段', '双击'],
+    ['右键片段 / 轨道空白 = 上下文菜单', '右键'],
+  ];
+  let kbdOv = null;
+  function ensureKbd(){
+    if(kbdOv) return kbdOv;
+    kbdOv = document.createElement('div');
+    kbdOv.className = 'kbdov'; kbdOv.hidden = true;
+    kbdOv.innerHTML = '<div class="kbd-card" role="dialog" aria-label="快捷键速查"><div class="kbd-hd"><b>⌨ 快捷键速查</b><span>导演台当前可用 · 按 Esc 或点外部关闭</span><button type="button" class="kbd-x" title="关闭（Esc）">✕</button></div><div class="kbd-grid">'
+      + KBD_ROWS.map(r => '<div class="kbd-row"><span>' + r[0] + '</span><kbd>' + r[1] + '</kbd></div>').join('') + '</div></div>';
+    kbdOv.addEventListener('click', e => { if(e.target === kbdOv) closeKbdHelp(); });
+    kbdOv.querySelector('.kbd-x').onclick = () => closeKbdHelp();
+    document.body.appendChild(kbdOv);
+    return kbdOv;
+  }
+  function openKbdHelp(){
+    closeMenu(); closeOvf();
+    ensureKbd().hidden = false;
+    const mp = $id('tlMenuPanel'); if(mp) mp.hidden = true;
+  }
+  function closeKbdHelp(){ if(kbdOv) kbdOv.hidden = true; }
+  function toggleKbdHelp(){ if(!kbdOv || kbdOv.hidden) openKbdHelp(); else closeKbdHelp(); }
+
   /* ================= 事件挂载 ================= */
   function boot(){
     tabsInit();
     try { const nm = localStorage.getItem(TL_NAME_KEY); if(nm){ const chip = $('tlNameChip'); if(chip) chip.textContent = nm; } } catch { }
+    const bShort = $id('btnShortcuts'); if(bShort) bShort.onclick = () => openKbdHelp();
 
-    const vt = $('vTrack'), at = $('aTrack');
-    if(vt) vt.addEventListener('contextmenu', e => {
-      e.preventDefault();
-      const el = e.target.closest('.clip');
-      if(el && el.dataset.id){
-        const c = S.clips.find(x => String(x.id) === el.dataset.id);
-        if(c) return openMenu('片段 · ' + (c.name || ('段' + (S.clips.indexOf(c) + 1))), clipMenuItems(c), e.clientX, e.clientY);
-      }
-      openMenu('时间轴', emptyMenuItems(), e.clientX, e.clientY);
-    });
+    function wireClipContext(host, key){
+      if(!host) return;
+      host.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const el = e.target.closest('.clip');
+        if(el && el.dataset.id){
+          const arr = key === 'v2' ? S.clips2 : S.clips;
+          const c = arr.find(x => String(x.id) === el.dataset.id);
+          if(c) return openMenu('片段 · ' + (c.name || ('段' + (arr.indexOf(c) + 1))) + (c.disabled ? '（已停用）' : ''), clipMenuItems(c), e.clientX, e.clientY);
+        }
+        openMenu('时间轴 · ' + TK_LABELS[key], emptyMenuItems(key), e.clientX, e.clientY);
+      });
+    }
+    wireClipContext($('vTrack'), 'v1');
+    wireClipContext($('vTrack2'), 'v2'); // D2：轨道2 片段也能右键（停用/闭合空隙/启用等）
+    wireClipContext($('sTrack'), 'sub');
+    const at = $('aTrack');
     if(at){
       at.addEventListener('contextmenu', e => {
         e.preventDefault();
         const a = audAt(e.clientX);
         if(a) return openMenu('音频 · ' + (a.name || '配乐'), audioMenuItems(a), e.clientX, e.clientY);
-        openMenu('时间轴', emptyMenuItems(), e.clientX, e.clientY);
+        openMenu('时间轴 · 音频轨', emptyMenuItems('aud'), e.clientX, e.clientY);
       });
       at.addEventListener('pointerdown', e => {
         const a = audAt(e.clientX);
@@ -425,8 +514,6 @@
         if(!a && face !== 'script') showFace('props');
       });
     }
-    const stk = $('sTrack'); // P6：字幕轨空白右键也走同一份空时间轴菜单（含「添加字幕」）
-    if(stk) stk.addEventListener('contextmenu', e => { e.preventDefault(); openMenu('时间轴', emptyMenuItems(), e.clientX, e.clientY); });
     document.addEventListener('click', e => {
       if(!menu.hidden && !menu.contains(e.target)) closeMenu();
       if(ovfDd && !ovfDd.contains(e.target) && !e.target.closest('.ovf')) closeOvf();
@@ -434,7 +521,8 @@
     document.addEventListener('keydown', e => {
       const tag = e.target.tagName;
       if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
-      if(e.key === 'Escape'){ closeMenu(); closeOvf(); return; }
+      if(e.key === 'Escape'){ closeMenu(); closeOvf(); closeKbdHelp(); return; }
+      if(e.key === '?'){ e.preventDefault(); toggleKbdHelp(); return; }
       const ctrl = e.ctrlKey || e.metaKey;
       if(ctrl && (e.key === 'c' || e.key === 'C')){ const c = selectedClip(); if(c && S.clips.filter(x => x.sel).length === 1) copyClip(c); return; }
       if(ctrl && (e.key === 'v' || e.key === 'V')){ if(S._copy){ pasteClip(); e.preventDefault(); } return; }
@@ -449,6 +537,7 @@
     fitRows();
   }
   function audAt(clientX){
+    if(tkHidden('aud')) return null;
     const rect = $('tlCanvas').getBoundingClientRect();
     const t = (clientX - rect.left) / S.zoom;
     return S.auds.find(x => t >= x.start && t <= x.start + x.dur) || null;
