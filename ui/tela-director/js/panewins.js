@@ -161,6 +161,7 @@
 		}
 		persist(); buildGutters(); layoutExtTracks(); // 先重建拖拽线再定位它们：顺序反了新线会漏掉绝对定位
 		if (!on) for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); // 回普通模式：按记忆比例恢复 inline 尺寸
+		relinkTracks(); // 进入/退出拉长都会改变左列与右列的可用空间：媒体架/标签库立即按新空间重算
 		setTimeout(() => window.dispatchEvent(new Event("resize")), 30); // 提示时间轴画布重排
 	}
 	function layoutExtTracks() {
@@ -177,6 +178,10 @@
 		if (gT) { gT.style.position = "absolute"; gT.style.margin = "0"; gT.style.height = "7px"; gT.style.width = "100%"; gT.style.left = "0"; gT.style.right = "0"; gT.style.top = "auto"; gT.style.bottom = (tlPx - 3) + "px"; }
 	}
 	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
+	// 四窗联动保底：任何一个窗改变大小，其余按记忆比例跟着缩（媒体架不跟着缩就会凸出左列、被文案台盖住——"运行按钮被遮"就是这么来的）
+	function relinkTracks(skipId) {
+		for (const tt of TRACKS) if (tt.id !== skipId && (tt.id === "media" || tt.id === "tags")) applyTrack(tt);
+	}
 	function applyTrack(t) {
 		const target = document.querySelector(t.target);
 		const host = target && target.parentElement;
@@ -212,18 +217,23 @@
 				if (t.id === "right") m.style.gridTemplateColumns = "minmax(0,1fr) " + Math.round(px) + "px";
 				else m.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(px) + "px";
 				layoutExtTracks(); // 网格轨道与两根绝对定位拖拽线一起跟随
+				relinkTracks(t.id); // 拖拽实时联动（拉长模式）
 				return;
 			}
 			target.style.flex = "0 0 auto";
 			if (t.axis === "w") target.style.width = px + "px"; else target.style.height = px + "px";
+			relinkTracks(t.id); // 拖拽实时联动：文案台变宽的同时媒体架同步收窄，监视器永远留活路（保底 ≥53px）
 		};
 		const up = () => {
 			window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
 			g.classList.remove("pw-gut-max");
-			if (extMode) { persist(); return; } // 拉长模式的比例在拖拽中已即时保存：松手别拿面板 rect 反算——rect 被官方固定尺寸锁住时会把错误比例写回记忆
-			const px = t.axis === "w" ? target.getBoundingClientRect().width : target.getBoundingClientRect().height;
-			S.tracks[t.id] = px / hostSize(host, t.axis);
-			persist();
+			if (extMode) persist();
+			else {
+				const px = t.axis === "w" ? target.getBoundingClientRect().width : target.getBoundingClientRect().height;
+				S.tracks[t.id] = px / hostSize(host, t.axis);
+				persist();
+			}
+			relinkTracks(t.id); // 松手联动收尾：把所有还挂旧尺寸的窗按新容器重算一遍
 		};
 		window.addEventListener("pointermove", move); // 挂 window 而不是挂线：拉长模式中线会跟着边界挪走，挂线上拖到中途会失联
 		window.addEventListener("pointerup", up);
