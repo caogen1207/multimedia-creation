@@ -185,3 +185,15 @@
 - 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\state.js, js\media.js, js\timeline.js, js\panewins.js}；workspace\{tdcdp.cjs, audit_four.cjs, shrink_audit.cjs}。
 - 生效方式：纯 UI/前端脚本改动，无需重载后端；导演台页面刷新即生效。
 - 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30。
+
+## 2026-12-23 批次2实装：选择联动 + 右键菜单（P16/P21/P23/P24/P25/P26/P10/P5，P7 收尾）
+- 新增 ui\tela-director\js\clipkit.js（IIFE 暴露 window.ClipKit，timeline.js 之后加载）。
+- P21 三面换脸（铁律：不开第五窗，文案台窗内原位切换）：选视频片段→「片段·画面」面（名字/时长/接帧/种子/画布 + 画面与色彩 + 动画▸子页 + 输出组）；点音频轨上的音频→「片段·音频」面（音量/淡入/淡出 滑杆+数值框双向联动 P5 + 响度归一 + 编辑▸/高级▸）；点时间轴空白→「时间轴·基础属性」面（名字/总时长/段数/音频数/帧率/存储路径）。页签栏动态「▣ 片段」页签随换脸出现，点「文案台」页签回文本面。
+- P16：tl-a 新增时间轴名字胶囊 tlNameChip（localStorage qstudio.tl.name 持久，属性面可改名即时刷新）。
+- P23-P25 右键菜单：片段右键 = 共同骨架（重命名 Enter/复制 Ctrl+C/复制其后 Ctrl+D/切换版本 V/接帧▸/导出/删除 Del）+ 尾部通用组（全选 Ctrl+A/时间轴属性）；音频右键 = 重命名/音量·淡入淡出/编辑▸/音频分离▸/删除；空白右键 = 添加一段/播放头添加音频/属性▸。菜单行右端快捷键列兼新手教学；▸ 为面板头与菜单统一的子页入口符号。Ctrl+C/V/D/A 已实装（全选多段时 Ctrl+C 拒绝歧义复制）。
+- P26：配色改色点排（9 预设色点 + 自定义取色器）→ 片段缩略图 hue 滤镜；带 ↺ 复位。
+- P10：标签行（筛选/分类/页签）单行裁切，溢出时行尾出现「≫」收纳按钮 → 下拉列出被挤下的标签，点条目行自动滚到位并触发。
+- P7 收尾：音频轨点击选段（波形青色描边高亮，与片段选中态同色板）+ 参数面联动。
+- 文件：ui\tela-director\js\clipkit.js（新）、ui\tela-director\index.html、ui\tela-director\js\timeline.js；workspace\smoke.cjs（功能烟测脚本）。
+- 生效方式：纯前端脚本，页面刷新即生效；未动后端。
+- 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 10/10（换脸/色点/右键菜单/快捷键/收纳/无JS错误全绿）。

@@ -86,6 +86,7 @@
           <div class="tl-a">
             <span class="tl-title"><span class="burger" id="tlBurger" title="折叠">&#9776;</span>时间轴控制器</span>
             <span class="proj-chip" id="projChip">测试2</span>
+            <span class="proj-chip" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或文案台属性面可改">时间轴 1</span>
             <span class="pass-toggle">
               <button id="pass1">1采</button><button id="pass2" class="on">2采</button>
             </span>
@@ -163,10 +164,11 @@
     <!-- ============ 右列：文案台 + 快捷标签库 ============ -->
     <div class="rightcol">
       <div class="script" id="panelScript">
-        <div class="tabs">
+        <div class="tabs" id="scriptTabs">
           <button class="on">文案台</button><button>我的</button><button>AI 导演</button><button>备角</button><button>术语</button>
         </div>
         <textarea id="scriptBox" spellcheck="false"></textarea>
+        <div class="pface" id="paramFace" hidden></div>
       </div>
       <div class="taglib" id="panelTags">
         <div class="phead">&#127991; 快捷标签库 <span class="cnt" id="tagCnt">枚 #4</span>
@@ -207,6 +209,7 @@
 <script src="js/state.js"></script>
 <script src="js/media.js"></script>
 <script src="js/timeline.js"></script>
+<script src="js/clipkit.js"></script>
 <script src="js/run.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/main.js"></script>

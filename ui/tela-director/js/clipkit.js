@@ -1,0 +1,410 @@
+/* clipkit.js — 导演台「选择联动 + 右键菜单 + 溢出收纳」工具包（剪映 2026-12-23 借鉴：P21/P23/P24/P25/P26/P16/P10/P5）
+ * 铁律：绝不新增第五面板窗——参数面在文案台窗内【原位换脸】（片段·画面 / 片段·音频 / 时间轴属性），四窗保持同级互不遮挡。
+ * 三面换脸：选中视频片段→画面面；选中音频片段→音频面；点时间轴空白→属性面；点「文案台」页签回到文本面。
+ * 右键菜单：共同骨架（重命名/删除 + 尾部通用组）+ 类型中部专属；菜单行右端标快捷键（兼新手教学）；▸ 是统一「子页入口」图标（面板头与菜单共用）。
+ * 快捷键 Ctrl+C/V/D/A；标签行溢出时出现「≫」收纳按钮（被挤下的标签收进下拉）；混合配色用预设色点排（色点+自定义取色器）。
+ * 形态：经典脚本 IIFE，仅暴露 window.ClipKit；须在 timeline.js 之后加载。
+ */
+(function () {
+  'use strict';
+  if (window.ClipKit) return;
+  const $id = (id) => document.getElementById(id);
+  const TL_NAME_KEY = "qstudio.tl.name";
+
+  /* ---------- 样式（自注入，与 panewins/tdmenu 同形态；注入晚于 base/timeline.css，后写优先） ---------- */
+  const css = document.createElement('style');
+  css.textContent = [
+    // P10：标签行改单行裁切（溢出由 ≫ 收纳按钮兜住），窄窗时先截标签、不截窗体
+    '.filters{flex-wrap:nowrap; overflow:hidden; position:relative}',
+    '.tagcats{flex-wrap:nowrap; overflow:hidden; position:relative}',
+    '.script .tabs{overflow:hidden; position:relative}',
+    '.ovf{position:absolute; right:2px; top:5px; z-index:8; background:#202027; border:1px solid var(--line); color:#aab3c5; border-radius:6px; padding:2px 8px; font-size:11px; cursor:pointer; display:none}',
+    '.ovf:hover{border-color:var(--cyan); color:var(--cyan)}',
+    '.ovf::before{content:""; position:absolute; left:-24px; top:-1px; bottom:-1px; width:24px; background:linear-gradient(90deg, transparent, #17171d)}',
+    '.ovf-dd{position:fixed; z-index:72; background:#14151b; border:1px solid #303647; border-radius:9px; padding:6px; min-width:180px; display:flex; flex-direction:column; gap:1px; box-shadow:0 10px 26px rgba(0,0,0,.5)}',
+    '.ovf-dd button{display:block; text-align:left; border:none; background:transparent; color:#ccd4e2; font-size:12px; padding:6px 9px; border-radius:6px; cursor:pointer}',
+    '.ovf-dd button:hover{background:rgba(108,140,255,.16); color:#fff}',
+    // P21：文案台内参数面
+    '.pface{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:9px; padding:10px 12px}',
+    '.pface[hidden]{display:none}',
+    '.pf-group{border:1px solid var(--line); border-radius:9px; background:#101014; flex:none}',
+    '.pf-hd{display:flex; align-items:center; gap:7px; padding:7px 11px; font-size:12px; font-weight:600; color:#c6cfdc; cursor:pointer; user-select:none}',
+    '.pf-hd:hover{background:#16161c}',
+    '.pf-hd .ck-arw{margin-left:auto; color:var(--dim2); font-size:11px; transition:transform .15s}',
+    '.pf-group.closed .pf-body{display:none}',
+    '.pf-group.closed .ck-arw{transform:rotate(-90deg)}',
+    '.pf-row{display:flex; align-items:center; gap:8px; padding:6px 11px; border-top:1px dashed #23232a}',
+    '.pf-row label{color:var(--dim); font-size:12px; min-width:74px; white-space:nowrap}',
+    '.pf-row input[type=range]{flex:1; accent-color:var(--cyan); min-width:60px}',
+    '.pf-row input[type=number]{width:68px}',
+    '.pf-row input[type=text]{flex:1; min-width:0}',
+    '.pf-row .rst{border:none; background:transparent; color:var(--dim2); cursor:pointer; font-size:13px; padding:2px 5px; border-radius:5px}',
+    '.pf-row .rst:hover{color:var(--cyan); background:#1c1c22}',
+    '.pf-row .val-txt{font-size:12px; color:var(--txt); font-family:Consolas,monospace}',
+    '.pf-note{padding:6px 11px; color:var(--dim2); font-size:11px; border-top:1px dashed #23232a}',
+    // P26：色点排
+    '.toneDots{display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:2px 0}',
+    '.toneDots i{width:18px; height:18px; border-radius:5px; cursor:pointer; border:1px solid #3a3a44; display:inline-block}',
+    '.toneDots i.on{outline:2px solid var(--cyan); outline-offset:1px}',
+    '.toneDots input[type=color]{width:26px; height:22px; padding:0; border:1px solid var(--line); border-radius:5px; background:#1c1c22; cursor:pointer}',
+    '.tab-clip{color:var(--cyan) !important}',
+    // P23-P25：右键菜单（共同骨架 + 快捷键列 + ▸ 子页入口）
+    '.ctxm{position:fixed; z-index:72; min-width:248px; background:#14151b; border:1px solid #303647; border-radius:10px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.55); display:flex; flex-direction:column; gap:1px}',
+    '.ctxm[hidden]{display:none}',
+    '.ctxm .hd{padding:3px 9px 6px; color:#8a93a6; font-size:11px}',
+    '.ctxm button{display:flex; align-items:center; gap:8px; border:none; background:transparent; color:#ccd4e2; font-size:12.5px; padding:7px 9px; border-radius:7px; cursor:pointer; text-align:left; width:100%}',
+    '.ctxm button:hover{background:rgba(108,140,255,.16); color:#fff}',
+    '.ctxm button.dis{opacity:.38; cursor:not-allowed}',
+    '.ctxm .ic{width:16px; text-align:center; opacity:.85}',
+    '.ctxm .k{margin-left:auto; color:#7b8496; font-size:11px; padding-left:14px; white-space:nowrap}',
+    '.ctxm .sep{height:1px; background:#2a2f3d; margin:5px 4px}',
+  ].join('');
+  document.head.appendChild(css);
+
+  /* ================= P21：文案台三面换脸（窗内原位切换，不开新窗） ================= */
+  let face = 'script', curClip = null, curAud = null, tabClip = null;
+
+  function tabsInit(){
+    const tabs = $id('scriptTabs'); if(!tabs) return;
+    const bs = [...tabs.querySelectorAll('button')];
+    bs.forEach((b, i) => { b.onclick = () => { if(i === 0) showFace('script'); else toast('「' + b.textContent + '」页签即将上线（演示占位）'); }; });
+    tabClip = document.createElement('button');
+    tabClip.className = 'tab-clip'; tabClip.textContent = '▣ 片段'; tabClip.style.display = 'none';
+    tabClip.onclick = () => showFace(face === 'audio' ? 'audio' : 'video');
+    tabs.insertBefore(tabClip, bs[1] || null);
+  }
+  function markTabs(){
+    const tabs = $id('scriptTabs'); if(!tabs) return;
+    const bs = [...tabs.querySelectorAll('button')];
+    const clipFace = face === 'video' || face === 'audio' || face === 'props';
+    if(tabClip) tabClip.style.display = clipFace ? '' : 'none';
+    bs.forEach(b => b.classList.remove('on'));
+    if(!clipFace) bs[0] && bs[0].classList.add('on'); else tabClip && tabClip.classList.add('on');
+  }
+  function showFace(f){
+    if(f === 'script'){ face = 'script'; $id('scriptBox').style.display = ''; $id('paramFace').hidden = true; markTabs(); return; }
+    curClip = f === 'video' ? (curClip || selectedClip()) : curClip;
+    face = f; renderFace();
+    $id('scriptBox').style.display = 'none'; $id('paramFace').hidden = false; markTabs();
+  }
+
+  function group(title, bodyHtml, opts){ // opts.sub=true → 整组是 ▸ 子页入口（P25 统一符号）
+    const sub = opts && opts.sub;
+    return '<div class="pf-group' + (sub ? ' closed' : '') + '" data-group="' + title + '">'
+      + '<div class="pf-hd"><span>' + title + '</span><span class="ck-arw">▸</span></div>'
+      + (sub ? '' : '<div class="pf-body">' + bodyHtml + '</div>') + '</div>';
+  }
+  function row(label, ctrlHtml, resetAct){
+    return '<div class="pf-row"><label>' + label + '</label>' + ctrlHtml
+      + (resetAct ? '<button type="button" class="rst" data-reset="' + resetAct + '" title="恢复默认">↺</button>' : '') + '</div>';
+  }
+  function sliderPair(name, val, min, max, step, unit){ // P5：滑杆+数值框双向联动
+    return '<input type="range" data-slider="' + name + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '">'
+      + '<input type="number" data-num="' + name + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span style="color:var(--dim);font-size:11px">' + (unit || '') + '</span>';
+  }
+
+  function videoFace(c){
+    if(!c) return group('片段 · 画面', '<div class="pf-note">先在时间轴上点选一个片段。</div>');
+    let html = row('名字', '<input type="text" data-act="clipname" value="' + esc(c.name || ('段' + (S.clips.indexOf(c) + 1))) + '">');
+    html += row('时长', '<input type="number" data-act="clipdur" min="1" max="600" step="0.5" value="' + c.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+    html += row('接帧', '<select data-act="clipjoin"><option value="39">◆ 39 帧</option><option value="24">◆ 24 帧</option><option value="0">◆ 0 帧</option></select>', 'join');
+    html += row('种子', '<span class="val-txt">' + S.seed + '（全局 · 二采锁定）</span>');
+    html += row('画布', '<select data-act="clipcanvas"><option>0.5 MP · 16:9 (960 x 544)</option><option>1 MP · 16:9 (1280 x 720)</option><option>2 MP · 16:9 (1920 x 1088)</option></select>');
+    const body = html;
+    let toneHtml = '<div class="toneDots">';
+    TONES.forEach((t, i) => { toneHtml += '<i data-tone="' + i + '" style="background:' + t + '" title="色点 ' + (i + 1) + '"></i>'; });
+    toneHtml += '<input type="color" data-act="clipcolor" title="自定义色" value="#4ec9b0"></div>';
+    toneHtml += '<div class="pf-row"><label>已选色</label><span class="val-txt" data-act="tone-label">' + (c.tone != null ? String(c.tone) : '无') + '</span><button type="button" class="rst" data-reset="tone" title="去掉配色">↺</button></div>';
+    const out = group('基础', body)
+      + group('画面与色彩', toneHtml)
+      + group('动画 ▸ 子页', '', { sub: true })
+      + group('输出', row('导出本段', '<button type="button" class="btn" data-act="export">⤓ 导出</button>'));
+    return out;
+  }
+  function audioFace(a){
+    if(!a) return group('片段 · 音频', '<div class="pf-note">先在音频轨上点选一段音频。</div>');
+    const volPct = Math.round((a.vol == null ? 1 : a.vol) * 100);
+    let html = row('音量', sliderPair('vol', volPct, 0, 200, 5, '%'), 'vol');
+    html += row('淡入', sliderPair('fi', (a.fi == null ? 0.5 : a.fi), 0, 3, 0.1, '秒'), 'fi');
+    html += row('淡出', sliderPair('fo', (a.fo == null ? 0.5 : a.fo), 0, 3, 0.1, '秒'), 'fo');
+    html += row('响度归一', '<input type="checkbox" data-act="norm"' + (a.norm == null || a.norm ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">统一两段之间音量</span>');
+    const body = '<div class="pf-row"><label>名字</label><input type="text" data-act="audname" value="' + esc(a.name || '配乐 ' + (S.auds.indexOf(a) + 1)) + '"></div>' + html;
+    return group('基础', body)
+      + group('编辑 ▸ 子页', '', { sub: true })
+      + group('高级 ▸ 子页', '', { sub: true });
+  }
+  function propsFace(){
+    const net = S.clips.filter(c => c.gen).reduce((s, c) => s + c.dur, 0);
+    const name = localStorage.getItem(TL_NAME_KEY) || '时间轴 1';
+    let html = row('时间轴名字', '<input type="text" data-act="tlname" value="' + esc(name) + '">');
+    html += '<div class="pf-row"><label>总时长</label><span class="val-txt">' + fmtDur(net) + '</span></div>';
+    html += '<div class="pf-row"><label>片段数</label><span class="val-txt">' + S.clips.length + ' 段</span></div>';
+    html += '<div class="pf-row"><label>音频数</label><span class="val-txt">' + S.auds.length + ' 段</span></div>';
+    html += '<div class="pf-row"><label>帧率</label><span class="val-txt">' + FPS + ' fps</span></div>';
+    return group('时间轴 · 基础属性', html)
+      + group('存储', '<div class="pf-note">本地自动保存 · 浏览器存储 qstudio.pw.tela.v1 / ' + TL_NAME_KEY + '（「工作区 → 保存布局」可命名多套）</div>');
+  }
+
+  function renderFace(){
+    const pf = $id('paramFace'); if(!pf) return;
+    pf.innerHTML = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : propsFace();
+    bindFace(pf);
+  }
+
+  /* ---------- 参数面事件绑定（滑杆↔数值双向、组折叠、编辑落数据） ---------- */
+  function bindFace(pf){
+    pf.querySelectorAll('.pf-hd').forEach(hd => {
+      hd.onclick = () => {
+        const g = hd.parentElement;
+        if(g.classList.contains('closed') && hd.parentElement.getAttribute('data-group').indexOf('▸') >= 0){ toast('「' + hd.textContent.replace('▸', '').trim() + '」子页即将上线（演示占位）'); return; }
+        g.classList.toggle('closed');
+      };
+    });
+    pf.querySelectorAll('[data-slider]').forEach(r => {
+      const n = pf.querySelector('[data-num="' + r.dataset.slider + '"]');
+      r.oninput = () => { if(n) n.value = r.value; commitSlider(r.dataset.slider, +r.value); };
+      if(n) n.oninput = () => { r.value = n.value; commitSlider(r.dataset.slider, +n.value); };
+    });
+    pf.querySelectorAll('[data-reset]').forEach(b => {
+      b.onclick = () => { const a = b.dataset.reset; if(a === 'tone' && curClip){ curClip.tone = null; renderClips(); renderFace(); toast('已去掉配色'); } else if(curAud){ curAud.vol = 1; curAud.fi = 0.5; curAud.fo = 0.5; renderFace(); toast('已恢复默认'); } };
+    });
+    pf.querySelectorAll('[data-act]').forEach(el => {
+      const act = el.dataset.act;
+      if(act === 'clipname'){ el.onchange = () => { const c = selectedClip(); if(!c) return; c.name = el.value.trim() || null; renderClips(); toast('片段已改名'); }; return; }
+      if(act === 'clipdur'){ el.onchange = () => { const c = selectedClip(); if(!c) return; applyDur(c, parseFloat(el.value) || c.dur); toast('时长已改，后续段自动顺延'); }; return; }
+      if(act === 'clipjoin'){ el.value = String((selectedClip() || { join: 39 }).join); el.onchange = () => { const c = selectedClip(); if(!c) return; c.join = parseInt(el.value, 10); renderClips(); $('selJoin').value = el.value; toast('接帧已设 ' + c.join + ' 帧'); }; return; }
+      if(act === 'clipcanvas'){ const g = $('selCanvas'); el.value = g.value; el.onchange = () => { g.value = el.value; toast('画布已同步到参数条'); }; return; }
+      if(act === 'clipcolor'){ el.oninput = () => { const c = selectedClip(); if(!c) return; c.tone = hexHue(el.value); renderClips(); const lb = pf.querySelector('[data-act="tone-label"]'); if(lb) lb.textContent = el.value; }; return; }
+      if(act === 'export'){ el.onclick = () => $('btnExport').click(); return; }
+      if(act === 'audname'){ el.onchange = () => { if(!curAud) return; curAud.name = el.value.trim() || null; toast('音频已改名'); }; return; }
+      if(act === 'norm'){ el.onchange = () => { if(curAud) curAud.norm = el.checked; toast('响度归一（演示）：' + (el.checked ? '开' : '关')); }; return; }
+      if(act === 'tlname'){ el.onchange = () => { const v = el.value.trim() || '时间轴 1'; try { localStorage.setItem(TL_NAME_KEY, v); } catch { } const chip = $('tlNameChip'); if(chip) chip.textContent = v; toast('时间轴名字已保存'); }; return; }
+    });
+    pf.querySelectorAll('[data-tone]').forEach(dot => {
+      const c = selectedClip();
+      if(c && String(c.tone) === dot.dataset.tone) dot.classList.add('on');
+      dot.onclick = () => { const cl = selectedClip(); if(!cl) return toast('未选中片段'); cl.tone = +dot.dataset.tone; renderClips(); renderFace(); };
+    });
+  }
+  function commitSlider(name, v){
+    if(!curAud) return;
+    if(name === 'vol') curAud.vol = v / 100;
+    if(name === 'fi') curAud.fi = v;
+    if(name === 'fo') curAud.fo = v;
+  }
+  function applyDur(c, nd){
+    nd = Math.max(1, Math.min(600, nd));
+    c.dur = nd;
+    const i = S.clips.indexOf(c);
+    for(let j = i + 1; j < S.clips.length; j++){
+      const need = S.clips[j - 1].start + S.clips[j - 1].dur;
+      if(S.clips[j].start < need) S.clips[j].start = need;
+    }
+    layout(); renderFace();
+  }
+
+  /* ================= P26：预设色点 + hue 换算（片段滤镜演示落点） ================= */
+  const TONES = ['#e2554f', '#f08c3a', '#f4c94a', '#5fb85f', '#38c6c9', '#4a8df0', '#8a6cf0', '#e46fb0', '#a4713d'];
+  function hexHue(hex){
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex); if(!m) return 0;
+    const r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+    if(d){ if(mx === r) h = 60 * (((g - b) / d) % 6); else if(mx === g) h = 60 * ((b - r) / d + 2); else h = 60 * ((r - g) / d + 4); }
+    return Math.round((h + 360) % 360);
+  }
+  function toneFilter(t){
+    if(t == null) return '';
+    const deg = typeof t === 'number' && t < TONES.length ? t * 40 : t; // 预设 0..8 → 每档 40°；自定义色 → 直接 hue 度数
+    return 'hue-rotate(' + deg + 'deg) saturate(1.18)';
+  }
+  window.ClipToneFilter = toneFilter; // timeline.js 的 renderClips 读取（片段滤镜）
+
+  /* ================= P23-P25：右键上下文菜单（共同骨架 + 类型中部 + 快捷键列 + ▸） ================= */
+  const menu = document.createElement('div');
+  menu.className = 'ctxm'; menu.hidden = true; document.body.appendChild(menu);
+  function closeMenu(){ menu.hidden = true; }
+  function itemHtml(it){
+    if(it.sep) return '<div class="sep"></div>';
+    const arw = it.sub ? '<span class="ck-arw">▸</span>' : '';
+    return '<button type="button" class="' + (it.dis ? 'dis' : '') + '"><span class="ic">' + (it.ic || '·') + '</span><span>' + it.t + ' ' + arw + '</span>' + (it.k ? '<span class="k">' + it.k + '</span>' : '') + '</button>';
+  }
+  function openMenu(title, items, x, y){
+    menu.innerHTML = '<div class="hd">' + title + '</div>' + items.map(itemHtml).join('');
+    menu.hidden = false;
+    menu.style.left = '0px'; menu.style.top = '0px';
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 6)) + 'px';
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 6)) + 'px';
+    let bi = 0;
+    items.forEach(it => { if(it.sep) return; const b = menu.querySelectorAll('button')[bi++]; if(b && it.f) b.onclick = () => { closeMenu(); try { it.f(); } catch { toast('菜单项执行失败'); } }; });
+  }
+  const tailItems = [
+    { sep: true },
+    { t: '全选片段', k: 'Ctrl+A', f: selectAllClips },
+    { t: '时间轴属性', f: () => showFace('props') },
+  ];
+  function clipMenuItems(c){
+    return [
+      { ic: '✏', t: '重命名', k: 'Enter', f: () => renameClip(c) },
+      { ic: '⧉', t: '复制到剪贴板', k: 'Ctrl+C', f: () => copyClip(c) },
+      { ic: '⧉', t: '复制此段到其后', k: 'Ctrl+D', f: () => { selectClip(c.id); $('toolDup').click(); } },
+      { ic: 'V', t: '切换版本', k: 'V', dis: !(c.gen && c.versions.length > 1), f: () => { selectClip(c.id); cycleVersion(); } },
+      { ic: '◆', t: '接帧设置', sub: true, f: () => { selectClip(c.id); toast('接帧就在参数条上，已选中该段可直接改'); } },
+      { ic: '⤓', t: '导出当前段', f: () => $('btnExport').click() },
+      { sep: true },
+      { ic: '🗑', t: '删除此段', k: 'Del', f: () => { selectClip(c.id); $('toolDel').click(); } },
+    ].concat(tailItems);
+  }
+  function audioMenuItems(a){
+    return [
+      { ic: '✏', t: '重命名', k: 'Enter', f: () => { const v = prompt('音频名字', a.name || '配乐 ' + (S.auds.indexOf(a) + 1)); if(v != null){ a.name = v.trim() || null; toast('音频已改名'); } } },
+      { ic: '🎚', t: '音量 / 淡入淡出', f: () => selectAudById(a.id) },
+      { ic: '✂', t: '编辑音频', sub: true, f: () => toast('编辑音频子页即将上线（演示）') },
+      { ic: '♫', t: '音频分离', sub: true, f: () => toast('音频分离即将上线（演示）') },
+      { sep: true },
+      { ic: '🗑', t: '删除', k: 'Del', f: () => { S.auds = S.auds.filter(x => x !== a); if(curAud === a) curAud = null; drawWave(); updateInfo(); toast('已删除音频段'); } },
+    ].concat(tailItems);
+  }
+  function emptyMenuItems(){
+    return [
+      { ic: '＋', t: '添加一段', k: '＋', f: () => $('toolAdd').click() },
+      { ic: '♪', t: '在播放头添加音频', f: () => $('toolAud').click() },
+      { ic: '▤', t: '时间轴属性', sub: true, f: () => showFace('props') },
+    ].concat(tailItems);
+  }
+  function renameClip(c){
+    const v = prompt('片段名字', c.name || ('段' + (S.clips.indexOf(c) + 1)));
+    if(v == null) return;
+    c.name = v.trim() || null; renderClips(); if(face === 'video') renderFace();
+  }
+  function selectAudById(id){
+    S.auds.forEach(x => x.sel = (x.id === id)); drawWave();
+    const a = S.auds.find(x => x.id === id) || null; curAud = a;
+    if(a) showFace('audio');
+  }
+
+  /* ================= 剪贴板 + 快捷键 ================= */
+  function copyClip(c){
+    S._copy = { kind: 'clip', dur: c.dur, join: c.join, versions: c.versions.slice(), cur: c.cur, gen: c.gen, tags: c.tags.slice(), name: c.name };
+    toast('已复制片段（Ctrl+V 粘贴到选中段之后）');
+  }
+  function pasteClip(){
+    const cp = S._copy; if(!cp || cp.kind !== 'clip') return toast('剪贴板里没有片段（先 Ctrl+C）');
+    const sel = selectedClip();
+    const i = sel ? S.clips.indexOf(sel) : S.clips.length - 1;
+    const start = sel ? sel.start + sel.dur : S.total;
+    S.clips.forEach(x => x.sel = false);
+    S.clips.splice(i + 1, 0, { id: uid(), start, dur: cp.dur, versions: cp.versions.slice(), cur: cp.cur, gen: cp.gen, join: cp.join, tags: cp.tags.slice(), name: cp.name, sel: true });
+    for(let j = i + 2; j < S.clips.length; j++){
+      const need = S.clips[j - 1].start + S.clips[j - 1].dur;
+      if(S.clips[j].start < need) S.clips[j].start = need;
+    }
+    layout(); toast('已粘贴片段到其后');
+  }
+  function selectAllClips(){
+    if(!S.clips.length) return;
+    S.clips.forEach(c => c.sel = true); renderClips(); updateInfo();
+    toast('已全选 ' + S.clips.length + ' 段（单击某段 = 只选它）');
+  }
+
+  /* ================= P10：标签行溢出「≫」收纳 ================= */
+  const ROWS = ['.filters', '.tagcats', '.script .tabs'];
+  let _fitTimer = null;
+  function fitSoon(){ clearTimeout(_fitTimer); _fitTimer = setTimeout(fitRows, 90); }
+  function fitRows(){
+    closeOvf();
+    for(const sel of ROWS){
+      const row = document.querySelector(sel); if(!row) continue;
+      let ov = row.querySelector(':scope > .ovf');
+      if(!ov){
+        ov = document.createElement('button'); ov.type = 'button'; ov.className = 'ovf'; ov.textContent = '≫';
+        ov.title = '被挤下的标签收在这里';
+        ov.onclick = (e) => { e.stopPropagation(); openOvf(row, ov); };
+        row.appendChild(ov);
+      }
+      ov.style.display = (row.scrollWidth - row.clientWidth > 8) ? 'block' : 'none';
+    }
+  }
+  let ovfDd = null;
+  function closeOvf(){ if(ovfDd){ ovfDd.remove(); ovfDd = null; } }
+  function openOvf(row, ov){
+    closeOvf(); closeMenu();
+    const hiddenItems = [...row.children].filter(c => !c.classList.contains('ovf') && (c.offsetLeft + c.offsetWidth > row.clientWidth - 2 || c.offsetLeft < -2));
+    if(!hiddenItems.length) return toast('当前没有溢出的标签');
+    ovfDd = document.createElement('div'); ovfDd.className = 'ovf-dd';
+    hiddenItems.forEach(it => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = it.textContent.replace('✕', '').trim() || '（无名项）';
+      b.onclick = () => { row.scrollLeft += (it.offsetLeft - 8); closeOvf(); it.click && it.click(); fitRows(); };
+      ovfDd.appendChild(b);
+    });
+    document.body.appendChild(ovfDd);
+    const r = ov.getBoundingClientRect();
+    ovfDd.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 190)) + 'px';
+    ovfDd.style.top = (r.bottom + 4) + 'px';
+  }
+
+  /* ================= 事件挂载 ================= */
+  function boot(){
+    tabsInit();
+    try { const nm = localStorage.getItem(TL_NAME_KEY); if(nm){ const chip = $('tlNameChip'); if(chip) chip.textContent = nm; } } catch { }
+
+    const vt = $('vTrack'), at = $('aTrack');
+    if(vt) vt.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const el = e.target.closest('.clip');
+      if(el && el.dataset.id){
+        const c = S.clips.find(x => String(x.id) === el.dataset.id);
+        if(c) return openMenu('片段 · ' + (c.name || ('段' + (S.clips.indexOf(c) + 1))), clipMenuItems(c), e.clientX, e.clientY);
+      }
+      openMenu('时间轴', emptyMenuItems(), e.clientX, e.clientY);
+    });
+    if(at){
+      at.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const a = audAt(e.clientX);
+        if(a) return openMenu('音频 · ' + (a.name || '配乐'), audioMenuItems(a), e.clientX, e.clientY);
+        openMenu('时间轴', emptyMenuItems(), e.clientX, e.clientY);
+      });
+      at.addEventListener('pointerdown', e => {
+        const a = audAt(e.clientX);
+        selectAudById(a ? a.id : -1);
+        if(!a && face !== 'script') showFace('props');
+      });
+    }
+    document.addEventListener('click', e => {
+      if(!menu.hidden && !menu.contains(e.target)) closeMenu();
+      if(ovfDd && !ovfDd.contains(e.target) && !e.target.closest('.ovf')) closeOvf();
+    });
+    document.addEventListener('keydown', e => {
+      const tag = e.target.tagName;
+      if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+      if(e.key === 'Escape'){ closeMenu(); closeOvf(); return; }
+      const ctrl = e.ctrlKey || e.metaKey;
+      if(ctrl && (e.key === 'c' || e.key === 'C')){ const c = selectedClip(); if(c && S.clips.filter(x => x.sel).length === 1) copyClip(c); return; }
+      if(ctrl && (e.key === 'v' || e.key === 'V')){ if(S._copy){ pasteClip(); e.preventDefault(); } return; }
+      if(ctrl && (e.key === 'd' || e.key === 'D')){ if(selectedClip()){ e.preventDefault(); $('toolDup').click(); } return; }
+      if(ctrl && (e.key === 'a' || e.key === 'A')){ e.preventDefault(); selectAllClips(); return; }
+    });
+    window.addEventListener('resize', fitRows);
+    for(const sel of ROWS){
+      const row = document.querySelector(sel);
+      if(row && window.MutationObserver) new MutationObserver(fitSoon).observe(row, { childList: true });
+    }
+    fitRows();
+  }
+  function audAt(clientX){
+    const rect = $('tlCanvas').getBoundingClientRect();
+    const t = (clientX - rect.left) / S.zoom;
+    return S.auds.find(x => t >= x.start && t <= x.start + x.dur) || null;
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+  /* ================= 对外钩子（timeline.js 调用） ================= */
+  window.ClipKit = {
+    onSelect: (c) => { if(!c) return; curClip = c; showFace('video'); },
+    onEmptySelect: () => showFace('props'),
+    onAudSelect: selectAudById,
+    showFace: showFace,
+    fitRows: fitRows,
+  };
+})();

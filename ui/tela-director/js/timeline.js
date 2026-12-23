@@ -43,6 +43,7 @@ function renderClips(){
     d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty');
     d.style.left = (c.start * S.zoom) + 'px';
     d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
+    if(c.tone != null && window.ClipToneFilter) d.style.filter = window.ClipToneFilter(c.tone); // P26：片段配色滤镜（色点排选中的色调）
     let inner = '';
     if(c.gen && c.versions.length) inner += '<img src="' + c.versions[c.cur] + '">';
     inner += '<span class="cnum">' + (i + 1) + '</span>'
@@ -53,6 +54,7 @@ function renderClips(){
     if(!c.gen) inner += '<span class="miss">缺1采</span>';
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
     d.innerHTML = inner;
+    d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
     d.onclick = () => selectClip(c.id);
     d.ondblclick = () => { if(c.gen) previewClip(c); };
     v.appendChild(d);
@@ -102,6 +104,7 @@ function drawWave(){
       g.fillRect(x, mid - amp, 2, amp * 2);
     }
     g.strokeStyle = 'rgba(52,211,153,.4)';
+    if(a.sel){ g.strokeStyle = 'rgba(34,211,238,.95)'; g.lineWidth = 1.5; } else { g.strokeStyle = 'rgba(52,211,153,.4)'; g.lineWidth = 1; } // 选中音频段青色描边（与片段选中态同色板）
     g.strokeRect(x0 + .5, 4.5, x1 - x0 - 1, 39);
   });
 
@@ -115,6 +118,7 @@ function drawWave(){
   });
   if(cur < S.total - 0.01) gaps.push([cur, S.total]);
   g.strokeStyle = 'rgba(29,74,44,.9)';
+  g.lineWidth = 1;
   g.setLineDash([4, 4]);
   gaps.forEach(gp => {
     g.strokeRect(gp[0] * S.zoom + .5, 4.5, (gp[1] - gp[0]) * S.zoom - 1, 39);
@@ -142,6 +146,7 @@ function selectClip(id){
   S.clips.forEach(c => c.sel = (c.id === id));
   renderClips();
   updateInfo();
+  if(window.ClipKit) window.ClipKit.onSelect(selectedClip()); // P21：选片段 → 文案台原位换脸（画面/音频面），不开新窗
 }
 function selectedClip(){
   return S.clips.find(c => c.sel) || null;
@@ -222,6 +227,7 @@ function startScrub(e){
 $('tlRuler').addEventListener('pointerdown', startScrub);
 $('vTrack').addEventListener('pointerdown', e => {
   if(e.target.closest('.clip') || e.target.closest('.join')) return;
+  if(window.ClipKit) window.ClipKit.onEmptySelect(); // P21：点时间轴空白 → 时间轴属性面（同窗换脸）
   startScrub(e);
 });
 
@@ -348,6 +354,6 @@ document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if(tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
   if(e.code === 'Space'){ e.preventDefault(); togglePlay(); }
-  else if(e.key === 'v' || e.key === 'V'){ cycleVersion(); }
+  else if(!e.ctrlKey && !e.metaKey && (e.key === 'v' || e.key === 'V')){ cycleVersion(); } // 带 Ctrl 的 V（粘贴）归 clipkit
   else if(e.key === 'Delete' || e.key === 'Backspace'){ $('toolDel').click(); }
 });
