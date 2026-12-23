@@ -136,13 +136,27 @@
         + '<textarea data-act="gprompt" rows="7" style="width:100%;min-height:118px;font-size:12px" placeholder="写给 AI 生视频的提示词…">' + esc(g.prompt || '') + '</textarea></div>'
         + '<div class="pf-note">下方「标签库」点标签直接追加进本提示词；切到其它菜单标签库自动收起。</div>';
     } else if(videoTab === 'sample'){
-      out += row('采样器', '<select data-act="gsampler">' + ['lcm', 'euler', 'euler_a', 'ddim', 'dpm++'].map(s => '<option' + ((g.sampler || 'lcm') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
-      out += row('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + (g.steps != null ? g.steps : 6) + '">');
+      const ver = (g.engine && g.engine.version) || 'tela 0.7';
+      const is07 = ver.indexOf('0.7') >= 0;
+      const res = g.res || 'turbo480';
+      const isQuality = /quality/i.test(res) || /quality/i.test((g.model && g.model.modelPath) || '');
+      const samplers = is07 ? ['lcm', 'euler', 'euler_a', 'ddim', 'dpm++'] : ['lcm', 'euler', 'ddim'];
+      out += row('引擎版本', '<span class="val-txt">' + esc(ver) + '</span><button type="button" class="btn" data-act="goto-engine">去引擎页切换</button>');
+      out += row('采样器', '<select data-act="gsampler">' + samplers.map(s => '<option' + ((g.sampler || 'lcm') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
+      out += row('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + (g.steps != null ? g.steps : (is07 ? 6 : 20)) + '">');
       out += row('CFG', '<input type="number" data-act="gcfg" min="0" max="30" step="0.5" value="' + (g.cfg != null ? g.cfg : 1) + '">');
-      out += row('分辨率档', '<select data-act="gres">' + ['turbo480', 'turbo768', 'quality480', 'quality768'].map(s => '<option' + (g.res === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
+      out += row('分辨率档', '<select data-act="gres">' + (is07 ? ['turbo480', 'turbo768', 'quality480', 'quality768'] : ['turbo480', 'quality480']).map(s => '<option' + (res === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
       out += row('时长档', '<input type="number" data-act="gdur" min="1" max="15" step="1" value="' + (g.durRange != null ? g.durRange : 5) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      if(is07){
+        out += row('shiftVideo', '<input type="number" data-act="gshv" min="0" max="30" step="0.5" value="' + (g.shiftVideo != null ? g.shiftVideo : 12) + '">');
+        out += row('shiftAudio', '<input type="number" data-act="gsha" min="0" max="30" step="0.5" value="' + (g.shiftAudio != null ? g.shiftAudio : 3) + '">');
+        if(isQuality) out += row('二采加速 LoRA', '<input type="checkbox" data-act="gq2"' + (g.quality2 !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">quality 档专用</span>');
+      } else {
+        out += row('CRF', '<input type="number" data-act="gcrf" min="0" max="51" step="1" value="' + (g.crf != null ? g.crf : 16) + '">');
+        out += row('文本缓存', '<select data-act="gtcache"><option>开 · 复用缓存（快）</option><option>关</option></select>');
+      }
       out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>负面词</label><textarea data-act="gneg" rows="3" style="width:100%;font-size:12px">' + esc(g.neg || '') + '</textarea></div>'
-        + '<div class="pf-note">参数组按「引擎」页的 tela 0.7 给出（采样器/步数/CFG/负面词/分辨率档/时长档），默认值对齐 config/视频.json；字段真实写入片段 genParams。</div>';
+        + '<div class="pf-note">字段随「引擎」页的版本与「模型」档位自动切换：' + esc(ver) + ' · ' + esc(res) + '（' + (isQuality ? 'quality 高质量档' : 'turbo 快速档') + '）；默认值对齐 config/视频.json。字段真实写入片段 genParams。</div>';
     } else if(videoTab === 'engine'){
       const e = g.engine || (g.engine = {});
       out += row('引擎 exe', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela 引擎可执行文件路径"><button type="button" class="btn" data-act="browse-exe">浏览…</button>');
@@ -157,38 +171,98 @@
         + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 Lora</button></div>'
         + '<div class="pf-note">每行 Lora = 路径 + 强度 + 开关，真实存片段 genParams.lobes[]，随快照保存。</div>';
     } else if(videoTab === 'ai'){
-      out += '<div class="pf-note">AI导演：harness 会话通道在 W2c 接入（当前未接通，不做假回复）。接入后这里是对话框，可让 agent 修改整块参数。</div>';
+      out += '<div class="ai-dir-wrap">'
+        + '<div class="ai-dir-hd"><b>AI 导演 · harness agent</b><span class="ai-dir-state" id="aiDirState">通道未接通</span></div>'
+        + '<div class="ai-dir-log" id="aiDirLog"><div class="ai-dir-sys">harness 会话通道尚未对导演台网页开放：当前不做假回复。后续接通后，可在下方直接与 agent 对话，并让 AI 修改整个参数面板设置（受控接口 window.TelaAIDirector.applyParams 已预留）。</div></div>'
+        + '<div class="ai-dir-bar"><input type="text" id="aiDirInput" placeholder="输入消息（通道接通后发送）…"><button type="button" class="btn" id="aiDirSend" disabled>发送</button></div>'
+        + '<div class="pf-note">通道说明：DSH 网页需要鉴权会话，导演台 iframe 内未拿到 agent 对话入口；本页仅保留完整 UI 与受控参数接口，不做假 AI 回复。</div>'
+        + '</div>';
     } else if(videoTab === 'pic'){
-      out += row('名字', '<input type="text" data-act="clipname" value="' + esc(c.name || ('段' + (S.clips.indexOf(c) + 1))) + '">');
+      const p = g.pic || (g.pic = {});
+      const rng = (act, label, key, min, max, step, unit) => row(label,
+        '<input type="range" data-act="' + act + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + (p[key] != null ? p[key] : (key === 'scale' ? 100 : 0)) + '">'
+        + '<span class="val-txt" data-val="' + act + '">' + (p[key] != null ? p[key] : (key === 'scale' ? 100 : 0)) + (unit || '') + '</span>');
+      out += row('文件名', '<input type="text" data-act="clipname" value="' + esc(c.name || ('段' + (S.clips.indexOf(c) + 1))) + '">');
       out += row('时长', '<input type="number" data-act="clipdur" min="1" max="600" step="0.5" value="' + c.dur + '"><span style="color:var(--dim);font-size:11px">秒</span>');
       out += row('画布', '<select data-act="clipcanvas"><option>0.5 MP · 16:9 (960 x 544)</option><option>1 MP · 16:9 (1280 x 720)</option><option>2 MP · 16:9 (1920 x 1088)</option></select>');
       out += row('接帧', '<select data-act="clipjoin"><option value="39">◆ 39 帧</option><option value="24">◆ 24 帧</option><option value="0">◆ 0 帧</option></select>', 'join');
       out += row('种子', '<span class="val-txt">' + S.seed + '（全局 · 二采锁定）</span>');
+      out += rng('gpscale', '缩放', 'scale', 20, 300, 1, '%');
+      out += row('等比缩放', '<input type="checkbox" data-act="gpratio"' + (p.keepRatio !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">锁定宽高比，改缩放时不变形</span>');
+      out += row('背景填充', '<select data-act="gpbg"><option value="blur"' + ((p.bgFill || 'blur') === 'blur' ? ' selected' : '') + '>模糊铺底</option><option value="dark"' + (p.bgFill === 'dark' ? ' selected' : '') + '>深色留边</option><option value="white"' + (p.bgFill === 'white' ? ' selected' : '') + '>白色留边</option><option value="stretch"' + (p.bgFill === 'stretch' ? ' selected' : '') + '>拉伸铺满</option></select>');
+      out += row('蒙版', '<select data-act="gpmask"><option value="none"' + ((p.mask || 'none') === 'none' ? ' selected' : '') + '>无</option><option value="rect"' + (p.mask === 'rect' ? ' selected' : '') + '>矩形</option><option value="round"' + (p.mask === 'round' ? ' selected' : '') + '>圆角</option><option value="ellipse"' + (p.mask === 'ellipse' ? ' selected' : '') + '>椭圆</option><option value="fade"' + (p.mask === 'fade' ? ' selected' : '') + '>柔和渐隐</option></select>');
+      out += rng('gpbeauty', '美颜', 'beauty', 0, 100, 1, '%');
+      out += rng('gpbody', '美体', 'body', 0, 100, 1, '%');
       out += row('导出本段', '<button type="button" class="btn" data-act="export">⤓ 导出</button>');
-      out += '<div class="pf-note">缩放/等比缩放/背景填充/蒙版/美颜美体在 W2b 接入（AI 渲染类等后端如实标注）。</div>';
+      out += '<div class="pf-note">画面参数按片段存 genParams.pic，缩放/背景/蒙版/美颜在缩略图与监视器预览实时生效；AI 重绘级美体需后端渲染。</div>';
     } else if(videoTab === 'audio'){
       const a = g.audio || (g.audio = {});
+      const rng = (act, label, key, min, max, step, unit) => row(label,
+        '<input type="range" data-act="' + act + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + (a[key] != null ? a[key] : 0) + '">'
+        + '<span class="val-txt" data-val="' + act + '">' + (a[key] != null ? a[key] : 0) + (unit || '') + '</span>');
       out += row('音量', '<input type="number" data-act="gavol" min="0" max="200" step="5" value="' + (a.vol != null ? a.vol : 100) + '"><span style="color:var(--dim);font-size:11px">%</span>');
-      out += row('淡入', '<input type="number" data-act="gafi" min="0" max="10" step="0.1" value="' + (a.fi != null ? a.fi : 0) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
-      out += row('淡出', '<input type="number" data-act="gafo" min="0" max="10" step="0.1" value="' + (a.fo != null ? a.fo : 0) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
-      out += row('声道', '<select data-act="gach"><option' + ((a.channels || '立体声') === '立体声' ? ' selected' : '') + '>立体声</option><option' + (a.channels === '单声道' ? ' selected' : '') + '>单声道</option></select>');
+      out += row('淡入时长', '<input type="number" data-act="gafi" min="0" max="10" step="0.1" value="' + (a.fi != null ? a.fi : 0) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += row('淡出时长', '<input type="number" data-act="gafo" min="0" max="10" step="0.1" value="' + (a.fo != null ? a.fo : 0) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
+      out += row('响度统一', '<input type="checkbox" data-act="galoud"' + (a.loudness ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">统一到目标响度（需后端）</span>');
+      out += row('声道配置', '<select data-act="gach"><option' + ((a.channels || '立体声') === '立体声' ? ' selected' : '') + '>立体声</option><option' + (a.channels === '单声道' ? ' selected' : '') + '>单声道</option></select>');
+      out += row('声道分离', '<input type="checkbox" data-act="gasep"' + (a.sep ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">人声/伴奏分离（需后端）</span>');
+      out += row('人声美化', '<input type="checkbox" data-act="gavb"' + (a.voiceBeauty ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">需后端音频处理</span>');
+      out += rng('gapitch', '变调', 'pitch', -12, 12, 1, ' 半音');
+      out += rng('gapan', '立体声平衡', 'pan', -100, 100, 5, '%');
       out += row('生成声音', '<input type="checkbox" data-act="gasound"' + (g.sound !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">不勾选 = 不生成声音（胶囊显示🔇）</span>');
-      out += '<div class="pf-note">参数真实写入片段 genParams.audio；人声美化/变调/声道分离等在 W2b 接入。</div>';
+      out += '<div class="pf-note">音量/淡入淡出/平衡在预览播放时生效；响度统一/声道分离/人声美化/变调存片段参数，真正音频重算需后端。</div>';
     } else if(videoTab === 'speed'){
       const sp = window.TelaFx ? window.TelaFx.clipSpeed(c) : (c.speed || 1);
-      out += '<div class="pf-row"><label>倍率</label>' + ['1', '0.5', '0.25'].map(v => '<button type="button" class="btn' + (String(sp) === v ? ' primary' : '') + '" data-act="gspeed" data-v="' + v + '">' + v + '×</button>').join('') + '</div>';
-      out += '<div class="pf-note">= 时间轴「升格」的参数面：改倍率即时重算时长/帧数并顺延后续段（非真实插帧）。</div>';
+      out += '<div class="pf-row"><label>升格倍率</label>' + ['1', '0.5', '0.25'].map(v => '<button type="button" class="btn' + (String(sp) === v ? ' primary' : '') + '" data-act="gspeed" data-v="' + v + '">' + v + '×</button>').join('') + '</div>';
+      out += row('自定义倍率', '<input type="number" data-act="gspeedval" min="0.1" max="4" step="0.05" value="' + sp + '"><span style="color:var(--dim);font-size:11px">×（慢放&lt;1 / 快放&gt;1）</span>');
+      out += '<div class="pf-note">= 时间轴「升格」的参数面：点顶行升格图标直接打开本页；改倍率即时重算时长/帧数并顺延后续段（非真实插帧）。</div>';
     } else if(videoTab === 'anim'){
       const t = c.transition || (c.transition = { type: 'none', dur: 0.5 });
-      out += row('过渡', '<select data-act="gtr"><option value="none"' + (t.type === 'none' ? ' selected' : '') + '>无</option><option value="fade"' + (t.type === 'fade' ? ' selected' : '') + '>叠化</option><option value="dip"' + (t.type === 'dip' ? ' selected' : '') + '>淡入淡出</option></select>');
+      const TRS = [['none','无'],['fade','叠化'],['dip','淡入淡出'],['wipe_l','向左擦除'],['wipe_r','向右擦除'],['zoom_in','推进'],['zoom_out','拉远']];
+      out += '<div class="pf-row"><label>过渡预设</label><div class="tr-presets">' + TRS.map(([k, lb]) => '<button type="button" class="btn' + (t.type === k ? ' primary' : '') + '" data-act="gtr" data-v="' + k + '">' + lb + '</button>').join('') + '</div></div>';
       out += row('时长', '<input type="number" data-act="gtrdur" min="0" max="5" step="0.1" value="' + (t.dur != null ? t.dur : 0.5) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
-      out += '<div class="pf-note">过渡类型/时长真实存片段 transition（与前一段之间）；预览层叠化/淡入淡出效果在 W2b 接入。</div>';
+      out += '<div class="pf-note">过渡作用于本段与前一段之间：时间轴上显示转场小标记，预览层真实呈现叠化/淡入淡出/擦除/推拉效果。</div>';
     } else if(videoTab === 'adjust'){
+      const ad = g.adjust || (g.adjust = {});
+      const rng = (act, label, key, min, max, step, unit) => row(label,
+        '<input type="range" data-act="' + act + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + (ad[key] != null ? ad[key] : (key.includes('hue') ? 0 : key === 'saturation' || key === 'brightness' || key === 'contrast' ? 100 : 0)) + '">'
+        + '<span class="val-txt" data-val="' + act + '">' + (ad[key] != null ? ad[key] : (key.includes('hue') ? 0 : key === 'saturation' || key === 'brightness' || key === 'contrast' ? 100 : 0)) + (unit || '') + '</span>');
+      out += '<div class="pf-hd" data-group="基础调色"><span>基础调色</span><span class="ck-arw">▸</span></div><div class="pf-body">';
+      out += rng('gabright', '亮度', 'brightness', 0, 200, 1, '%') + rng('gacontrast', '对比度', 'contrast', 0, 200, 1, '%')
+        + rng('gasat', '饱和度', 'saturation', 0, 200, 1, '%') + rng('gahue', '色相', 'hue', -180, 180, 1, '°')
+        + rng('gatemp', '色温', 'temperature', -100, 100, 1, '');
+      out += '</div>';
+      out += '<div class="pf-hd" data-group="HSL"><span>HSL（分色相通道）</span><span class="ck-arw">▸</span></div><div class="pf-body">';
+      const HUES = [['r','红'],['o','橙'],['y','黄'],['g','绿'],['c','青'],['b','蓝'],['p','紫'],['m','品红']];
+      const hsl = ad.hsl || (ad.hsl = {});
+      HUES.forEach(([k, lb]) => {
+        const o = hsl[k] || (hsl[k] = { h: 0, s: 0, l: 0 });
+        out += '<div class="pf-row"><label>' + lb + '</label>'
+          + '<input type="number" data-hsl="' + k + ':h" min="-180" max="180" value="' + (o.h || 0) + '" title="色相偏移°" style="width:52px">'
+          + '<input type="number" data-hsl="' + k + ':s" min="-100" max="100" value="' + (o.s || 0) + '" title="饱和度%" style="width:52px">'
+          + '<input type="number" data-hsl="' + k + ':l" min="-100" max="100" value="' + (o.l || 0) + '" title="亮度%" style="width:52px">'
+          + '<span style="color:var(--dim);font-size:10px">H/S/L</span></div>';
+      });
+      out += '</div>';
+      out += '<div class="pf-hd" data-group="曲线"><span>亮度曲线</span><span class="ck-arw">▸</span></div><div class="pf-body">';
+      out += '<canvas id="adCurveCv" width="240" height="110" style="width:100%;max-width:240px;background:#14141a;border:1px solid #2c2c36;border-radius:6px;cursor:crosshair" title="拖动曲线控制点调整亮度映射"></canvas>'
+        + '<button type="button" class="btn" data-act="adcurve-reset">曲线重置</button>';
+      out += '</div>';
+      out += '<div class="pf-hd" data-group="色轮"><span>色轮（阴影 / 中间调 / 高光）</span><span class="ck-arw">▸</span></div><div class="pf-body">';
+      [['shadows','阴影'],['mids','中间调'],['highlights','高光']].forEach(([k, lb]) => {
+        out += row(lb, '<input type="color" data-wheel="' + k + '" value="' + (ad.wheels && ad.wheels[k] ? ad.wheels[k] : '#808080') + '">'
+          + '<button type="button" class="rst" data-wheel-reset="' + k + '" title="复位">↺</button>');
+      });
+      out += '</div>';
+      out += '<div class="pf-hd" data-group="蒙版"><span>蒙版</span><span class="ck-arw">▸</span></div><div class="pf-body">';
+      out += row('蒙版形状', '<select data-act="gamask"><option value="none"' + ((ad.mask || 'none') === 'none' ? ' selected' : '') + '>无</option><option value="rect"' + (ad.mask === 'rect' ? ' selected' : '') + '>矩形</option><option value="ellipse"' + (ad.mask === 'ellipse' ? ' selected' : '') + '>椭圆</option><option value="fade"' + (ad.mask === 'fade' ? ' selected' : '') + '>柔和渐隐</option></select>');
+      out += rng('gafeather', '羽化', 'feather', 0, 100, 1, '%');
+      out += '</div>';
       out += '<div class="pf-row"><label>预设色点</label></div><div class="toneDots">';
       TONES.forEach((t, i) => { out += '<i data-tone="' + i + '" style="background:' + t + '" title="色点 ' + (i + 1) + '"></i>'; });
       out += '<input type="color" data-act="clipcolor" title="自定义色" value="#4ec9b0"></div>';
       out += '<div class="pf-row"><label>已选色</label><span class="val-txt" data-act="tone-label">' + (c.tone != null ? String(c.tone) : '无') + '</span><button type="button" class="rst" data-reset="tone" title="去掉配色">↺</button></div>';
-      out += '<div class="pf-note">P26 预设色点排（真滤镜 hue-rotate，缩略图/预览同步）；亮度/HSL/曲线/色轮/蒙版在 W2b 接入。</div>';
+      out += '<div class="pf-note">调色/HSL/曲线/色轮/蒙版按片段存 genParams.adjust，缩略图与监视器预览用 CSS/Canvas 实时生效；影视级调色渲染需后端。</div>';
     }
     out += '</div>';
     return out;
@@ -302,11 +376,19 @@
       if(act === 'gsampler'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).sampler = el.value; toast('采样器：' + el.value); }; return; }
       if(act === 'gsteps'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).steps = Math.max(1, Math.min(100, parseInt(el.value, 10) || 6)); toast('步数：' + window.ensureGenParams(c).steps); }; return; }
       if(act === 'gcfg'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).cfg = Math.max(0, Math.min(30, parseFloat(el.value) || 1)); toast('CFG：' + window.ensureGenParams(c).cfg); }; return; }
-      if(act === 'gres'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).res = el.value; toast('分辨率档：' + el.value); }; return; }
+      if(act === 'gres'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).res = el.value; renderFace(); toast('分辨率档：' + el.value + '（采样字段已联动）'); }; return; }
       if(act === 'gdur'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).durRange = Math.max(1, Math.min(15, parseInt(el.value, 10) || 5)); toast('时长档：' + window.ensureGenParams(c).durRange + ' 秒'); }; return; }
       if(act === 'gneg'){ el.oninput = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).neg = el.value; }; return; }
       if(act === 'gexe'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { exePath: el.value.trim() }); toast('引擎 exe 已记录'); }; return; }
-      if(act === 'gver'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { version: el.value }); toast('引擎版本：' + el.value); }; return; }
+      if(act === 'gver'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { version: el.value }); videoTab = 'sample'; renderFace(); toast('引擎版本：' + el.value + ' · 采样字段已切换'); }; return; }
+      if(act === 'goto-engine'){ el.onclick = () => { videoTab = 'engine'; renderFace(); }; return; }
+      if(act === 'gshv' || act === 'gsha' || act === 'gcrf'){
+        const key = act === 'gshv' ? 'shiftVideo' : act === 'gsha' ? 'shiftAudio' : 'crf';
+        el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c)[key] = parseFloat(el.value) || 0; };
+        return;
+      }
+      if(act === 'gq2'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).quality2 = el.checked; }; return; }
+      if(act === 'gtcache'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).textCache = el.value; }; return; }
       if(act === 'gmodel'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { modelPath: el.value.trim() }); toast('模型文件已记录'); }; return; }
       if(act === 'gpython'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { pythonPath: el.value.trim() }); }; return; }
       if(act === 'gvae'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { vaePath: el.value.trim() }); }; return; }
@@ -325,9 +407,116 @@
       if(act === 'gach'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { channels: el.value }); toast('声道：' + el.value); } }; return; }
       if(act === 'gasound'){ el.onchange = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.sound = el.checked; if(window.updateGenChip) window.updateGenChip(); toast(el.checked ? '本段生成声音（胶囊 🔊）' : '本段不生成声音（胶囊 🔇 红斜线）'); }; return; }
       if(act === 'gspeed'){ el.onclick = () => { const c = selectedClip(); if(!c) return; const v = parseFloat(el.dataset.v) || 1; const oldSp = window.TelaFx ? window.TelaFx.clipSpeed(c) : 1; const consume = c.dur * oldSp; c.speed = v === 1 ? null : v; c.dur = Math.round((consume / v) * FPS) / FPS; syncGenModes(); layout(); renderFace(); toast(v === 1 ? '已恢复 1× 常速' : '变速 ' + v + '×（时长/帧数 ×' + Math.round(1 / v) + '，非真实插帧）'); }; return; }
-      if(act === 'gtr'){ el.onchange = () => { const c = selectedClip(); if(c){ c.transition = Object.assign(c.transition || { dur: 0.5 }, { type: el.value }); toast('过渡：' + el.options[el.selectedIndex].text); } }; return; }
       if(act === 'gtrdur'){ el.onchange = () => { const c = selectedClip(); if(c){ c.transition = Object.assign(c.transition || { type: 'none' }, { dur: Math.max(0, Math.min(5, parseFloat(el.value) || 0.5)) }); } }; return; }
+      /* ---- W2b：画面 / 音频 / 变速 / 动画 / 调整 真实参数绑定 ---- */
+      if(act === 'gpscale' || act === 'gpbeauty' || act === 'gpbody' || act === 'gapitch' || act === 'gapan' || act === 'gabright' || act === 'gacontrast' || act === 'gasat' || act === 'gahue' || act === 'gatemp' || act === 'gafeather'){
+        const SPEC = {
+          gpscale: ['pic','scale'], gpbeauty: ['pic','beauty'], gpbody: ['pic','body'],
+          gapitch: ['audio','pitch'], gapan: ['audio','pan'],
+          gabright: ['adjust','brightness'], gacontrast: ['adjust','contrast'], gasat: ['adjust','saturation'],
+          gahue: ['adjust','hue'], gatemp: ['adjust','temperature'], gafeather: ['adjust','feather'],
+        };
+        const [box, key] = SPEC[act];
+        el.oninput = () => {
+          const c = selectedClip(); if(!c) return;
+          const g = window.ensureGenParams(c);
+          g[box] = g[box] || {}; g[box][key] = parseFloat(el.value);
+          const lbl = pf.querySelector('[data-val="' + act + '"]'); if(lbl) lbl.textContent = el.value;
+          if(window.applyClipVisual) window.applyClipVisual(c);
+        };
+        return;
+      }
+      if(act === 'gpratio' || act === 'galoud' || act === 'gasep' || act === 'gavb'){
+        const SPEC = { gpratio: ['pic','keepRatio'], galoud: ['audio','loudness'], gasep: ['audio','sep'], gavb: ['audio','voiceBeauty'] };
+        const [box, key] = SPEC[act];
+        el.onchange = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g[box] = g[box] || {}; g[box][key] = el.checked; if(window.applyClipVisual) window.applyClipVisual(c); };
+        return;
+      }
+      if(act === 'gpbg' || act === 'gpmask' || act === 'gamask'){
+        const SPEC = { gpbg: ['pic','bgFill'], gpmask: ['pic','mask'], gamask: ['adjust','mask'] };
+        const [box, key] = SPEC[act];
+        el.onchange = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g[box] = g[box] || {}; g[box][key] = el.value; if(window.applyClipVisual) window.applyClipVisual(c); toast('已更新' + (box === 'pic' ? '画面' : '蒙版') + '设置'); };
+        return;
+      }
+      if(act === 'gspeedval'){
+        el.onchange = () => {
+          const c = selectedClip(); if(!c) return;
+          const v = Math.max(0.1, Math.min(4, parseFloat(el.value) || 1));
+          const oldSp = window.TelaFx ? window.TelaFx.clipSpeed(c) : 1;
+          if(window.pushUndo) window.pushUndo('变速 → ' + v + '×');
+          const consume = c.dur * oldSp;
+          c.speed = Math.abs(v - 1) < 0.001 ? null : v;
+          c.dur = Math.round((consume / v) * FPS) / FPS;
+          syncGenModes(); layout(); renderFace(); toast('变速 ' + v + '×（时长/帧数按倍率重算，非真实插帧）');
+        };
+        return;
+      }
+      if(act === 'gtr'){
+        el.onclick = () => {
+          const c = selectedClip(); if(!c) return;
+          if(window.pushUndo) window.pushUndo('过渡 → ' + el.textContent.trim());
+          c.transition = Object.assign(c.transition || { dur: 0.5 }, { type: el.dataset.v });
+          renderFace(); if(window.renderClips) renderClips(); toast('过渡：' + el.textContent.trim());
+        };
+        return;
+      }
+      if(act === 'gtrdur'){
+        el.onchange = () => { const c = selectedClip(); if(c){ c.transition = Object.assign(c.transition || { type: 'none' }, { dur: Math.max(0, Math.min(5, parseFloat(el.value) || 0.5)) }); if(window.renderClips) renderClips(); } };
+        return;
+      }
+      if(act === 'adcurve-reset'){ el.onclick = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; g.adjust.curve = [0, 0.25, 0.5, 0.75, 1]; drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c); toast('亮度曲线已重置'); }; return; }
     });
+    /* W2b：HSL 分通道 / 色轮 / 亮度曲线可视化编辑 */
+    pf.querySelectorAll('[data-hsl]').forEach(inp => {
+      inp.onchange = () => {
+        const c = selectedClip(); if(!c) return;
+        const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; g.adjust.hsl = g.adjust.hsl || {};
+        const [k, ch] = inp.dataset.hsl.split(':');
+        const o = g.adjust.hsl[k] || (g.adjust.hsl[k] = { h: 0, s: 0, l: 0 });
+        const lim = ch === 'h' ? 180 : 100;
+        o[ch] = Math.max(-lim, Math.min(lim, parseFloat(inp.value) || 0));
+        inp.value = o[ch];
+        if(window.applyClipVisual) window.applyClipVisual(c);
+      };
+    });
+    pf.querySelectorAll('[data-wheel]').forEach(inp => {
+      inp.oninput = () => {
+        const c = selectedClip(); if(!c) return;
+        const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; g.adjust.wheels = g.adjust.wheels || {};
+        g.adjust.wheels[inp.dataset.wheel] = inp.value;
+        if(window.applyClipVisual) window.applyClipVisual(c);
+      };
+    });
+    pf.querySelectorAll('[data-wheel-reset]').forEach(b => {
+      b.onclick = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; g.adjust.wheels = g.adjust.wheels || {}; g.adjust.wheels[b.dataset.wheelReset] = '#808080'; renderFace(); if(window.applyClipVisual) window.applyClipVisual(c); };
+    });
+    const curveCv = pf.querySelector('#adCurveCv');
+    if(curveCv){
+      const drawAdCurve = () => {
+        const c = selectedClip(); const g = c && window.ensureGenParams(c);
+        const pts = (g && g.adjust && g.adjust.curve) || [0, 0.25, 0.5, 0.75, 1];
+        const ctx = curveCv.getContext('2d'), w = curveCv.width, h = curveCv.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = '#2d2d38'; ctx.lineWidth = 1;
+        for(let i = 1; i < 4; i++){ ctx.beginPath(); ctx.moveTo(w*i/4, 0); ctx.lineTo(w*i/4, h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, h*i/4); ctx.lineTo(w, h*i/4); ctx.stroke(); }
+        ctx.strokeStyle = '#5d6678'; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w, 0); ctx.stroke();
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.beginPath();
+        pts.forEach((p, i) => { const x = w * i / (pts.length - 1), y = h * (1 - p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke();
+        pts.forEach((p, i) => { const x = w * i / (pts.length - 1), y = h * (1 - p); ctx.fillStyle = '#22d3ee'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); });
+      };
+      drawAdCurve();
+      let dragIdx = -1;
+      const ptAt = ev => {
+        const r = curveCv.getBoundingClientRect();
+        const x = (ev.clientX - r.left) / r.width * curveCv.width;
+        const y = (ev.clientY - r.top) / r.height * curveCv.height;
+        return { i: Math.max(0, Math.min(4, Math.round(x / curveCv.width * 4))), v: Math.max(0, Math.min(1, 1 - y / curveCv.height)) };
+      };
+      curveCv.onpointerdown = ev => { const p = ptAt(ev); dragIdx = p.i; curveCv.setPointerCapture && curveCv.setPointerCapture(ev.pointerId); const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; const pts = g.adjust.curve || (g.adjust.curve = [0, 0.25, 0.5, 0.75, 1]); pts[dragIdx] = Math.round(p.v * 100) / 100; drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c); } };
+      curveCv.onpointermove = ev => { if(dragIdx < 0) return; const p = ptAt(ev); const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.adjust.curve[dragIdx] = Math.round(p.v * 100) / 100; drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c); } };
+      curveCv.onpointerup = () => { dragIdx = -1; };
+    }
     pf.querySelectorAll('[data-tone]').forEach(dot => {
       const c = selectedClip();
       if(c && String(c.tone) === dot.dataset.tone) dot.classList.add('on');
@@ -779,11 +968,30 @@
 
   /* ================= 对外钩子（timeline.js 调用） ================= */
   window.ClipKit = {
+    /* W2c：供 harness agent 接通后受控调用——真改当前片段参数并实时回显；未接通时不做假对话 */
+    aiDirector: {
+      connected: false,
+      sendPrompt: () => false,
+      applyParams: (patch) => {
+        const c = selectedClip(); if(!c || !patch || typeof patch !== 'object') return false;
+        const g = window.ensureGenParams(c);
+        const merge = (dst, src) => Object.keys(src || {}).forEach(k => {
+          if(src[k] && typeof src[k] === 'object' && !Array.isArray(src[k])) merge(dst[k] = dst[k] || {}, src[k]);
+          else dst[k] = src[k];
+        });
+        merge(g, patch);
+        if(window.updateGenChip) window.updateGenChip();
+        if(window.applyClipVisual) window.applyClipVisual(c);
+        renderFace();
+        return true;
+      },
+    },
     onSelect: (c) => { if(!c) return; curClip = c; showFace('video'); },
     onEmptySelect: () => showFace('props'),
     onAudSelect: selectAudById,
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
+    openVideoTab: (tab, c) => { videoTab = tab || 'prompt'; showFace('video'); if(c) curClip = c; },
     refreshFace: () => { if(face !== 'script') renderFace(); }, // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显
     fitRows: fitRows,
     deleteSelected: deleteSelected, // T1②/T2：统一删除入口（主轨波纹 / 音频 / 字幕）
@@ -794,4 +1002,5 @@
       else if(face === 'subs' && !S.subs.some(s => s.sel)) showFace('props');
     },
   };
+  window.TelaAIDirector = window.ClipKit.aiDirector;
 })();

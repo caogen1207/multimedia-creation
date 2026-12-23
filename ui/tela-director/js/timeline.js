@@ -382,6 +382,16 @@ function renderTrackClips(v, list, numBase, tkKey){
     d.ondblclick = () => { if(c.gen && !c.disabled) previewClip(c); };
     attachClipDrag(d, c, tkKey || 'v1'); // D2④：Alt+拖拽复制 / 普通拖拽移动时间位置
     v.appendChild(d);
+    // W2b：转场小标记（本段与前一段之间的过渡效果，时间轴上可视化）
+    if(i > 0 && c.transition && c.transition.type && c.transition.type !== 'none'){
+      const tr = document.createElement('span');
+      const TRN = { fade: '叠化', dip: '淡入淡出', wipe_l: '向左擦除', wipe_r: '向右擦除', zoom_in: '推进', zoom_out: '拉远' };
+      tr.className = 'clip-trans';
+      tr.textContent = '✦';
+      tr.style.left = (c.start * S.zoom - 9) + 'px';
+      tr.title = '转场：' + (TRN[c.transition.type] || c.transition.type) + ' ' + (c.transition.dur || 0.5) + 's（与上一片段之间）';
+      v.appendChild(tr);
+    }
     if((tkKey || 'v1') === 'v1'){ // T10：首/尾帧图片占位符（只挂主轨片段；零宽小徽章，不占帧）
       if(c.headSlot) appendSlotBadge(v, c, 'head');
       if(c.tailSlot) appendSlotBadge(v, c, 'tail');
@@ -1707,20 +1717,120 @@ function applyMediaTransform(el, c){
   if(!el || !c) return;
   const mir = c.mirrored ? ' scaleX(-1)' : '';
   const crop = c.crop;
-  if(!crop || !crop.ratio || crop.ratio === 'free'){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : ''); el.style.clipPath = ''; return; }
+  const g = c.genParams || {};
+  const pic = g.pic || {}, ad = g.adjust || {};
+  const scalePct = Math.max(20, Math.min(300, Number(pic.scale) || 100)) / 100;
+  const transOverlay = transitionStyleAt(c);
+  if(!crop || !crop.ratio || crop.ratio === 'free'){
+    el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + (scalePct !== 1 ? ' scale(' + scalePct + ')' : '') + (transOverlay ? ' ' + transOverlay.transform : '');
+    el.style.clipPath = transOverlay ? transOverlay.clipPath : maskClipPath(pic.mask, ad.mask, ad.feather || 0);
+    el.style.opacity = transOverlay ? transOverlay.opacity : '';
+    el.style.filter = visualFilter(c);
+    return;
+  }
   // 比例裁剪：按源画面宽高比裁掉多余部分（1:1 / 16:9 / 9:16 / 4:3）；zoom>1 用 scale 真放大（容器 overflow:hidden 裁边）
   const nat = el.videoWidth ? [el.videoWidth, el.videoHeight] : (el.naturalWidth ? [el.naturalWidth, el.naturalHeight] : [16, 9]);
   const a = (nat[0] || 16) / (nat[1] || 9);
   const RZ = { '1:1': 1, '16:9': 16 / 9, '9:16': 9 / 16, '4:3': 4 / 3 };
   const rz = RZ[crop.ratio];
-  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : ''); el.style.clipPath = ''; return; }
+  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' scale(' + scalePct + ')'; el.style.clipPath = ''; el.style.filter = visualFilter(c); return; }
   const fr = a > rz ? (rz / a) : (a / rz);
   let iv = 0, ih = 0;
   if(a > rz) ih = (1 - fr) * 50; else iv = (1 - fr) * 50;
   const z = Math.max(1, Math.min(3, Number(crop.zoom) || 1));
-  el.style.clipPath = 'inset(' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '% ' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '%)';
-  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' scale(' + z + ')';
+  el.style.clipPath = transOverlay ? transOverlay.clipPath : 'inset(' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '% ' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '%)';
+  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' scale(' + (z * scalePct) + ')' + (transOverlay ? ' ' + transOverlay.transform : '');
+  el.style.opacity = transOverlay ? transOverlay.opacity : '';
+  el.style.filter = visualFilter(c);
 }
+/* W2b：把片段画面参数（基础调色/HSL/曲线/色轮/美颜/温度）合成 CSS filter，缩略图与监视器共享 */
+function visualFilter(c){
+  const g = (c && c.genParams) || {}, ad = g.adjust || {}, pic = g.pic || {};
+  const f = [];
+  const b = ad.brightness != null ? ad.brightness : 100;
+  const ct = ad.contrast != null ? ad.contrast : 100;
+  const s = ad.saturation != null ? ad.saturation : 100;
+  const h = ad.hue || 0;
+  const t = ad.temperature || 0;
+  if(b !== 100) f.push('brightness(' + b + '%)');
+  if(ct !== 100) f.push('contrast(' + ct + '%)');
+  if(s !== 100) f.push('saturate(' + s + '%)');
+  if(h) f.push('hue-rotate(' + h + 'deg)');
+  if(t !== 0) f.push('sepia(' + Math.min(1, Math.abs(t) / 100 * .6).toFixed(2) + ')' + (t < 0 ? ' hue-rotate(-25deg)' : ''));
+  // 曲线：按曲线中点相对线性中点的偏移近似整体明暗
+  if(ad.curve && ad.curve.length === 5){
+    const mid = ad.curve[2] - 0.5;
+    if(Math.abs(mid) > 0.01) f.push('brightness(' + Math.round(100 + mid * 60) + '%)');
+  }
+  // HSL 分通道：取最大偏移通道做可观察的色相/饱和度映射（精确逐色相需 Canvas/SVG 后端）
+  if(ad.hsl){
+    let hh = 0, ss = 0, ll = 0;
+    Object.keys(ad.hsl).forEach(k => { const o = ad.hsl[k] || {}; hh += (o.h || 0) / 8; ss += (o.s || 0) / 8; ll += (o.l || 0) / 8; });
+    if(Math.abs(hh) > 0.5) f.push('hue-rotate(' + hh.toFixed(1) + 'deg)');
+    if(Math.abs(ss) > 0.5) f.push('saturate(' + Math.max(0, 100 + ss).toFixed(1) + '%)');
+    if(Math.abs(ll) > 0.5) f.push('brightness(' + Math.max(0, 100 + ll).toFixed(1) + '%)');
+  }
+  // 色轮：阴影/中间调/高光偏色（取平均色相对亮度做近似叠色）
+  if(ad.wheels){
+    let dr = 0, dg = 0, db = 0, n = 0;
+    Object.keys(ad.wheels).forEach(k => {
+      const hex = ad.wheels[k]; if(!hex || hex === '#808080') return;
+      const m = /^#(..)(..)(..)$/.exec(hex); if(!m) return;
+      dr += parseInt(m[1],16) - 128; dg += parseInt(m[2],16) - 128; db += parseInt(m[3],16) - 128; n++;
+    });
+    if(n){
+      const mx = Math.max(Math.abs(dr), Math.abs(dg), Math.abs(db)) / n;
+      if(mx > 8){
+        const hue = (Math.atan2(Math.sqrt(3)*(dg - db), 2*dr - dg - db) * 180 / Math.PI + 360) % 360;
+        f.push('sepia(' + Math.min(.5, mx / 200).toFixed(2) + ') hue-rotate(' + hue.toFixed(0) + 'deg)');
+      }
+    }
+  }
+  // 美颜：轻微柔化 + 提亮（美体属 AI 重绘，仅存参数）
+  if(pic.beauty) f.push('blur(' + (pic.beauty / 100 * 1.2).toFixed(2) + 'px) brightness(' + (100 + pic.beauty / 100 * 6).toFixed(1) + '%)');
+  return f.join(' ');
+}
+/* W2b：蒙版形状生成 clip-path（含羽化近似） */
+function maskClipPath(picMask, adMask, feather){
+  const m = (adMask && adMask !== 'none') ? adMask : ((picMask && picMask !== 'none') ? picMask : null);
+  if(!m) return '';
+  const f = Math.min(30, Number(feather) || 0) / 4;
+  if(m === 'rect') return 'inset(' + f.toFixed(1) + '% ' + f.toFixed(1) + '%)';
+  if(m === 'round') return 'inset(' + f.toFixed(1) + '% ' + f.toFixed(1) + '% round 14%)';
+  if(m === 'ellipse') return 'ellipse(' + Math.max(10, 50 - f).toFixed(1) + '% ' + Math.max(10, 50 - f).toFixed(1) + '% at 50% 50%)';
+  if(m === 'fade') return 'inset(' + Math.max(4, 8 - f).toFixed(1) + '% ' + Math.max(4, 6 - f).toFixed(1) + '%)';
+  return '';
+}
+/* W2b：转场预览——播放头处于本段开头 transition.dur 内时真实呈现叠化/擦除/推拉 */
+function transitionStyleAt(c){
+  if(!c || !c.transition || !c.transition.type || c.transition.type === 'none') return null;
+  const dur = Math.max(0.05, Number(c.transition.dur) || 0.5);
+  const local = S.playT - c.start;
+  if(local < 0 || local > dur) return null;
+  const p = Math.max(0, Math.min(1, local / dur));
+  const t = c.transition.type;
+  if(t === 'fade' || t === 'dip') return { opacity: p.toFixed(3), transform: '', clipPath: '' };
+  if(t === 'wipe_l') return { opacity: '1', transform: '', clipPath: 'inset(0 ' + ((1-p)*100).toFixed(1) + '% 0 0)' };
+  if(t === 'wipe_r') return { opacity: '1', transform: '', clipPath: 'inset(0 0 0 ' + ((1-p)*100).toFixed(1) + '%)' };
+  if(t === 'zoom_in') return { opacity: '1', transform: 'scale(' + (1.25 - 0.25*p).toFixed(3) + ')', clipPath: '' };
+  if(t === 'zoom_out') return { opacity: '1', transform: 'scale(' + (0.8 + 0.2*p).toFixed(3) + ')', clipPath: '' };
+  return null;
+}
+/* W2b：参数面板改完重新渲染该片段缩略图与监视器预览 */
+function applyClipVisual(c){
+  if(!c) return;
+  const g = c.genParams || {}, pic = g.pic || {};
+  const bg = pic.bgFill || 'blur';
+  const bgCss = bg === 'white' ? '#f2f4f8' : bg === 'dark' ? '#0d0d12' : bg === 'stretch' ? '#101018' : 'linear-gradient(135deg,#1a1a24,#242434)';
+  document.querySelectorAll('#vTrack .clip[data-id="' + c.id + '"], #vTrack2 .clip[data-id="' + c.id + '"]').forEach(d => {
+    const body = d.querySelector('.clip-body'); if(body) body.style.background = bgCss;
+    d.style.background = bgCss;
+    const m = d.querySelector('.clip-body img, .clip-body video'); if(m) applyMediaTransform(m, c);
+  });
+  const p = document.getElementById('stage');
+  if(p){ p.style.background = bgCss; if(_pvEl && findFrameClipAt(S.playT) === c) applyMediaTransform(_pvEl, c); }
+}
+window.applyClipVisual = applyClipVisual;
 /* 从视频片段截取指定片内时刻的一帧 → JPEG dataURL（倒放片段按反向映射取源帧）。
    file:// 下 canvas 可能被污染抛 SecurityError，调用方如实降级（定格用静态占位图），不伪造成功。 */
 function captureClipFrameAt(c, localTime){
@@ -2128,7 +2238,11 @@ function buildTlToolbar(){
   const btnCrop = mkTlBtn('btnCrop', '裁剪：调整大小（比例/缩放）', '⛶');
   btnCrop.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个片段'); if(window.TelaFx) window.TelaFx.openCropDialog(c); };
   const btnSpeed = mkTlBtn('btnSpeed', '升格：慢动作倍率 1× / 0.5× / 0.25×（时长帧数按倍率重算，非真实插帧）', '▶½');
-  btnSpeed.onclick = () => { const c = selectedClip(); if(!c) return toast('先选中一个片段'); if(window.TelaFx) window.TelaFx.setClipSpeedStep(c); };
+  btnSpeed.onclick = () => {
+    const c = selectedClip(); if(!c) return toast('先选中一个片段');
+    if(window.ClipKit && window.ClipKit.openVideoTab) window.ClipKit.openVideoTab('speed', c); // W2b：点升格直接打开右侧参数面板「变速」页
+    toast('已打开「变速」参数页（升格倍率在此调整）');
+  };
   // --- 复用既有按钮并改含义 ---
   const prev = $('btnPrevSeg'), next = $('btnNextSeg');
   if(prev){ prev.innerHTML = '‹'; prev.title = '上一帧（←）：播放头左移 1 帧（1/24 秒）'; prev.onclick = () => stepFrame(-1); }
@@ -2150,7 +2264,8 @@ function buildTlToolbar(){
   const g3 = document.createElement('span'); g3.className = 'tb-group tl-opt'; g3.id = 'tlToggles';
   [$('tgMagnet'), $('tgSnap'), $('tgLink'), $('tgLinkCaret')].forEach(b => b && g3.appendChild(b));
   const g4 = document.createElement('span'); g4.className = 'tb-group tl-opt';
-  [$('btnClipDisplay'), $('btnClipDisplayCaret'), $('btnTrackSettings'), $('tlZoomCtl')].forEach(b => b && g4.appendChild(b));
+  const zoomPctEl = $('zoomPct') && $('zoomPct').closest('.tl-info'); // U4 清 bar 前抓住缩放百分比读数（P4），避免被连坐删掉
+  [$('btnClipDisplay'), $('btnClipDisplayCaret'), $('btnTrackSettings'), $('tlZoomCtl'), zoomPctEl].forEach(b => b && g4.appendChild(b));
   // 名字胶囊点击 → 时间线列表（V0 多时间线）
   if(chip && !chip._u4wired){ chip._u4wired = true; chip.style.cursor = 'pointer'; chip.title = '时间线列表：点击切换 / 新建多条时间线'; chip.addEventListener('click', ev => { ev.stopPropagation(); openTimelinePop(chip); }); }
   [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf'))) return; c.remove(); });
@@ -2181,7 +2296,7 @@ function updateGenChip(){
   const runBtn = $('btnRun');
   if(!el){
     el = document.createElement('span');
-    el.id = 'genChip'; el.className = 'gen-chip tl-prio';
+    el.id = 'genChip'; el.className = 'gen-chip tl-keep'; // W1/R5：胶囊常驻运行按钮前，窄窗也不被 ≫ 收走
     el.title = '当前片段生成参数摘要（只显示 · 修改请去右侧参数面板）';
     const host = (runBtn && runBtn.parentElement) || document.querySelector('.tl-a');
     if(host){ if(runBtn && runBtn.parentElement === host) host.insertBefore(el, runBtn); else host.appendChild(el); }
@@ -2197,3 +2312,10 @@ function updateGenChip(){
 window.ensureGenParams = ensureGenParams;
 window.updateGenChip = updateGenChip;
 updateGenChip();
+/* W2b/R4：时间轴与参数面的真实用户交互统一显式标脏给 M2 自动保存（不碰 tela-store.js）。
+   仅监听真实 DOM 事件，还原/初始化不触发，故不会形成回写循环；650ms 防抖合并。 */
+['click', 'input', 'change', 'keydown'].forEach(ev => {
+  document.addEventListener(ev, () => {
+    if(window.TelaStore && typeof window.TelaStore.markDirty === 'function') window.TelaStore.markDirty();
+  }, true);
+});

@@ -3,6 +3,7 @@
  * 用法：node scripts/tela-director-test-server.mjs [端口，默认 8791]
  * 打开：http://127.0.0.1:<port>/api/qwen-studio/tela-director/index.html
  * 路由（与 DSH 插件线上一致）：/__materials 动态清单 · /__media/<相对路径> 媒体流(Range) · /__state 配置持久化(M2)
+ * · /api/qwen-studio/tela-frame-export 静帧落盘 · /api/qwen-studio/tela-fs 只读列目录
  * 仅用于本机验收；不改真实素材目录，状态文件写到插件 config/tela-director-state.json（已在 .gitignore）。
  */
 import http from "node:http";
@@ -25,10 +26,26 @@ const MIME = {
   json: "application/json; charset=utf-8", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", ico: "image/x-icon", woff2: "font/woff2", mp4: "video/mp4", wav: "audio/wav", mp3: "audio/mpeg",
 };
 function send(res, code, text, headers) { res.writeHead(code, Object.assign({ "content-type": "text/plain; charset=utf-8" }, headers || {})); res.end(text); }
+function sendJson(res, code, value) { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(JSON.stringify(value)); }
+async function readBody(req, limit) {
+  let n = 0, parts = [];
+  for await (const c of req) { n += c.length; if (n > limit) throw new Error("请求体过大"); parts.push(c); }
+  return JSON.parse(Buffer.concat(parts).toString("utf8") || "{}");
+}
 
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url || "/", `http://${HOST}:${PORT}`);
+    if (u.pathname === "/api/qwen-studio/tela-frame-export" && req.method === "POST") {
+      const frames = await import("../lib/tela-director-frames.js");
+      return sendJson(res, 200, await frames.saveStillFrame(await readBody(req, 8388608)));
+    }
+    if (u.pathname === "/api/qwen-studio/tela-fs" && req.method === "POST") {
+      const data = await readBody(req, 65536);
+      if (!data || data.action !== "list") throw new Error("仅支持 action=list");
+      const fsMod = await import("../lib/tela-director-fs.js");
+      return sendJson(res, 200, await fsMod.listDir(data.path));
+    }
     if (u.pathname === "/" || u.pathname === PREFIX || u.pathname === PREFIX + "/") {
       res.writeHead(302, { location: PREFIX + "/index.html" }); res.end(); return;
     }

@@ -225,6 +225,10 @@ buildPlayerBar();
             const full = (typeof tagWrap === 'function') ? tagWrap(name, cat) : name;
             g.prompt = (g.prompt ? g.prompt + '\n' : '') + full;
             ta.value = g.prompt;
+            // 同步进「已用」标签库（保持原 useTag 的标签库闭环，不重复写 scriptBox）
+            if(typeof tagUsedHas === 'function' && !tagUsedHas(name, cat) && typeof TAGS !== 'undefined') TAGS.push([name, cat]);
+            if(typeof renderTagCats === 'function') renderTagCats();
+            if(typeof renderTagChips === 'function') renderTagChips();
             toast('已追加标签 ' + full + '（进片段提示词）');
             return;
           }
@@ -257,7 +261,7 @@ function openPlMenu(){
     + '<button type="button" data-pm="scope-on">' + (scopeOn ? '　' : '✓ ') + '调色示波器 · 开启</button>'
     + '<button type="button" data-pm="scope-off">' + (scopeOn ? '✓ ' : '　') + '调色示波器 · 关闭</button>'
     + '<button type="button" data-pm="frame">导出静帧画面（保存到素材库「静帧」文件夹）</button>'
-    + '<div class="slot-menu-note">示波器：波形图 Waveform + 矢量示波器 Vectorscope，随当前预览帧实时绘制。</div>';
+ + '<div class="slot-menu-note">示波器：波形图 Waveform + 矢量示波器 Vectorscope + RGB 分量/直方图，随当前预览帧实时绘制。</div>';
   m.addEventListener('click', e => e.stopPropagation());
   m.querySelectorAll('button').forEach(b => b.onclick = ev => {
     ev.stopPropagation(); closePlMenu();
@@ -282,6 +286,7 @@ function setScopes(on){
   w.innerHTML = '<div class="pl-sc-hd">调色示波器</div>'
     + '<div class="pl-sc-box"><span>Waveform</span><canvas class="pl-sc-wave" width="180" height="86"></canvas></div>'
     + '<div class="pl-sc-box"><span>Vectorscope</span><canvas class="pl-sc-vec" width="86" height="86"></canvas></div>'
+    + '<div class="pl-sc-box"><span>RGB 分量</span><canvas class="pl-sc-rgb" width="86" height="86"></canvas></div>'
     + '<div class="pl-sc-note"></div>';
   run.appendChild(w);
   drawScopes();
@@ -294,10 +299,11 @@ function drawScopes(){
   const st = $('stage');
   const el = st && st.querySelector('video, img');
   const SW = 180, SH = 86, VW = 86;
-  const wave = w.querySelector('.pl-sc-wave'), vec = w.querySelector('.pl-sc-vec');
-  const gw = wave.getContext('2d'), gv = vec.getContext('2d');
+  const wave = w.querySelector('.pl-sc-wave'), vec = w.querySelector('.pl-sc-vec'), rgb = w.querySelector('.pl-sc-rgb');
+  const gw = wave.getContext('2d'), gv = vec.getContext('2d'), gr = rgb && rgb.getContext('2d');
   gw.fillStyle = '#0c0c11'; gw.fillRect(0, 0, SW, SH);
   gv.fillStyle = '#0c0c11'; gv.fillRect(0, 0, VW, VW);
+  if(gr){ gr.fillStyle = '#0c0c11'; gr.fillRect(0, 0, VW, VW); }
   if(!el){ note.textContent = '当前没有可分析的画面'; return; }
   const off = document.createElement('canvas'); off.width = 96; off.height = 54;
   const go = off.getContext('2d', { willReadFrequently: true });
@@ -306,11 +312,13 @@ function drawScopes(){
   catch (e){ note.textContent = '同源限制：file:// 打开时浏览器禁止读取画面像素（通过插件网页打开可实时绘制）'; return; }
   note.textContent = '';
   gw.fillStyle = 'rgba(110,231,183,.5)';
+  const histR = new Uint32Array(64), histG = new Uint32Array(64), histB = new Uint32Array(64);
   for(let x = 0; x < 96; x++){
     for(let y = 0; y < 54; y++){
       const i = (y * 96 + x) * 4;
       const Y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       gw.fillRect(x / 96 * SW, SH - 1 - (Y / 255) * (SH - 2), 1.6, 1.6);
+      histR[Math.min(63, d[i] >> 2)]++; histG[Math.min(63, d[i + 1] >> 2)]++; histB[Math.min(63, d[i + 2] >> 2)]++;
     }
   }
   gv.strokeStyle = 'rgba(148,163,184,.35)';
@@ -324,6 +332,15 @@ function drawScopes(){
     const U = 0.492 * (B - Y), V = 0.877 * (R - Y);
     gv.fillRect(VW / 2 + U / 128 * (VW / 2 - 6) - 0.8, VW / 2 + V / 128 * (VW / 2 - 6) - 0.8, 1.6, 1.6);
   }
+  if(gr){
+    // RGB 分量直方图（横轴 0–255 亮度分 64 桶，纵轴像素数归一化）
+    const maxH = Math.max(1, ...histR, ...histG, ...histB);
+    [['rgba(248,113,113,.7)', histR], ['rgba(110,231,183,.7)', histG], ['rgba(96,165,250,.7)', histB]].forEach(([col, arr]) => {
+      gr.fillStyle = col;
+      for(let k = 0; k < 64; k++){ const h = arr[k] / maxH * (VW - 10); gr.fillRect(5 + k * (VW - 10) / 64, VW - 4 - h, (VW - 10) / 64, h); }
+    });
+    gr.strokeStyle = 'rgba(148,163,184,.25)'; gr.beginPath(); gr.moveTo(5, VW - 4); gr.lineTo(VW - 5, VW - 4); gr.stroke();
+  }
 }
 
 /* 导出静帧画面：当前预览帧 → PNG → 素材库根/静帧/<素材名>_第N帧.png（HTTP 同源走后端落盘；file:// 如实提示限制） */
@@ -333,7 +350,8 @@ async function exportStillFrame(){
   if(!el) return toast('当前没有可导出的画面（先选中/预览一个素材）');
   const frame = Math.max(0, Math.round((Number(S.playT) || 0) * FPS));
   const c = (typeof selectedClip === 'function' && selectedClip()) || (typeof findFrameClipAt === 'function' ? findFrameClipAt(S.playT) : null);
-  let name = (el.getAttribute('src') || '').split('/').pop() || (c && c.name) || '画面';
+  const srcAttr = el.getAttribute('src') || '';
+  let name = /^data:/i.test(srcAttr) ? ((c && c.name) || '画面') : (srcAttr.split('/').pop() || (c && c.name) || '画面');
   try { name = decodeURIComponent(name); } catch { }
   name = name.replace(/\.[a-z0-9]+$/i, '');
   const cv = document.createElement('canvas');

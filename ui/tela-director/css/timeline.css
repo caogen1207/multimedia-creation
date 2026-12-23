@@ -308,3 +308,21 @@
 .lobe-row input[type=checkbox]{ flex:none; }
 .fs-pop button{ border:none; background:transparent; color:var(--txt); font-size:11px; padding:5px 8px; border-radius:5px; cursor:pointer; }
 .fs-pop button:hover{ background:#16161c; color:var(--cyan); }
+/* W2b：转场标记 / 过渡预设 / 参数滑杆数值 / 手风琴组间距 */
+.clip-trans{ position:absolute; top:2px; width:18px; height:16px; line-height:16px; text-align:center; font-size:10px;
+  color:#0c1018; background:var(--cyan); border-radius:4px; z-index:9; pointer-events:none; box-shadow:0 0 6px rgba(34,211,238,.5); }
+.tr-presets{ display:flex; flex-wrap:wrap; gap:4px; }
+.tr-presets .btn{ font-size:10.5px; padding:3px 7px; border-radius:5px; }
+.pf-body{ border-top:1px dashed #23232a; }
+.pf-tabbody .pf-hd{ margin-top:4px; background:#14141a; }
+.pf-tabbody input[type=range]{ flex:1; accent-color:var(--cyan); min-width:60px; }
+.pf-tabbody .val-txt{ min-width:44px; text-align:right; font-size:11px; }
+/* W2c：AI导演聊天 UI（通道未接通态，不做假回复） */
+.ai-dir-wrap{ display:flex; flex-direction:column; gap:6px; padding:4px 2px; }
+.ai-dir-hd{ display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--txt); }
+.ai-dir-state{ font-size:10px; color:#e8b04b; background:rgba(232,176,75,.12); border:1px solid rgba(232,176,75,.35); border-radius:10px; padding:2px 7px; }
+.ai-dir-log{ min-height:130px; max-height:260px; overflow:auto; background:#101016; border:1px solid var(--line); border-radius:8px; padding:8px; }
+.ai-dir-sys{ font-size:11px; color:var(--dim2); line-height:1.6; }
+.ai-dir-bar{ display:flex; gap:6px; }
+.ai-dir-bar input{ flex:1; min-width:0; background:#101016; border:1px solid var(--line); border-radius:6px; color:var(--txt); font-size:11px; padding:5px 8px; }
+.ai-dir-bar button{ opacity:.45; cursor:not-allowed; }

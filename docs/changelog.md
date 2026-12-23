@@ -413,3 +413,12 @@
   - 门禁：tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30（U1/U2b/U3/U4/W1/V 每批独跑复测）。
 
 - **W2a 视频片段参数面板 10 菜单（impl-tl-u-v）**：提示词（genParams.prompt+标签库仅本页显示、点标签追加进片段提示词）｜采样（采样器/步数/CFG/负面词/分辨率档/时长档，默认对齐 config/视频.json）｜引擎（exe+浏览+版本）｜模型（模型/python/VAE+Lora 多行 路径/强度/开关/增删）｜AI导演（W2c 接入，如实未接通）｜画面（名字/时长/画布/接帧/种子/导出）｜音频（音量/淡入淡出/声道/生成声音开关↔W1 胶囊🔇）｜变速（=升格参数面）｜动画（transition 真实存数据，预览层 W2b）｜调整（P26 九色点真滤镜）。全部真实写 c.genParams{prompt,sampler,steps,cfg,neg,res,durRange,engine,model,lobes[],audio,sound} 随快照持久化。浏览…后端新模块 lib/tela-director-fs.js（只读列目录/绝对路径/拒 ..）+ lib/index.js 新增 exact 路由 tela-fs（与 tela-frame-export 一起需重载插件生效）；file:// 打开时浏览…如实提示手动粘贴。探针 _w2a_probe 全绿；门禁 tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
+
+- **2026-12-24 · R1–R7 全量补齐与返修（impl-final-w2，模型切换后重新核对）**：
+  - R1 W2b 参数面板后六项富化：画面（文件名/缩放/等比缩放/背景填充/蒙版/美颜美体）· 音频（音量/淡入淡出/响度统一/声道配置/声道分离/人声美化/变调/立体声平衡）· 变速=升格（点顶行升格钮直接打开「变速」页，含自定义倍率）· 动画（7 种过渡预设+时长，存 c.transition，时间轴转场小标记+预览层叠化/擦除/推拉真生效）· 调整（基础调色/HSL 8 通道/亮度曲线可拖可视化编辑/色轮三通道/蒙版羽化/色点排，用 CSS filter+clipPath 在缩略图与监视器预览实时生效）；全部按片段存 genParams，随 S 快照持久化。
+  - R2 采样联动：引擎版本（tela 0.7 / 0.6）与分辨率/模型档变化真实切换采样字段组（0.7 有 shiftVideo/shiftAudio/quality 二采 LoRA，0.6 有 CRF/文本缓存），来源对齐 config/视频.json。
+  - R3 AI 导演：完整聊天 UI + 明确「harness 会话通道未接通」提示，不做假回复；暴露受控接口 window.TelaAIDirector.applyParams(patch) 供后续真通道接入实时改参数。
+  - R4 smoke 断言按新规格清扫：画面面→W2 10 菜单、tk2→openTrack2、⋮→右面板快捷键入口、净时长/折叠/读数格式全部对齐；修复 U4 连坐删掉 #zoomPct 读数、W2a 标签库点标签不进已用、时间轴操作未显式标脏导致 M2 清档后不自动保存三处真回归。最终 smoke 66/66 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
+  - R5 示波器补 RGB 分量/直方图（Waveform+Vectorscope+RGB 三块）；导出静帧 HTTP 真落盘实测通过（临时 TELA_MATERIALS_ROOT/静帧/<素材名>_第N帧.png）；W1 胶囊改 tl-keep 常驻运行前，1400 与 760 窄窗均可见。
+  - R6/R7 核对：顶行无播放键、监视器底部播放键与空格从当前帧走正常；lib/index.js 两条新路由（tela-frame-export / tela-fs）与新模块 tela-director-frames.js / tela-director-fs.js 防穿越+原子写，测试服务器已补齐同两套路由；需重载插件生效。
+  - 文件：ui/tela-director/js/{clipkit,timeline,run}.js、css/timeline.css、scripts/tela-director-test-server.mjs、docs/changelog.md；他人 WIP（base.css/index.html/media.js/tela-store.js）未触碰。
