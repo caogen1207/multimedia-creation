@@ -82,3 +82,10 @@
 
 ## 实装纪律
 每完成一项跑 audit_four.cjs（74 项断言）；涉及 P9/P10/P11 另跑 shrink_audit.cjs（30 项）与 tdcdp（24 项）；改动追加 changelog.md 并 commit+push。
+
+## 实装状态（2026-12-23 全部完成，lead 视觉验收通过）
+实装完成：P1 P2 P4 P6 P7 P9 P10(hotfix ae0f9b0 单行裁切+≫收纳) P15 P16 P17 P18 P20 P21 P22 P23 P24 P25 P26 P27 ｜ 核对一致：P5 P11 P12 P19 ｜ 不做：P3
+commits：d0418db(批1贴皮) → 453a630(批2联动) → d06d3fd(批3布局) → fcff901(批4功能) → ae0f9b0(≫hotfix)
+最终测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 20/20
+lead 视觉验收：workspace\lead_review\ 12 张实拍截图（空态引导/换脸/右键菜单/折叠⌄3/空轨槽/漏斗竖列/字幕小块/波形/窄视口≫下拉全亲眼确认）
+已知边界（如实记录）：真波形仅对有 url 的真素材生效（seed 演示段为伪波形）；字幕时长用数字输入（拖边缘改时长为后续增强）；字幕/片段与 clips 一样暂不持久化 localStorage。
