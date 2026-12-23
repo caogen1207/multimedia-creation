@@ -150,26 +150,34 @@ select,input[type=text],input[type=number]{
   border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none;
   font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; min-height:0; }
 
-/* ---------- 快捷标签库 ---------- */
+/* ---------- 快捷标签库（v3 整理：分类顶行+角标 / 已用聚类行 / 预设网格） ---------- */
 .taglib{height:200px; background:var(--panel);
   display:flex; flex-direction:column; flex:none;}
 .tagcats{display:flex; gap:6px; padding:8px 12px 0; flex-wrap:nowrap; overflow:hidden; position:relative;} /* P10：单行裁切（换行会让 ≫ 收纳失效——溢出永不发生） */
-/* v3：标签库顶行菜单 = 分类钮行（无窗口名头部）；枚数计数行尾由 renderTagCats 追加 */
-.tagcats .tg-cnt{margin-left:auto; color:var(--dim); font-size:11px; align-self:center; flex:none;}
-.tagcats button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
+.tagcats button{ position:relative; background:#1c1c22; border:1px solid var(--line); color:var(--dim);
   border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; }
 .tagcats button.on{background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan);}
-.chips{padding:8px 12px; display:flex; flex-wrap:nowrap; gap:6px; overflow:hidden; position:relative;} /* P10：标签条剪映式单行裁切，排尾 ≫ 收纳点击展开 */
+/* 枚数不再单独占行尾：小角标挂在「全部」右上角（renderTagCats 生成） */
+.tagcats .tg-badge{ position:absolute; top:-1px; right:-1px; min-width:14px; padding:0 3px; background:var(--cyan); color:#04222a;
+  border-radius:7px; font-size:9px; font-weight:700; line-height:14px; text-align:center; }
+.chips{padding:6px 12px; display:flex; flex-wrap:nowrap; gap:6px; overflow:hidden; position:relative;} /* 已用行：聚类同类同色，单行裁切 ≫ 收纳（下拉里天然保持类别顺序） */
+.chip-head{color:var(--dim2); font-size:11px; align-self:center; flex:none; letter-spacing:1px;} /* 小节头：已用 / 已用·类别 */
 .chip{ padding:3px 10px; border-radius:6px; font-size:12px; cursor:pointer;
   border:1px solid transparent; display:inline-flex; align-items:center; gap:6px; }
-.chip .x{opacity:.7; font-size:11px;}
-.chip .x:hover{opacity:1;}
-.chip.c1{background:#12351f; color:var(--green); border-color:#1d4a2c;}
-.chip.c2{background:#3a2a10; color:var(--amber); border-color:#54401a;}
-.chip.c3{background:#122c3a; color:var(--cyan); border-color:#1a4356;}
-.chip.c4{background:#2c1235; color:var(--purple); border-color:#43205a;}
-.chip.c5{background:#35121f; color:var(--pink); border-color:#521d31;}
+.chip .x{opacity:0; font-size:11px; pointer-events:none;} /* × 悬停/键盘聚焦才现（触屏=轻点选中现 ×；隐藏态不可点防误删） */
+.chip:hover .x, .chip:focus .x, .chip:focus-within .x{opacity:1; pointer-events:auto;}
+.chip:focus{outline:1px solid var(--cyan); outline-offset:1px;}
+/* 全库色板 ≤5 色、同类同色：实体=青 对白=琥珀 风格=绿 动作/镜头=紫 */
+.chip.c2{background:#122c3a; color:var(--cyan); border-color:#1a4356;}
+.chip.c3{background:#3a2a10; color:var(--amber); border-color:#54401a;}
+.chip.c4{background:#12351f; color:var(--green); border-color:#1d4a2c;}
+.chip.c5{background:#2c1235; color:var(--purple); border-color:#43205a;}
 .chip:hover{filter:brightness(1.25);}
+/* 预设区：固定列网格（1400 下 3 列、窄窗 2 列起）；名单行省略号，悬停 title 看全名 */
+.tagpresets{display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:6px;
+  padding:6px 12px 10px; overflow-y:auto; min-height:0;}
+.chip.tp{ padding:3px 8px; background:transparent; min-width:0; }
+.chip.tp .nm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 
 /* ---------- 设置弹窗 ---------- */
 .modal{ position:fixed; inset:0; background:rgba(0,0,0,.6); display:none;

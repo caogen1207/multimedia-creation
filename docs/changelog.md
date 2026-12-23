@@ -250,3 +250,12 @@
 - v3 批次A-C 终版断言复核全绿：五窗圆角≥8px描边+窗缝实测 2.0px（audit 76/76 含四对缝隙）· 提示词窗页签序+标签库条件存在/复原（smoke）· 运行▶归时间轴顶行且 cbar 无残留（smoke）· 素材两维漏斗 5类×3态 正交（smoke）· 优先级让位——1400×900 顶行 sw 1044=cw 1044 零溢出全可见无 ≫，1280×720 与 1000×560 播放/轨道/⋮/▶ 全保位+≫出现+信息进下拉（smoke）· 双视频轨拖落/波形/字幕/滤镜/右键/Ctrl 键组（tdcdp 24/24）· 缩小联动与最小高保底（shrink 30/30）· 全程无 JS 错误。
 - 文件：ui\tela-director\js\clipkit.js（ROWS 撤 .filters）、docs\changelog.md。测试脚本 workspace\{smoke,tdcdp,audit_four,shrink_audit,fit_probe,layout_probe}.cjs 留 workspace 未入库（.gitignore）。
 - 测试：smoke 25/25 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
+
+## 2026-12-23 标签库整理（规格A+B+C，用户确认默认范围；D 分组不做）
+- A 分层：标签库顶行 = 只有分类（「全部」+ 角色/实体 · 对白/台词 · 画面风格 · 动作/镜头 4 类；「媒体引用」类撤除——库内无此类数据）；「枚#7」计数改挂「全部」右上角小角标（行尾单独计数 span 撤除）；分类行维持 nowrap+≫ 收纳。新增独立**预设区**（纯标签网格，无分类按钮混排——此前标签库只有 7 枚已用 chips，没有预设库）：点分类 → 预设区只显示该类、「已用」行同步过滤并出小节头「已用·画面风格」，再点当前分类取消回「全部」。
+- B 同色+格式统一：已用行按类别聚类排序（同类相邻、类别顺序=顶行分类序）；同类同色，全库色板 4 色（实体=青 对白=琥珀 风格=绿 动作/镜头=紫——旧黄青紫品红乱跳全撤，死 c1 样式删除）；<> 规则从数据源头统一：数据只存裸名，渲染/追加按类别派生——实体类 c2 必带 <>、对白 c3 用 <d>…</d>、风格/镜头/动作 c4/c5 一律不带；已用 7 枚随数据源跟着变（旧 <角色A>/<物品A>/<场景A>/<d>对白内容</d> 硬编码带括号的数据改为裸名）。
+- C 排布收纳：已用标签单行按类别顺序、溢出走 ≫（下拉条目天然保持类别序）；× 删除钮悬停/键盘聚焦才显示（隐藏态 pointer-events:none 防误删；无障碍兜底：chip tabindex=0，Enter=追加、Delete/Backspace=删除；触屏=轻点一次聚焦现 × 再点删除）；预设标签固定列网格（1400 实测 3 列、窄窗 2 列起，minmax 104px auto-fill）、名单行省略号 + 悬停 title 看全名，杜绝换行参差。
+- 预设点击 → 追加进提示词并进入「已用」（角标 +1，重复不重复入账）；tdmenu「追加标签」两项改走 useTag() 闭环（旧 appendTag 全局函数删除）。
+- 文件：ui\tela-director\{index.html（taglib 三行结构 tagcats/tagUsed/tagpresets，已用行保留 .chips 类 ≫ 盯防不变）、js\main.js（TAG_CATS/TAGS/PRESET_TAGS/tagWrap/useTag/sortTagsByCat/renderTagPresets 重写）、css\base.css（tg-badge/chip-head/×hover/4 色板/tagpresets 网格）、js\tdmenu.js}。
+- 生效方式：纯前端，导演台页面刷新即生效。
+- 测试：smoke 28/28（新增 3 组：①A+B——5 分类钮+角标7、无旧计数 span、预设区 0 按钮 15 标签 grid 3 列省略号、已用聚类同类同色 ≤5 色、实体 3 枚带 <> 风格类不带、× 默认隐藏；②× 悬停 computed opacity 0→1；③C——点分类已用 2 枚+预设 4 枚同步过滤+小节头、再点取消回 7、预设点击入已用角标 8 且提示词追加生效、× 删除复原角标 7）· tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30——v3 既有断言（窗缝/圆角/≫ 让位/标签库条件存在）全部保持不破。

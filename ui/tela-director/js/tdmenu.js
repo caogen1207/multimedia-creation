@@ -49,8 +49,8 @@
 			{ t: "设置…", f: openSettings },
 			{ t: "日志", f: () => { const el = pdoc() && pdoc().getElementById("logCard"); if (el) { flash(el); toast("已跳到外层左栏的日志窗"); return; } toast("日志：tela-server 运行于 127.0.0.1:8765"); } },
 			{ sep: true },
-			{ t: "追加标签 <角色A>", f: () => appendTag("<角色A>") },
-			{ t: "追加标签 特写镜头", f: () => appendTag("特写镜头") },
+			{ t: "追加标签 角色A（入已用）", f: () => useTag("角色A", "c2") },
+			{ t: "追加标签 特写镜头（入已用）", f: () => useTag("特写镜头", "c4") },
 		] },
 		{ label: "视图", items: [
 			{ t: "时间轴拉满底部 ⇄ 回缩", f: () => { if (window.PaneWins) { window.PaneWins.tlExt(null); toast("已切换时间轴布局"); } } },
@@ -85,7 +85,6 @@
 		toast("没找到可用的中断入口");
 	}
 	function jumpOuter(ids, msg) { return () => outerAction((d) => { let any = false; ids.forEach((id) => { const el = d.getElementById(id); if (el) { flash(el); any = true; } }); return any; }, msg); }
-	function appendTag(txt) { const ta = $("scriptBox"); if (ta) { ta.value += (ta.value ? "\n" : "") + txt; toast("已追加标签 " + txt); } }
 	function togglePanel(id) { if (window.PaneWins && window.PaneWins.togglePanel) window.PaneWins.togglePanel(id); }
 	function expandAll() { if (window.PaneWins) window.PaneWins.expandAll(); }
 	function saveLayout() { const name = (prompt("给当前布局起个名字（直接确定=用默认名 my-layout）", "my-layout") || "my-layout").trim() || "my-layout"; try { localStorage.setItem(MENU_KEY + "." + name, localStorage.getItem("qstudio.pw.tela.v1") || ""); toast("布局「" + name + "」已保存（载入菜单里选它）"); } catch { toast("保存失败"); } }

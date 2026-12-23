@@ -2,49 +2,78 @@
 /* ================= 标签库 / 导航 / 监控 / 初始化 ================= */
 
 /* ---------- 快捷标签库 ---------- */
-const TAG_CATS = ['全部', '媒体引用', '角色/实体', '对白/台词', '画面风格', '动作/镜头'];
-const TAGS = [
-  ['<角色A>', 'c2'], ['<物品A>', 'c2'], ['<d>对白内容</d>', 'c3'],
-  ['35mm胶片感', 'c4'], ['特写镜头', 'c4'], ['<场景A>', 'c2'], ['慢动作特写', 'c5'],
+/* v3 标签库整理（规格A+B+C）：顶行纯分类（「全部」带枚数角标）；预设区纯标签网格（分类过滤联动）；
+   已用行按类别聚类、同类同色（4 类 4 色）；<> 规则从数据源头统一：实体类(角色/场景/物品 c2)必带 <>、对白(c3)用 <d>…</d>，风格/镜头/动作(c4/c5)必不带；× 悬停/键盘聚焦才现。 */
+const TAG_CATS = [{ id: 'all', name: '全部' }, { id: 'c2', name: '角色/实体' }, { id: 'c3', name: '对白/台词' }, { id: 'c4', name: '画面风格' }, { id: 'c5', name: '动作/镜头' }];
+const TAGS = [ // 已用标签（数据源存裸名，<> 按类别规则派生）
+  ['角色A', 'c2'], ['场景A', 'c2'], ['物品A', 'c2'], ['对白内容', 'c3'],
+  ['35mm胶片感', 'c4'], ['特写镜头', 'c4'], ['慢动作特写', 'c5'],
 ];
-function renderTagCats(){
+const PRESET_TAGS = [ // 预设标签库：只出现在预设区；点击 → 追加进提示词并进入「已用」
+  ['对手A', 'c2'], ['主角B', 'c2'], ['地下酒吧', 'c2'], ['霓虹后巷', 'c2'],
+  ['开场白', 'c3'], ['威胁台词', 'c3'], ['低语旁白', 'c3'],
+  ['赛博朋克', 'c4'], ['黑色电影光', 'c4'], ['电影感质光', 'c4'], ['冷峻色调', 'c4'],
+  ['手持镜头晃动', 'c5'], ['低角度仰拍', 'c5'], ['快切蒙太奇', 'c5'], ['推拉变焦', 'c5'],
+];
+let tagCat = 'all';
+function tagWrap(name, cat){ return cat === 'c2' ? '<' + name + '>' : cat === 'c3' ? '<d>' + name + '</d>' : name; } // 实体类必带 <>；对白 <d></d>；风格/镜头/动作不带
+function tagCatName(id){ const c = TAG_CATS.find(x => x.id === id); return c ? c.name : id; }
+function tagUsedHas(name, cat){ return TAGS.some(t => t[0] === name && t[1] === cat); }
+function useTag(name, cat){ // 追加进提示词 + 进入已用（tdmenu「追加标签」也走这里，闭环）
+  const full = tagWrap(name, cat);
+  const ta = $('scriptBox');
+  if(ta) ta.value += (ta.value ? '\n' : '') + full;
+  if(!tagUsedHas(name, cat)) TAGS.push([name, cat]);
+  renderTagCats(); renderTagChips();
+  toast('已追加标签 ' + full);
+}
+function sortTagsByCat(list){ // 聚类：同类相邻，类别顺序 = TAG_CATS 顺序
+  const ord = c => TAG_CATS.findIndex(x => x.id === c);
+  return [...list].sort((a, b) => ord(a[1]) - ord(b[1]));
+}
+function renderTagCats(){ // 顶行 = 只有分类；枚数 = 「全部」右上角小角标（不再单独占位）
   const box = $('tagCats');
   box.innerHTML = '';
-  TAG_CATS.forEach((c, i) => {
+  TAG_CATS.forEach(c => {
     const b = document.createElement('button');
-    b.textContent = c;
-    if(i === 0) b.classList.add('on');
-    b.onclick = () => {
-      box.querySelectorAll('button').forEach(x => x.classList.remove('on'));
-      b.classList.add('on');
-    };
+    b.innerHTML = esc(c.name) + (c.id === 'all' ? ' <b class="tg-badge" id="tagCnt">' + TAGS.length + '</b>' : '');
+    if(tagCat === c.id) b.classList.add('on');
+    b.title = c.id === 'all' ? '看全部（角标 = 已用枚数）' : '只看「' + c.name + '」：预设与已用同步过滤 · 再点一次取消';
+    b.onclick = () => { tagCat = (tagCat === c.id ? 'all' : c.id); renderTagCats(); renderTagChips(); renderTagPresets(); };
     box.appendChild(b);
   });
-  // v3：标签库顶行菜单尾部计数（旧「快捷标签库」名字头部已撤；renderTagChips 继续刷新此 span）
-  const cnt = document.createElement('span');
-  cnt.className = 'tg-cnt'; cnt.id = 'tagCnt'; cnt.textContent = '枚 #' + TAGS.length;
-  box.appendChild(cnt);
 }
-function renderTagChips(){
-  const box = $('tagChips');
+function renderTagChips(){ // 已用行：按类别聚类 + 小节头「已用/已用·类别」；× 悬停/聚焦才现（键盘 Enter 追加 / Del 删除兜底）
+  const box = $('tagUsed');
   box.innerHTML = '';
-  TAGS.forEach((t, i) => {
+  const head = document.createElement('span');
+  head.className = 'chip-head'; head.textContent = tagCat === 'all' ? '已用' : '已用·' + tagCatName(tagCat);
+  box.appendChild(head);
+  sortTagsByCat(TAGS.filter(t => tagCat === 'all' || t[1] === tagCat)).forEach(t => {
     const s = document.createElement('span');
-    s.className = 'chip ' + t[1];
-    s.innerHTML = t[0] + ' <span class="x">&#10005;</span>';
-    s.onclick = e => {
-      if(e.target.classList.contains('x')){
-        TAGS.splice(i, 1);
-        renderTagChips();
-        return;
-      }
-      const ta = $('scriptBox');
-      ta.value += (ta.value ? '\n' : '') + t[0];
-      toast('已追加标签 ' + t[0]);
-    };
+    s.className = 'chip ' + t[1]; s.tabIndex = 0;
+    const full = tagWrap(t[0], t[1]);
+    s.innerHTML = esc(full) + ' <span class="x" title="从已用移除">&#10005;</span>';
+    const del = () => { const i = TAGS.findIndex(x => x[0] === t[0] && x[1] === t[1]); if(i >= 0) TAGS.splice(i, 1); renderTagCats(); renderTagChips(); };
+    const add = () => { const ta = $('scriptBox'); ta.value += (ta.value ? '\n' : '') + full; toast('已追加标签 ' + full); };
+    s.onclick = e => { if(e.target.classList.contains('x')){ del(); return; } add(); };
+    s.onkeydown = e => { if(e.key === 'Enter') add(); else if(e.key === 'Delete' || e.key === 'Backspace'){ del(); e.preventDefault(); } };
     box.appendChild(s);
   });
-  $('tagCnt').textContent = '枚 #' + TAGS.length;
+}
+function renderTagPresets(){ // 预设区：纯标签固定列网格（无分类按钮混排）；单行省略号 + title 全名；点分类 → 只显示该类
+  const box = $('tagPresets');
+  box.innerHTML = '';
+  sortTagsByCat(PRESET_TAGS.filter(t => tagCat === 'all' || t[1] === tagCat)).forEach(t => {
+    const s = document.createElement('span');
+    s.className = 'chip tp ' + t[1]; s.tabIndex = 0;
+    const full = tagWrap(t[0], t[1]);
+    s.title = full + (tagUsedHas(t[0], t[1]) ? '（已在已用）' : '') + ' — 点击追加进提示词';
+    s.innerHTML = '<span class="nm">' + esc(full) + '</span>';
+    const use = () => useTag(t[0], t[1]);
+    s.onclick = use; s.onkeydown = e => { if(e.key === 'Enter') use(); };
+    box.appendChild(s);
+  });
 }
 
 /* ---------- 左导航高亮 ---------- */
@@ -108,6 +137,7 @@ function init(){
     '[reference generation] 电影感质光，24fps，手持镜头晃动，蓝红霓虹光与酒吧暖光交织，高动态范围。';
   renderTagCats();
   renderTagChips();
+  renderTagPresets();
   renderRefs();
   renderAll();
   layout();
