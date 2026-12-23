@@ -114,3 +114,34 @@
   font-size:11px; display:flex; align-items:center; padding:0 6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }
 .tl-sub-chunk:hover{ border-color:var(--cyan); color:#e8f6fb; }
 .tl-sub-chunk.sel{ border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan); }
+
+/* ================= D1：轨道头列（每条轨左侧 4 个小图标：锁定/隐藏/静音/独奏） ================= */
+.tk-col{ flex:none; width:92px; display:flex; flex-direction:column; overflow:hidden;
+  background:#101014; border-right:1px solid var(--line); position:relative; z-index:6; }
+.tk-row{ display:flex; align-items:center; gap:1px; padding:0 2px; flex:none;
+  border-bottom:1px solid var(--line); background:#101014; }
+.tk-row.tk-spacer{ height:var(--rulerH); background:#101013; }
+.tk-row[data-tk="v1"]{ height:var(--vtrackH); }
+.tk-row[data-tk="v2"]{ height:var(--vtrack2H,44px); }
+.tk-row[data-tk="aud"]{ height:var(--atrackH); }
+.tk-row[data-tk="sub"]{ height:26px; }
+.tk-btn{ width:20px; height:20px; flex:none; display:inline-flex; align-items:center; justify-content:center;
+  border:none; border-radius:5px; background:transparent; color:#7b8496; font-size:12px; line-height:1;
+  padding:0; cursor:pointer; overflow:hidden; }
+.tk-btn:hover{ background:#1e2230; color:#fff; }
+.tk-btn.on{ color:var(--cyan); background:rgba(34,211,238,.14); box-shadow:inset 0 0 0 1px rgba(34,211,238,.45); }
+.tk-row.tk-solo-other{ opacity:.36; }
+.tk-row.tk-solo-on{ box-shadow:inset 2px 0 0 var(--cyan); }
+.tl-hidden-note{ position:absolute; inset:0; z-index:1; display:flex; align-items:center; justify-content:center;
+  color:#5d6678; font-size:11px; white-space:nowrap; overflow:hidden; pointer-events:none;
+  background:repeating-linear-gradient(135deg,transparent,transparent 8px,rgba(255,255,255,.02) 8px,rgba(255,255,255,.02) 16px); }
+.tl-strack .tl-hidden-note{ font-size:10px; }
+.tl-sub-chunk.locked{ opacity:.55; cursor:not-allowed; }
+.tl-mark{ position:absolute; top:0; bottom:0; width:12px; margin-left:-6px; z-index:4; cursor:pointer;
+  display:flex; align-items:flex-start; justify-content:center; color:var(--amber); font-size:12px; line-height:14px; }
+.tl-mark:hover{ color:#fff; transform:scale(1.15); }
+.tl-mark::after{ content:""; position:absolute; top:2px; bottom:0; left:5px; width:1px; background:rgba(245,158,11,.45); }
+.clip.disabled{ opacity:.55; border-color:#444; cursor:not-allowed; }
+.clip.disabled::after{ content:""; position:absolute; inset:0; z-index:4; pointer-events:none;
+  background:repeating-linear-gradient(45deg,rgba(0,0,0,.5),rgba(0,0,0,.5) 7px,rgba(120,120,130,.12) 7px,rgba(120,120,130,.12) 14px); }
+.tl-vtrack.tk-hidden,.tl-vtrack2.tk-hidden,.tl-atrack.tk-hidden{ background:#0a0a0c; }

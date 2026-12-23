@@ -148,6 +148,7 @@
 
   /* P6：字幕面（点字幕小块 → 文本 + 起终编辑 + 增删；仍在提示词窗内，不开新窗） */
   function addSub(){
+    if(tkLocked('sub')){ toast(tkLockName('sub')); return null; } // D1：锁定字幕轨不可新增
     const s = { id: uid(), start: S.playT, dur: 4, text: '新字幕', sel: true };
     S.subs.forEach(x => x.sel = false);
     S.subs.push(s);
@@ -202,8 +203,8 @@
       if(act === 'subtext'){ el.oninput = () => { if(curSub){ curSub.text = el.value; renderSubs(); } }; return; }
       if(act === 'substart'){ el.onchange = () => { if(curSub){ curSub.start = Math.max(0, parseFloat(el.value) || 0); renderSubs(); } }; return; }
       if(act === 'subdur'){ el.onchange = () => { if(curSub){ curSub.dur = Math.max(0.5, parseFloat(el.value) || 0.5); renderSubs(); } }; return; }
-      if(act === 'subadd'){ el.onclick = () => { addSub(); renderFace(); }; return; }
-      if(act === 'subdel'){ el.onclick = () => { if(!curSub) return; S.subs = S.subs.filter(x => x !== curSub); curSub = null; renderSubs(); renderFace(); toast('已删除该字幕'); }; return; }
+      if(act === 'subadd'){ el.onclick = () => { if(addSub()) renderFace(); }; return; }
+      if(act === 'subdel'){ el.onclick = () => { if(tkLocked('sub')) return toast(tkLockName('sub')); if(!curSub) return; S.subs = S.subs.filter(x => x !== curSub); curSub = null; renderSubs(); renderFace(); toast('已删除该字幕'); }; return; }
     });
     pf.querySelectorAll('[data-tone]').forEach(dot => {
       const c = selectedClip();
@@ -284,7 +285,7 @@
       { ic: '✂', t: '编辑音频', sub: true, f: () => toast('编辑音频子页即将上线（演示）') },
       { ic: '♫', t: '音频分离', sub: true, f: () => toast('音频分离即将上线（演示）') },
       { sep: true },
-      { ic: '🗑', t: '删除', k: 'Del', f: () => { S.auds = S.auds.filter(x => x !== a); if(curAud === a) curAud = null; drawWave(); updateInfo(); toast('已删除音频段'); } },
+      { ic: '🗑', t: '删除', k: 'Del', f: () => { if(tkLocked('aud')) return toast(tkLockName('aud')); S.auds = S.auds.filter(x => x !== a); if(curAud === a) curAud = null; drawWave(); updateInfo(); toast('已删除音频段'); } },
     ].concat(tailItems);
   }
   function emptyMenuItems(){
@@ -301,6 +302,13 @@
     c.name = v.trim() || null; renderClips(); if(face === 'video') renderFace();
   }
   function selectAudById(id){
+    if(id !== -1){
+      const a0 = S.auds.find(x => x.id === id);
+      if(a0){
+        if(tkLocked('aud')){ toast(tkLockName('aud')); return; } // D1：锁定音频轨不可选
+        if(tkHidden('aud')) return;
+      }
+    }
     S.auds.forEach(x => x.sel = (x.id === id)); drawWave();
     const a = S.auds.find(x => x.id === id) || null; curAud = a;
     if(a) showFace('audio');
@@ -308,14 +316,19 @@
 
   /* ================= 剪贴板 + 快捷键 ================= */
   function copyClip(c){
+    if(!c) return;
+    if(tkLocked(trackKeyOf(c))) return toast(tkLockName(trackKeyOf(c)));
+    if(c.disabled) return toast('片段已停用，启用后才能复制');
     S._copy = { kind: 'clip', dur: c.dur, join: c.join, versions: c.versions.slice(), cur: c.cur, gen: c.gen, tags: c.tags.slice(), name: c.name };
     toast('已复制片段（Ctrl+V 粘贴到选中段之后）');
   }
   function pasteClip(){
+    if(tkLocked('v1')) return toast(tkLockName('v1')); // D1：锁定主轨不可粘贴进来
     const cp = S._copy; if(!cp || cp.kind !== 'clip') return toast('剪贴板里没有片段（先 Ctrl+C）');
     const sel = selectedClip();
-    const i = sel ? S.clips.indexOf(sel) : S.clips.length - 1;
-    const start = sel ? sel.start + sel.dur : S.total;
+    const anchor = sel && S.clips.indexOf(sel) >= 0 ? sel : null; // Ctrl+V 粘贴到主轨（选中段若在轨道2，则追加到主轨末尾）
+    const i = anchor ? S.clips.indexOf(anchor) : S.clips.length - 1;
+    const start = anchor ? anchor.start + anchor.dur : S.total;
     S.clips.forEach(x => x.sel = false);
     S.clips.splice(i + 1, 0, { id: uid(), start, dur: cp.dur, versions: cp.versions.slice(), cur: cp.cur, gen: cp.gen, join: cp.join, tags: cp.tags.slice(), name: cp.name, sel: true });
     shiftAfter(S.clips, i + 1); // P17：统一顺延（主轨）
@@ -323,8 +336,9 @@
   }
   function selectAllClips(){
     if(!S.clips.length) return;
-    S.clips.forEach(c => c.sel = true); renderClips(); updateInfo();
-    toast('已全选 ' + S.clips.length + ' 段（单击某段 = 只选它）');
+    S.clips.forEach(c => { c.sel = isClipSelectable(c); }); renderClips(); updateInfo();
+    const n = S.clips.filter(c => c.sel).length;
+    toast(n ? ('已全选 ' + n + ' 段（单击某段 = 只选它）') : '主轨已锁定 / 片段已停用，没有可选的段');
   }
 
   /* ================= P10：标签行溢出「≫」收纳 ================= */
@@ -449,5 +463,11 @@
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
     fitRows: fitRows,
+    // D1：轨道头状态变化后，若当前面依赖的选中对象已被清掉，则退回时间轴属性面
+    syncAfterTracks: () => {
+      if(face === 'video' && !selectedClip()) showFace('props');
+      else if(face === 'audio' && !S.auds.some(a => a.sel)) showFace('props');
+      else if(face === 'subs' && !S.subs.some(s => s.sel)) showFace('props');
+    },
   };
 })();

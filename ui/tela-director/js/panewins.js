@@ -232,6 +232,12 @@
 		if (gA) gA.style.display = aShow ? "" : "none";
 		if (strk) strk.style.display = subShow ? "" : "none";
 		if (gSt) gSt.style.display = subShow ? "" : "none";
+		// D1：轨道头列与轨道行同步折叠/展开（被折叠的轨头隐藏；状态在 S.trackState 里原样保留，重新露出时还原）
+		const setTkRow = (id, on) => { const r = brow.querySelector("#" + id); if (r) r.style.display = on ? "" : "none"; };
+		setTkRow("tkRowV1", true); // 主轨必留
+		setTkRow("tkRowV2", sShow);
+		setTkRow("tkRowAud", aShow);
+		setTkRow("tkRowSub", subShow);
 		// 折叠指示钮（v3：常驻顶行菜单尾部，index.html 预置 #tlFoldBtn）：有轨道被折叠才出现；点它尝试全部展开，高度不够会自动保持折叠并给出提示
 		const folded = (aEl && !aShow ? 1 : 0) + (strk && !subShow ? 1 : 0) + (sEl && !sShow ? 1 : 0);
 		let btn = brow.querySelector(".tl-fold");

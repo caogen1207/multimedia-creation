@@ -275,3 +275,13 @@
 - 全窗排查（smoke 新断言 f26，1400 默认态；f23 760 窄窗改写为「收纳后 fits+零裁切+把手常驻可直接点击折叠」语义；f8b 修断言读取 race + 收纳语义）：6 条盯防行逐条 scrollWidth≤clientWidth · 可见项零裁切 · ≫/把手 rect 完整在容器内（display:none 豁免 rect 检查）——含时间轴顶行多固定件场景（把手+⋮+▶+≫+缩放：760 下 prio 5 项先让位、11 收纳项下拉全可读、固定钮零裁切）。
 - 测试纪律事故记录：批量四测曾两轮出现「Execution context destroyed/navigation」与数字错乱——根因是**早前 job_kill 只取消 pwsh 包装、其 node 子进程链孤儿化后仍在串行操纵同一页面**，与 lead 终验探针并发互踩；已清杀孤儿并三方确认独跑。教训：kill 后台任务后必须核查其派生子进程（区分 harness 运行时 .workbuddy 路径勿误杀）。
 - 测试（清干扰后串行独跑）：smoke 30/30 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
+
+### 剪映时间轴隐藏功能实装 · D1 轨道头四钮（2026-12-23）
+- 四条轨（主视频轨 vTrack / 轨道2 vTrack2 / 音频轨 aTrack / 字幕轨 sTrack）左侧新增统一轨道头列 #tkCol（92px，轨道头与轨道行逐行对齐；折叠时轨头随轨同步隐藏、展开一起回来，状态保留在 S.trackState 中）。
+- 每条轨 4 个小图标（.tk-btn，title 悬停提示，.on 青色高亮 = 当前手动状态；独奏时被压制的轨钮态仍保留、行半透明 + 独奏轨左缘青色标记）：
+  - 🔒 锁定：不可选/不可拖/不可删/不可被粘贴或复制进来；主轨锁后 selectClip、Ctrl+A、toolDel/toolAdd/toolDup、Ctrl+V pasteClip、addFromAsset 拖落、cycleVersion、applyDur、字幕增删/音频删除/音频选择均被拦截并 toast「轨道已锁定，解锁后才能操作」；锁轨时自动清掉该轨选中。
+  - 👁 隐藏：renderClips/renderSubs/drawWave 跳过该轨内容并显示「已隐藏（数据保留）」斜纹占位；S 数组数据完全保留；眼睛点回立即恢复显示。
+  - 🔊 静音：状态真实落 S.trackState[轨].muted；音频轨波形变灰（drawWave dataset.muted/hidden），视频轨加 tk-muted；再点恢复。
+  - S 独奏：S.trackSolo 一次只一条轨；独奏轨强制可见/可听（覆盖自身手动 hidden/muted），其余三轨有效隐藏+有效静音（tkHidden/tkMuted 派生，不改写各自手动状态）；再点同一 S 取消，原手动隐藏/静音原样回来；点另一轨 S 切换独奏。
+- 边界如实说明：导演台当前没有真实音频播放/后端导出（播放只是走时间轴、导出是 demo toast），所以静音/隐藏对「真实发声/真实导出文件」的边界只做到状态+时间轴显示层；rAF 播放头与 demo 导出提示未接音频引擎。选轨选择联动 syncAfterTracks：锁定/隐藏清掉当前选中时提示词窗退回时间轴属性面。
+- 测试：新增 smoke D1 五组断言（轨道头骨架/锁定全链/四轨隐藏数据保留/静音独奏状态恢复/真实拖矮折叠状态保留与轨头同步）。smoke 35/35 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。

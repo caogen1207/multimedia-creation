@@ -150,10 +150,40 @@
               <label>角色:</label><select id="selRole"><option>角色</option><option>无角色</option></select>
             </div>
             <div class="tl-banner" id="passBanner">&#128274; 二采模式已锁定一采参数（切回 1采 可修改）</div>
+            <div class="tl-menu-row">
+              <button type="button" class="btn" id="btnShortcuts" title="查看导演台全部可用快捷键（也可按 ?）">&#9000; 快捷键速查</button>
+            </div>
           </div>
 
-          <!-- 主体：滚动画布（v3：左侧图标列已并入顶行；菜单行以下只有刻度尺+轨道区） -->
+          <!-- 主体：轨道头列（D1：每条轨左侧 4 个小图标：锁定/隐藏/静音/独奏）+ 滚动画布 -->
           <div class="tl-body">
+            <div class="tk-col" id="tkCol" aria-label="轨道头：锁定 / 隐藏 / 静音 / 独奏">
+              <div class="tk-row tk-spacer" aria-hidden="true"></div>
+              <div class="tk-row" id="tkRowV1" data-tk="v1">
+                <button type="button" class="tk-btn" data-tkact="locked" title="锁定主视频轨：锁住后不可选、不可拖、不可删、不可粘贴进来">&#128274;</button>
+                <button type="button" class="tk-btn" data-tkact="hidden" title="隐藏主视频轨：时间轴隐藏内容（数据保留），再点恢复显示">&#128065;</button>
+                <button type="button" class="tk-btn" data-tkact="muted" title="静音主视频轨原声：再点恢复">&#128266;</button>
+                <button type="button" class="tk-btn tk-solo" data-tkact="solo" title="独奏主视频轨：只看这条轨，其它轨暂时隐藏/静音；再点取消恢复原状态">S</button>
+              </div>
+              <div class="tk-row" id="tkRowV2" data-tk="v2">
+                <button type="button" class="tk-btn" data-tkact="locked" title="锁定轨道 2：锁住后不可选、不可拖、不可删、不可粘贴进来">&#128274;</button>
+                <button type="button" class="tk-btn" data-tkact="hidden" title="隐藏轨道 2：时间轴隐藏内容（数据保留），再点恢复显示">&#128065;</button>
+                <button type="button" class="tk-btn" data-tkact="muted" title="静音轨道 2 原声：再点恢复">&#128266;</button>
+                <button type="button" class="tk-btn tk-solo" data-tkact="solo" title="独奏轨道 2：只看这条轨，其它轨暂时隐藏/静音；再点取消恢复原状态">S</button>
+              </div>
+              <div class="tk-row" id="tkRowAud" data-tk="aud">
+                <button type="button" class="tk-btn" data-tkact="locked" title="锁定音频轨：锁住后不可选、不可删、不可粘贴音频进来">&#128274;</button>
+                <button type="button" class="tk-btn" data-tkact="hidden" title="隐藏音频轨：时间轴隐藏波形（数据保留），再点恢复显示">&#128065;</button>
+                <button type="button" class="tk-btn" data-tkact="muted" title="静音音频轨（关原声）：波形变灰、不再发声；再点恢复">&#128266;</button>
+                <button type="button" class="tk-btn tk-solo" data-tkact="solo" title="独奏音频轨：只听这条音频，其它轨暂时隐藏/静音；再点取消恢复原状态">S</button>
+              </div>
+              <div class="tk-row" id="tkRowSub" data-tk="sub">
+                <button type="button" class="tk-btn" data-tkact="locked" title="锁定字幕轨：锁住后字幕不可选、不可改、不可删、不可新增">&#128274;</button>
+                <button type="button" class="tk-btn" data-tkact="hidden" title="隐藏字幕轨：时间轴隐藏字幕（数据保留），再点恢复显示">&#128065;</button>
+                <button type="button" class="tk-btn" data-tkact="muted" title="静音字幕轨：字幕不参与播放/朗读（当前版本无配音播放，仅记录静音标志）">&#128266;</button>
+                <button type="button" class="tk-btn tk-solo" data-tkact="solo" title="独奏字幕轨：只看字幕轨，其它轨暂时隐藏/静音；再点取消恢复原状态">S</button>
+              </div>
+            </div>
             <div class="tl-scroll" id="tlScroll">
               <div class="tl-canvas" id="tlCanvas">
                 <div class="tl-ruler" id="tlRuler"></div>

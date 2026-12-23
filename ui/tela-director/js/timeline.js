@@ -5,6 +5,7 @@
 function layout(){
   S.total = Math.max(50, S.clips.concat(S.clips2).reduce((m, c) => Math.max(m, c.start + c.dur), 0)); // P17：时间轴总长 = 两条视频轨最远终点
   $('tlCanvas').style.width = (S.total * S.zoom) + 'px';
+  applyTrackStates(); // D1：轨道头四钮状态/轨道类名随状态刷新（折叠只改显示，不改这里的状态）
   renderRuler();
   renderClips();
   drawWave();
@@ -28,6 +29,19 @@ function renderRuler(){
     m.textContent = fmtClock(t);
     r.appendChild(m);
   }
+  /* D2①：手动标记点（标尺上的小旗）——点击跳转播放头，右键删除 */
+  (S.marks || []).forEach(mk => {
+    const el = document.createElement('span');
+    el.className = 'tl-mark';
+    el.dataset.id = mk.id;
+    el.style.left = (mk.t * S.zoom) + 'px';
+    el.title = '标记 ' + fmtDur(mk.t) + '（点击跳转播放头 · 右键删除）';
+    el.textContent = '\u2691';
+    el.onpointerdown = e => e.stopPropagation();
+    el.onclick = e => { e.stopPropagation(); setPlayT(mk.t); toast('已跳到标记 ' + fmtDur(mk.t)); };
+    el.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); S.marks = S.marks.filter(x => x !== mk); renderRuler(); toast('已删除标记 ' + fmtDur(mk.t)); };
+    r.appendChild(el);
+  });
 }
 
 /* ---------- 片段轨（P17：主轨 + 轨道2 双轨；轨道2 空槽接受媒体架拖拽） ---------- */
@@ -35,20 +49,29 @@ function renderClips(){
   const vMain = $('vTrack'), vSub = $('vTrack2');
   vMain.innerHTML = '';
   if(vSub) vSub.innerHTML = '';
-  if(!S.clips.length){ // P18：空时间轴引导（剪映式"拖素材开始创作"）
-    vMain.innerHTML = '<div class="tl-guide">&#9995; 把素材拖到这里开始创作 · 或点时间轴上的「＋」添加一段</div>';
+  applyTrackStates(); // D1：隐藏/静音/锁定/独奏的类名与按钮态
+  if(tkHidden('v1')){
+    vMain.innerHTML = '<div class="tl-hidden-note">&#128065; 主视频轨已隐藏（数据保留）· 点轨道头眼睛恢复</div>';
+  } else {
+    if(!S.clips.length){ // P18：空时间轴引导（剪映式"拖素材开始创作"）
+      vMain.innerHTML = '<div class="tl-guide">&#9995; 把素材拖到这里开始创作 · 或点时间轴上的「＋」添加一段</div>';
+    }
+    renderTrackClips(vMain, S.clips, 0);
   }
-  renderTrackClips(vMain, S.clips, 0);
   if(vSub){
-    if(!S.clips2.length) vSub.innerHTML = '<div class="tl-empty-slot">&#8623; 轨道 2 · 空轨槽：从媒体架把素材拖到这里自动落段</div>'; // P17：空轨常显、可接受落段
-    renderTrackClips(vSub, S.clips2, S.clips.length);
+    if(tkHidden('v2')){
+      vSub.innerHTML = '<div class="tl-hidden-note">&#128065; 轨道 2 已隐藏（数据保留）· 点轨道头眼睛恢复</div>';
+    } else {
+      if(!S.clips2.length) vSub.innerHTML = '<div class="tl-empty-slot">&#8623; 轨道 2 · 空轨槽：从媒体架把素材拖到这里自动落段</div>'; // P17：空轨常显、可接受落段
+      renderTrackClips(vSub, S.clips2, S.clips.length);
+    }
   }
   updateToolStates();
 }
 function renderTrackClips(v, list, numBase){
   list.forEach((c, i) => {
     const d = document.createElement('div');
-    d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty');
+    d.className = 'clip' + (c.sel ? ' sel' : '') + (c.gen ? ' gen' : ' empty') + (c.disabled ? ' disabled' : '');
     d.style.left = (c.start * S.zoom) + 'px';
     d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
     if(c.tone != null && window.ClipToneFilter) d.style.filter = window.ClipToneFilter(c.tone); // P26：片段配色滤镜（色点排选中的色调）
@@ -63,8 +86,8 @@ function renderTrackClips(v, list, numBase){
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
     d.innerHTML = inner;
     d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
-    d.onclick = () => selectClip(c.id);
-    d.ondblclick = () => { if(c.gen) previewClip(c); };
+    d.onclick = () => { if(window._tlDragMoved) return; if(c.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } selectClip(c.id); };
+    d.ondblclick = () => { if(c.gen && !c.disabled) previewClip(c); };
     v.appendChild(d);
 
     // 接帧条（同一轨相邻两段都已生成且接帧数>0 时显示）
@@ -122,13 +145,18 @@ function drawWave(){
   cv.width = w; cv.height = AH;
   const g = cv.getContext('2d');
   g.clearRect(0, 0, w, AH);
+  /* D1：音频轨隐藏 = 不画波形（数据仍在 S.auds）；静音 = 灰波形（可听状态记录在 S.trackState.aud.muted） */
+  cv.dataset.hidden = tkHidden('aud') ? '1' : '';
+  cv.dataset.muted = tkMuted('aud') ? '1' : '';
+  if(tkHidden('aud')) return;
+  const muted = tkMuted('aud');
   const mid = AH / 2, half = AH * 0.42;
 
   // 每段音频画波形（P15：真素材走真峰值重绘，演示段保持合成伪波形）
   S.auds.forEach(a => {
     const rnd = mulberry32(a.seedn);
     const x0 = a.start * S.zoom, x1 = (a.start + a.dur) * S.zoom;
-    g.fillStyle = 'rgba(52,211,153,.85)';
+    g.fillStyle = muted ? 'rgba(148,163,184,.30)' : 'rgba(52,211,153,.85)';
     const pk = ClipPeaks[a.id];
     if(pk){
       const bw = Math.max((x1 - x0) / pk.length - 1, 1);
@@ -172,15 +200,21 @@ function renderSubs(){
   const st = $('sTrack');
   if(!st) return;
   st.innerHTML = '';
+  if(tkHidden('sub')){
+    st.innerHTML = '<div class="tl-hidden-note">&#128065; 字幕轨已隐藏（数据保留）· 点轨道头眼睛恢复</div>';
+    return;
+  }
+  const locked = tkLocked('sub');
   S.subs.forEach(s => {
     const d = document.createElement('div');
-    d.className = 'tl-sub-chunk' + (s.sel ? ' sel' : '');
+    d.className = 'tl-sub-chunk' + (s.sel ? ' sel' : '') + (locked ? ' locked' : '');
     d.style.left = (s.start * S.zoom) + 'px';
     d.style.width = Math.max(s.dur * S.zoom - 2, 24) + 'px';
     d.textContent = s.text || '（空字幕）';
     d.dataset.id = s.id;
     d.onclick = e => {
       e.stopPropagation();
+      if(tkLocked('sub')){ toast(tkLockName('sub')); return; }
       S.subs.forEach(x => x.sel = (x === s));
       renderSubs();
       if(window.ClipKit) window.ClipKit.onSubSelect(s);
@@ -204,7 +238,7 @@ function updateInfo(){
   const all = S.clips.concat(S.clips2);
   const idx = all.findIndex(c => c.sel);
   $('segIdx').textContent = (idx >= 0 ? idx + 1 : '-') + '/' + all.length;
-  const net = all.filter(c => c.gen).reduce((s, c) => s + c.dur, 0);
+  const net = all.filter(c => c.gen && !c.disabled).reduce((s, c) => s + c.dur, 0); // D2②：停用片段不计入净时长/导出
   $('netDur').textContent = fmtDur(net);
   $('frameNo').textContent = Math.round(S.playT * FPS);
   $('timeSec').textContent = S.playT.toFixed(2) + 's';
@@ -213,14 +247,25 @@ function updateInfo(){
 }
 
 function selectClip(id){
-  let found = false;
-  [S.clips, S.clips2].forEach(arr => arr.forEach(c => { c.sel = (c.id === id); if(c.sel) found = true; }));
+  let target = null;
+  [S.clips, S.clips2].forEach(arr => arr.forEach(c => { if(c.id === id) target = c; }));
+  if(!target) return;
+  const key = trackKeyOf(target);
+  if(tkLocked(key)){ toast(tkLockName(key)); return; } // D1：锁定的轨片段不可选
+  if(tkHidden(key)) return; // 隐藏轨不可选（眼睛恢复后可选）
+  if(target.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } // D2②：停用片段不参与选择/运行
+  [S.clips, S.clips2].forEach(arr => arr.forEach(c => { c.sel = (c === target); }));
   renderClips();
   updateInfo();
-  if(window.ClipKit) window.ClipKit.onSelect(found ? selectedClip() : null); // P21：选片段 → 提示词窗原位换脸（画面/音频面），不开新窗
+  if(window.ClipKit) window.ClipKit.onSelect(target); // P21：选片段 → 提示词窗原位换脸（画面/音频面），不开新窗
 }
 function selectedClip(){
-  return S.clips.find(c => c.sel) || S.clips2.find(c => c.sel) || null;
+  return S.clips.find(c => c.sel && isClipSelectable(c)) || S.clips2.find(c => c.sel && isClipSelectable(c)) || null;
+}
+function isClipSelectable(c){ // 有效可操作：未停用、所在轨未锁定、未被（独奏）隐藏
+  if(!c || c.disabled) return false;
+  const k = trackKeyOf(c);
+  return !!k && !tkLocked(k) && !tkHidden(k);
 }
 function trackOf(c){ return S.clips2.indexOf(c) >= 0 ? S.clips2 : S.clips; } // P17：段所在视频轨
 function shiftAfter(arr, from){ // P17：双轨解耦——从 from 之后逐段顺延（主轨与轨道2 互不推挤）
@@ -335,6 +380,8 @@ $('btnSnap').onclick = () => {
 function cycleVersion(){
   const c = selectedClip();
   if(!c) return toast('未选中片段');
+  const key = trackKeyOf(c);
+  if(tkLocked(key)) return toast(tkLockName(key));
   if(!c.gen || !c.versions.length) return toast('当前段无已生成版本');
   c.cur = (c.cur + 1) % c.versions.length;
   renderClips();
@@ -346,6 +393,8 @@ $('toolVer').onclick = cycleVersion;
 $('toolDup').onclick = () => {
   const c = selectedClip();
   if(!c) return toast('未选中片段');
+  const key = trackKeyOf(c);
+  if(tkLocked(key)) return toast(tkLockName(key));
   const arr = trackOf(c);
   const i = arr.indexOf(c);
   const copy = {
@@ -362,6 +411,7 @@ $('toolDup').onclick = () => {
 
 /* ---------- 添加空段 ---------- */
 $('toolAdd').onclick = () => {
+  if(tkLocked('v1')) return toast(tkLockName('v1')); // D1：锁定轨不可新增/粘贴
   const arr = S.clips; // 新段加在主轨（轨道2 由拖拽落素材生成）
   const c = selectedClip();
   const inMain = c && trackOf(c) === arr ? c : null;
@@ -378,6 +428,8 @@ $('toolAdd').onclick = () => {
 $('toolDel').onclick = () => {
   const c = selectedClip();
   if(!c) return toast('未选中片段');
+  const key = trackKeyOf(c);
+  if(tkLocked(key)) return toast(tkLockName(key));
   const arr = trackOf(c);
   const i = arr.indexOf(c);
   arr.splice(i, 1);
@@ -388,6 +440,7 @@ $('toolDel').onclick = () => {
 
 /* ---------- 添加音频 ---------- */
 $('toolAud').onclick = () => {
+  if(tkLocked('aud')) return toast(tkLockName('aud')); // D1：锁定音频轨不可新增/粘贴
   S.auds.push({ id: uid(), start: S.playT, dur: 6, seedn: uid() * 7919 });
   drawWave();
   toast('已在播放头处添加音频（音频跟素材走）');
@@ -465,8 +518,11 @@ function tlDropHandlers(){
   });
 }
 function addFromAsset(a, arr){
+  if(arr === S.clips && tkLocked('v1')) return toast(tkLockName('v1'));
+  if(arr === S.clips2 && tkLocked('v2')) return toast(tkLockName('v2'));
   [S.clips, S.clips2].forEach(x => x.forEach(c => c.sel = false));
   if(a.kind === 'aud'){
+    if(tkLocked('aud')) return toast(tkLockName('aud'));
     S.auds.forEach(x => x.sel = false);
     S.auds.push({ id: uid(), start: S.playT, dur: 6, seedn: uid() * 7919, name: a.name, url: a.url, sel: true });
     drawWave(); updateInfo();
@@ -479,3 +535,65 @@ function addFromAsset(a, arr){
   toast('素材「' + a.name + '」已落' + (arr === S.clips ? '主轨' : '轨道 2'));
 }
 tlDropHandlers();
+
+/* ================= D1：轨道头四钮（锁定 / 隐藏 / 静音 / 独奏） ================= */
+const TK_ROW_IDS = { v1: 'tkRowV1', v2: 'tkRowV2', aud: 'tkRowAud', sub: 'tkRowSub' };
+function applyTrackStates(){
+  TK_KEYS.forEach(key => {
+    const el = $(TK_EL[key]), st = tkS(key);
+    if(el){
+      el.classList.toggle('tk-hidden', tkHidden(key)); // 有效隐藏（含独奏时其它轨）
+      el.classList.toggle('tk-muted', tkMuted(key));   // 有效静音（含独奏时其它轨）
+      el.classList.toggle('tk-locked', !!st.locked);
+      el.classList.toggle('tk-solo', S.trackSolo === key);
+    }
+    const row = $(TK_ROW_IDS[key]);
+    if(!row) return;
+    row.classList.toggle('tk-solo-other', !!S.trackSolo && S.trackSolo !== key);
+    row.classList.toggle('tk-solo-on', S.trackSolo === key);
+    row.querySelectorAll('[data-tkact]').forEach(b => {
+      const act = b.dataset.tkact;
+      // 钮的 .on 反映各自的手动状态（独奏时被压制的轨道仍保留自己的钮态，取消独奏后原样回来）
+      const on = act === 'locked' ? !!st.locked : act === 'hidden' ? !!st.hidden : act === 'muted' ? !!st.muted : S.trackSolo === key;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  });
+}
+function clearSelectionOnTrack(key){
+  const arr = key === 'v1' ? S.clips : key === 'v2' ? S.clips2 : key === 'aud' ? S.auds : key === 'sub' ? S.subs : null;
+  if(arr) arr.forEach(x => { x.sel = false; });
+}
+function afterTrackStateChange(){
+  TK_KEYS.forEach(key => { if(tkLocked(key) || tkHidden(key)) clearSelectionOnTrack(key); });
+  layout(); // -> applyTrackStates + renderClips + renderRuler + drawWave + renderSubs
+  if(window.ClipKit && window.ClipKit.syncAfterTracks) window.ClipKit.syncAfterTracks();
+  if(window.ClipKit) window.ClipKit.fitRows();
+}
+function initTrackHeads(){
+  const col = $('tkCol');
+  if(!col || col._wired) return;
+  col._wired = true;
+  col.querySelectorAll('.tk-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const row = btn.closest('.tk-row');
+      if(!row || !row.dataset.tk) return;
+      const key = row.dataset.tk, act = btn.dataset.tkact, st = tkS(key);
+      if(act === 'solo'){
+        S.trackSolo = (S.trackSolo === key) ? null : key;
+        toast(S.trackSolo ? '独奏：只看 / 只听「' + TK_LABELS[key] + '」· 再点取消，各轨恢复原状态' : '已取消独奏 · 各轨恢复原有的隐藏 / 静音状态');
+      } else {
+        st[act] = !st[act];
+        const on = st[act];
+        const msg = act === 'locked' ? (on ? '已锁定（不可选 / 不可拖 / 不可删 / 不可粘贴进来）' : '已解锁，可以编辑')
+          : act === 'hidden' ? (on ? '已隐藏（数据保留，点眼睛恢复）' : '已恢复显示')
+          : (on ? '已静音' : '已恢复声音');
+        toast('「' + TK_LABELS[key] + '」' + msg);
+      }
+      afterTrackStateChange();
+    });
+  });
+  applyTrackStates();
+}
+initTrackHeads();
