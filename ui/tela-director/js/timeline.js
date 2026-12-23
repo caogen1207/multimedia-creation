@@ -32,6 +32,11 @@ function renderRuler(){
 /* ---------- 片段轨 ---------- */
 function renderClips(){
   const v = $('vTrack');
+  if(!S.clips.length){ // P18：空时间轴引导（剪映式"拖素材开始创作"）
+    v.innerHTML = '<div class="tl-guide">&#9995; 把素材拖到这里开始创作 · 或点时间轴上的「＋」添加一段</div>';
+    updateToolStates();
+    return;
+  }
   v.innerHTML = '';
   S.clips.forEach((c, i) => {
     const d = document.createElement('div');
@@ -40,8 +45,10 @@ function renderClips(){
     d.style.width = Math.max(c.dur * S.zoom - 2, 10) + 'px';
     let inner = '';
     if(c.gen && c.versions.length) inner += '<img src="' + c.versions[c.cur] + '">';
-    inner += '<span class="cnum">' + (i + 1) + '</span>';
+    inner += '<span class="cnum">' + (i + 1) + '</span>'
+      + '<span class="cname">' + esc(c.name || ('段' + (i + 1))) + '</span>'; // P20：左端名字徽章（剪映片段两端有名字+时长）
     inner += '<span class="clab">' + (c.gen ? 'v' + (c.cur + 1) + '/' + c.versions.length : 'v0/0') + '</span>';
+    inner += '<span class="cdur">' + c.dur.toFixed(1) + 's</span>'; // P20：右端时长徽章
     if(c.gen && c.versions.length > 1) inner += '<span class="cv" title="切换版本（V）">V</span>';
     if(!c.gen) inner += '<span class="miss">缺1采</span>';
     if(c.tags && c.tags.length) inner += '<span class="ctag">' + c.tags[0] + '</span>';
@@ -62,6 +69,16 @@ function renderClips(){
         v.appendChild(j);
       }
     }
+  });
+  updateToolStates();
+}
+
+/* P7/P22：工具条可用态随选中变化——不适用的按钮置灰留位、不消失（剪映式），tooltip 已有 title 悬停即显 */
+function updateToolStates(){
+  const has = !!selectedClip();
+  ['toolVer', 'toolDup', 'toolDel'].forEach(id => {
+    const b = $(id);
+    if(b) b.classList.toggle('off', !has);
   });
 }
 
@@ -145,6 +162,8 @@ function previewClip(c){
 /* ---------- 缩放 ---------- */
 function setZoom(z){
   S.zoom = Math.max(4, Math.min(80, z));
+  const p = $('zoomPct'); // P4：缩放百分比（18px/秒 = 100%，剪映式滑杆读数）
+  if(p) p.textContent = Math.round(S.zoom / 18 * 100) + '%';
   layout();
 }
 $('zoomIn').onclick = () => setZoom(S.zoom * 1.25);

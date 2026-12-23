@@ -7,7 +7,7 @@ function renderRefs(){
     const d = document.createElement('div');
     d.className = 'card' + (r.sel ? ' sel' : '');
     d.innerHTML = '<img src="' + r.url + '"><span class="num">' + (idx + 1) +
-      '</span><span class="tag">' + r.name + '</span><span class="del">&#10005;</span>';
+      '</span><span class="tag">' + esc(r.name) + '</span><span class="del">&#10005;</span>';
     d.onclick = e => {
       if(e.target.classList.contains('del')){
         S.refs = S.refs.filter(x => x !== r);
@@ -37,12 +37,12 @@ function renderAll(){
   );
   list.forEach(a => {
     const d = document.createElement('div');
-    d.className = 'card';
+    d.className = 'card' + (S.clips.some(c => c.srcId === a.id) ? ' used' : ''); // P1：已排进时间轴的素材标"已添加"
     let inner;
     if(a.kind === 'vid') inner = '<video src="' + a.url + '" muted></video>';
     else if(a.kind === 'aud') inner = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)">&#127925;</div>';
     else inner = '<img src="' + a.url + '">';
-    d.innerHTML = inner + '<span class="tag">' + a.name + '</span><span class="del">&#10005;</span>';
+    d.innerHTML = inner + '<span class="tag">' + esc(a.name) + '</span><span class="added">已添加</span><span class="del">&#10005;</span>';
     d.onclick = e => {
       if(e.target.classList.contains('del')){
         S.all = S.all.filter(x => x !== a);

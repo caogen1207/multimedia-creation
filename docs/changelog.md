@@ -173,3 +173,15 @@
 - 待办清单追加 P27：导演台 tlFit 混合策略升级（先压行高到最小可读阈值，再折叠次级轨保主轨 + 折叠指示钮）。
 - 文件：docs\jianying-borrow-notes.md。
 - 生效方式：纯文档记录，无代码改动。
+
+## 2026-12-23 批次1实装：贴皮（P1/P4/P7/P18/P20/P21色板）+ 测试基线加固
+- 统一选中态色板：筛选/分类/页签选中态一律青色圆角底；选中片段青色描边+青色柔光（终结蓝/青选中态混用）。
+- P1：媒体架卡片"已添加"青色角标——素材已排进时间轴即亮（srcId 关联，随片段增删刷新）。
+- P20：片段左端名字徽章 + 右端时长徽章常驻（剪映两端徽章）；标签角改左下避让时长。
+- P7/P22（部分）：时间轴右端工具条加竖线分组（段工具组｜音频组）；未选片段时 版本/复制/删除 置灰留位不消失；tooltip 原本就是 title 悬停即显。
+- P4：控制器条显示"缩放 N%"读数（18px/秒 = 100%，按钮/滚轮缩放实时更新）。
+- P18：空时间轴整行虚线引导「把素材拖到这里开始创作」。
+- 测试基线加固：tdcdp/audit_four 固定测试视口 1280×720（无头窗口尺寸不确定曾致窄窗误报）；shrink_audit 写入比例后 reload（不重载新比例不生效）。panewins rightCap 硬底线（P11 前置）：右列最大 = min(72%, 主区 − 媒体架180 − 监视器100 − 缝隙36)，窗口再窄监视器必有活路。
+- 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\state.js, js\media.js, js\timeline.js, js\panewins.js}；workspace\{tdcdp.cjs, audit_four.cjs, shrink_audit.cjs}。
+- 生效方式：纯 UI/前端脚本改动，无需重载后端；导演台页面刷新即生效。
+- 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30。

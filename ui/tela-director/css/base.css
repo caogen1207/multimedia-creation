@@ -46,7 +46,8 @@ body{
 .filters{display:flex; gap:6px; padding:8px 12px; border-bottom:1px solid var(--line); flex-wrap:wrap;}
 .filters button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
   border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; }
-.filters button.on{background:#1d2740; border-color:var(--blue); color:var(--blue);}
+/* 统一选中态色板（剪映式）：全部选中态都是青色圆角底，不再蓝/青混用 */
+.filters button.on{background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan);}
 .filters .stat{margin-left:auto; color:var(--dim2); font-size:11px; align-self:center;}
 .mediascroll{flex:1; overflow:auto; padding:10px 12px;}
 .subhead{display:flex; justify-content:space-between; color:var(--dim); font-size:12px; margin:4px 0 8px;}
@@ -65,6 +66,11 @@ body{
   background:rgba(0,0,0,.7); color:#fff; font-size:11px; display:none;
   align-items:center; justify-content:center; cursor:pointer; }
 .card:hover .del{display:flex;}
+/* P1：已经排进时间轴的素材在媒体架卡片上标"已添加"角标（剪映式） */
+.card.used{border-color:rgba(34,211,238,.55);}
+.card .added{ position:absolute; right:4px; top:4px; background:rgba(34,211,238,.88); color:#04252b;
+  font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; display:none; z-index:2; }
+.card.used .added{display:block;}
 .addcard{ border:1px dashed var(--line); border-radius:8px; aspect-ratio:3/4;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   color:var(--dim2); cursor:pointer; font-size:12px; gap:4px; }
@@ -110,7 +116,7 @@ select,input[type=text],input[type=number]{
 .script .tabs{display:flex; gap:2px; padding:6px 10px 0;}
 .script .tabs button{ background:transparent; border:none; color:var(--dim); padding:6px 10px;
   font-size:12px; cursor:pointer; border-bottom:2px solid transparent; }
-.script .tabs button.on{color:var(--txt); border-bottom-color:var(--blue);}
+.script .tabs button.on{color:var(--txt); border-bottom-color:var(--cyan);}
 .script textarea{ flex:1; margin:10px 12px; background:#101014; border:1px solid var(--line);
   border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none;
   font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; min-height:0; }
@@ -121,7 +127,7 @@ select,input[type=text],input[type=number]{
 .tagcats{display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap;}
 .tagcats button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
   border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; }
-.tagcats button.on{background:#1d2740; border-color:var(--blue); color:var(--blue);}
+.tagcats button.on{background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan);}
 .chips{padding:8px 12px; display:flex; flex-wrap:wrap; gap:6px; overflow:auto; align-content:flex-start;}
 .chip{ padding:3px 10px; border-radius:6px; font-size:12px; cursor:pointer;
   border:1px solid transparent; display:inline-flex; align-items:center; gap:6px; }

@@ -79,15 +79,21 @@
   font-size:10px; width:16px; height:15px; border-radius:4px; display:none;
   align-items:center; justify-content:center; cursor:pointer; z-index:3; }
 .clip.gen:hover .cv{display:flex;}
-.clip.sel{border-color:var(--blue); box-shadow:0 0 0 1px var(--blue);}
+.clip.sel{border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan), 0 0 10px rgba(34,211,238,.22);}
 .clip.empty{ border-color:var(--red);
   background:repeating-linear-gradient(45deg,#141417,#141417 8px,#1a1a1f 8px,#1a1a1f 16px); }
 .clip.empty .clab{color:var(--dim);}
 .clip .miss{ position:absolute; right:4px; top:4px; background:var(--red); color:#fff;
   font-size:10px; padding:1px 6px; border-radius:4px; z-index:2; }
-.clip .ctag{ position:absolute; right:4px; bottom:4px; background:rgba(0,0,0,.72);
+.clip .ctag{ position:absolute; left:4px; bottom:4px; background:rgba(0,0,0,.72);
   color:var(--amber); font-size:9px; padding:1px 5px; border-radius:4px; display:none; z-index:2; }
 .clip.sel .ctag{display:block;}
+/* P20：片段两端常驻徽章——左端名字、右端时长（剪映片段样式） */
+.clip .cname{ position:absolute; left:24px; top:4px; right:34px; background:rgba(0,0,0,.78); color:#fff;
+  font-size:10px; height:15px; border-radius:4px; display:flex; align-items:center; padding:0 5px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; z-index:2; }
+.clip .cdur{ position:absolute; right:4px; bottom:4px; background:rgba(0,0,0,.72);
+  color:var(--green); font-size:9px; padding:1px 5px; border-radius:4px; z-index:2; }
 
 /* ---- 接帧条 ---- */
 .join{ position:absolute; top:4px; bottom:4px; width:10px; background:#3a3a42; opacity:.9;
@@ -106,3 +112,10 @@
 .tl-tools button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
   width:24px; height:20px; border-radius:5px; font-size:11px; cursor:pointer; padding:0; }
 .tl-tools button:hover{color:var(--txt); border-color:var(--dim2);}
+/* P7/P22：工具条竖线分组 + 不适用按钮置灰留位（剪映式：置灰但不消失） */
+.tl-tools .tl-sep{ width:1px; background:var(--line); margin:2px 1px; }
+.tl-tools button.off{opacity:.32;}
+/* P18：空时间轴引导（剪映式"拖素材开始"） */
+.tl-guide{ position:absolute; inset:4px; border:1.5px dashed #3a3a45; border-radius:8px;
+  display:flex; align-items:center; justify-content:center; color:var(--dim2); font-size:13px;
+  pointer-events:none; z-index:1; text-align:center; padding:0 12px; }

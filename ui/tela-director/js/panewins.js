@@ -167,7 +167,7 @@
 	function layoutExtTracks() {
 		const main = $(".main"); if (!main || !main.classList.contains("tl-ext")) return;
 		const mw = main.getBoundingClientRect().width || 1, mh = main.getBoundingClientRect().height || 1;
-		const rightPx = Math.max(240, Math.min((typeof S.tracks.right === "number" ? S.tracks.right : 0.24) * mw, 0.72 * mw)); // 0.72 必须等于 TRACKS 里 right 的 maxRatio：两处上限不一致时，拖过旧上限会被网格下一帧按回去，面板看起来"拖不动、监视器不联动"
+		const rightPx = Math.max(240, Math.min((typeof S.tracks.right === "number" ? S.tracks.right : 0.24) * mw, 0.72 * mw, mw - 316)); // 0.72 必须等于 TRACKS 里 right 的 maxRatio：两处上限不一致时，拖过旧上限会被网格下一帧按回去，面板看起来"拖不动、监视器不联动"；mw-316 是监视器硬底线，三处上限必须一致
 		const tlPx = Math.max(60, Math.min((typeof S.tracks.tl === "number" ? S.tracks.tl : 0.25) * mh, 0.62 * mh));
 		main.style.gridTemplateColumns = "minmax(0,1fr) " + Math.round(rightPx) + "px"; // minmax(0,1fr)：裸 1fr 的轨道最小宽度=内容最小宽度，左列拒绝再窄就会让右列溢出压到监视器上面（遮挡 Run 按钮）
 		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
@@ -179,6 +179,8 @@
 		if (gT) { gT.style.position = "absolute"; gT.style.margin = "0"; gT.style.height = "7px"; gT.style.width = "100%"; gT.style.left = "0"; gT.style.right = "0"; gT.style.top = "auto"; gT.style.bottom = (tlPx - 3) + "px"; }
 	}
 	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
+	// 硬底线（P11）：右列最大不止按比例 72%，还必须给媒体架最小 180 + 监视器最小 100 + 缝隙缓冲 36 留路——窗口再窄监视器也有一条活路，不会被挤成 0
+	function rightCap(hs) { return Math.min(0.72 * hs, hs - 316); } // hs 必须是宿主全宽；0.72 与 TRACKS 里 right 的 maxRatio 保持一致
 	// 四窗联动保底：任何一个窗改变大小，其余按记忆比例跟着缩（媒体架不跟着缩就会凸出左列、被文案台盖住——"运行按钮被遮"就是这么来的）
 	function relinkTracks(skipId) {
 		for (const tt of TRACKS) if (tt.id !== skipId && (tt.id === "media" || tt.id === "tags")) applyTrack(tt);
@@ -201,7 +203,9 @@
 		if (S.tlExt && (t.id === "tl" || t.id === "right")) return; // 拉长模式这两个窗由网格轨道管尺寸：在这里写 inline 等于把面板重新锁死（列右缘空白缝的真凶）
 		const r = S.tracks[t.id];
 		if (typeof r !== "number") return;
-		const px = Math.max(t.min, Math.min(r * hostSize(host, t.axis), t.maxRatio * hostSize(host, t.axis)));
+		const hs = hostSize(host, t.axis);
+		const lim = t.id === "right" ? rightCap(hs) : t.maxRatio * hs;
+		const px = Math.max(t.min, Math.min(r * hs, lim));
 		target.style.flex = "0 0 auto";
 		if (t.axis === "w") { target.style.width = px + "px"; target.style.minWidth = "0"; }
 		else { target.style.height = px + "px"; target.style.minHeight = "0"; }
@@ -220,7 +224,8 @@
 			if (t.id === "right") px = hr.right - ev.clientX;
 			else if (t.id === "tl" || t.id === "tags") px = hr.bottom - ev.clientY;
 			else px = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
-			const lim = t.maxRatio * hostSize(host, t.axis);
+			const hs0 = hostSize(host, t.axis);
+			const lim = t.id === "right" ? rightCap(hs0) : t.maxRatio * hs0;
 			g.classList.toggle("pw-gut-max", px > lim || px < t.min); // 到极限变橙：不是坏了，是这窗允许的最大/最小到了
 			px = Math.max(t.min, Math.min(px, lim));
 			if (extMode) {

@@ -70,3 +70,7 @@ function fmtClock(t){
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
   return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
 }
+/* HTML 转义：片段/素材名来自用户输入，进 innerHTML 前必须过一遍 */
+function esc(s){
+  return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+}
