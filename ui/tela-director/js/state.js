@@ -5,6 +5,7 @@ const FPS = 24;
 
 const S = {
   clips: [],   // {id,start,dur,versions:[url],cur,gen,join,tags:[],sel}
+  clips2: [],  // P17：轨道 2（次视频轨）的段，结构同 clips；空轨槽接受媒体架拖拽
   auds: [],    // {id,start,dur,seedn}
   refs: [],    // {id,url,name,sel}
   all: [],     // {id,url,name,kind}

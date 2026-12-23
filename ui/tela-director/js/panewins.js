@@ -15,7 +15,7 @@
 	const TRACKS = [
 		{ id: "media", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
 		{ id: "right", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.72 },
-		{ id: "tl", target: ".bottomrow", axis: "h", min: 140, maxRatio: 0.62 }, // 140=标题栏+刻度+最矮视频轨48+最矮音频轨28：时间轴的最小高也要能显示内容（轨道高度会自适应压缩，见 tlFit）
+		{ id: "tl", target: ".bottomrow", axis: "h", min: 190, maxRatio: 0.62 }, // 190=窗标题26+控制器34+参数条32+刻度24+主轨最小可读48+边距28：P27 折叠保底——最小也要完整露出主轨（次级轨会自动折叠，见 tlFit）
 		{ id: "tags", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
 	];
 	const $ = (s, r) => (r || document).querySelector(s);
@@ -185,16 +185,52 @@
 	function relinkTracks(skipId) {
 		for (const tt of TRACKS) if (tt.id !== skipId && (tt.id === "media" || tt.id === "tags")) applyTrack(tt);
 	}
-	// PR 式时间轴自适应：窗口高度不足时压缩视频/音频轨的高度（PR 的时间轴窗口缩小时同样缩轨），而不是挂死固定高度把整个页面顶出窗口
+	// P27 剪映式折叠升级：先按最小可读行高分配轨高；空间仍不够时按「音频轨→次级视频轨」顺序折叠，主轨永不折叠；被折叠的轨道有指示钮可展开，内容从不删除
 	function tlFit() {
 		const brow = document.querySelector(".bottomrow"); if (!brow) return;
-		const head = brow.querySelector(".phead");
-		const bodyH = brow.getBoundingClientRect().height - (head ? head.getBoundingClientRect().height : 40);
-		const tracksH = Math.max(76, bodyH - 24); // 24=刻度尺
-		const v = Math.max(48, Math.round(tracksH * 0.64));
-		const a = Math.max(28, tracksH - v);
-		document.documentElement.style.setProperty("--vtrackH", v + "px");
-		document.documentElement.style.setProperty("--atrackH", a + "px");
+		const bodyEl = brow.querySelector(".tl-body");
+		const bodyH = bodyEl ? bodyEl.getBoundingClientRect().height : Math.max(150, brow.getBoundingClientRect().height - 110);
+		const RULER = 24, MAIN_MIN = 48, SUB_MIN = 40, AUD_MIN = 28;
+		const root = document.documentElement.style;
+		const sEl = brow.querySelector("#vTrack2"), aEl = brow.querySelector("#aTrack");
+		const gS = brow.querySelector(".g-tracks2"), gA = brow.querySelector(".g-aud");
+		const strk = brow.querySelector(".tl-strack"), gSt = brow.querySelector(".g-strack"); // 字幕轨（批次4）一并计入折叠账
+		const SUBH = strk ? 26 : 0;
+		let aShow = !!aEl && !S.tlHideAud, sShow = !!sEl && !S.tlHideSub;
+		let need = RULER + MAIN_MIN + SUBH + (aShow ? AUD_MIN : 0) + (sShow ? SUB_MIN : 0);
+		if (bodyH < need && aShow) { aShow = false; need -= AUD_MIN; } // 折叠顺序自下而上：音频轨先收（剪映）
+		if (bodyH < need && sShow) { sShow = false; need -= SUB_MIN; }  // 再收次级视频轨；主轨永远保留（硬规则）
+		const avail = Math.max(MAIN_MIN, bodyH - RULER - SUBH);
+		const mins = MAIN_MIN + (sShow ? SUB_MIN : 0) + (aShow ? AUD_MIN : 0);
+		const extra = Math.max(0, avail - mins);
+		const v = MAIN_MIN + Math.round(extra * 0.62); // 富余高度按「主轨 62% · 轨道2 22% · 音频轨其余」分配（剪映式：窗口变高轨道跟着长高）
+		const s = sShow ? SUB_MIN + Math.round(extra * 0.22) : 0;
+		const a = aShow ? AUD_MIN + Math.max(0, extra - Math.round(extra * 0.62) - Math.round(extra * 0.22)) : 0;
+		root.setProperty("--vtrackH", v + "px");
+		root.setProperty("--vtrack2H", s + "px");
+		root.setProperty("--atrackH", a + "px");
+		if (sEl) sEl.style.display = sShow ? "" : "none";
+		if (gS) gS.style.display = sShow ? "" : "none";
+		if (aEl) aEl.style.display = aShow ? "" : "none";
+		if (gA) gA.style.display = aShow ? "" : "none";
+		if (strk) strk.style.height = SUBH ? SUBH + "px" : "";
+		if (gSt) gSt.style.height = SUBH ? SUBH + "px" : "";
+		// 折叠指示钮（tl-gutter 尾部、绝对定位不占轨高预算）：有轨道被折叠才出现；点它尝试全部展开，高度不够会自动保持折叠并给出提示
+		const folded = (aEl && !aShow ? 1 : 0) + (sEl && !sShow ? 1 : 0);
+		let btn = brow.querySelector(".tl-fold");
+		if (!btn) {
+			const gut = brow.querySelector(".tl-gutter");
+			if (gut) {
+				btn = document.createElement("button"); btn.type = "button"; btn.className = "tl-fold";
+				btn.onclick = () => {
+					S.tlHideAud = false; S.tlHideSub = false; tlFit(); persist();
+					const left = (aEl && aEl.style.display === "none" ? 1 : 0) + (sEl && sEl.style.display === "none" ? 1 : 0);
+					if (left) toast("时间轴高度不够，已自动保持折叠 —— 拖时间轴上缘的横线把时间轴变高再展开");
+				};
+				gut.appendChild(btn);
+			}
+		}
+		if (btn) { btn.style.display = folded ? "flex" : "none"; btn.textContent = "⌄" + folded; btn.title = "已折叠 " + folded + " 条轨道：点一下尝试展开（高度不足会自动保持折叠）"; }
 	}
 	function applyTrack(t) {
 		const target = document.querySelector(t.target);
@@ -236,11 +272,13 @@
 				else m.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(px) + "px";
 				layoutExtTracks(); // 网格轨道与两根绝对定位拖拽线一起跟随
 				relinkTracks(t.id); // 拖拽实时联动（拉长模式）
+				if (t.id === "tl") tlFit(); // P27：拉长模式拖 tl 线时轨高/折叠也实时跟随
 				return;
 			}
 			target.style.flex = "0 0 auto";
 			if (t.axis === "w") target.style.width = px + "px"; else target.style.height = px + "px";
 			relinkTracks(t.id); // 拖拽实时联动：文案台变宽的同时媒体架同步收窄，监视器永远留活路（保底 ≥53px）
+			if (t.id === "tl") tlFit(); // P27：拖时间轴边界时轨道高度实时跟随（不够高当场折叠，够高当场还原）
 		};
 		const up = () => {
 			window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
@@ -252,6 +290,7 @@
 				persist();
 			}
 			relinkTracks(t.id); // 松手联动收尾：把所有还挂旧尺寸的窗按新容器重算一遍
+			if (t.id === "tl") tlFit(); // P27：松手后按新行高重新分配轨高/折叠
 		};
 		window.addEventListener("pointermove", move); // 挂 window 而不是挂线：拉长模式中线会跟着边界挪走，挂线上拖到中途会失联
 		window.addEventListener("pointerup", up);

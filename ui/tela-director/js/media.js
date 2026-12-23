@@ -43,6 +43,11 @@ function renderAll(){
     else if(a.kind === 'aud') inner = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)">&#127925;</div>';
     else inner = '<img src="' + a.url + '">';
     d.innerHTML = inner + '<span class="tag">' + esc(a.name) + '</span><span class="added">已添加</span><span class="del">&#10005;</span>';
+    d.draggable = true; // P17：素材卡可拖到时间轴（主轨或轨道2 空轨槽）自动落段
+    d.ondragstart = e => {
+      e.dataTransfer.setData('application/x-tela-asset', JSON.stringify({ id: a.id, kind: a.kind, name: a.name, url: a.url }));
+      e.dataTransfer.effectAllowed = 'copy';
+    };
     d.onclick = e => {
       if(e.target.classList.contains('del')){
         S.all = S.all.filter(x => x !== a);

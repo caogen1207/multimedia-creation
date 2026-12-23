@@ -197,3 +197,12 @@
 - 文件：ui\tela-director\js\clipkit.js（新）、ui\tela-director\index.html、ui\tela-director\js\timeline.js；workspace\smoke.cjs（功能烟测脚本）。
 - 生效方式：纯前端脚本，页面刷新即生效；未动后端。
 - 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 10/10（换脸/色点/右键菜单/快捷键/收纳/无JS错误全绿）。
+
+## 2026-12-23 批次3实装：布局加固与双视频轨（P27/P17，P19 验证已存在，P9/P11/P12 底线核对）
+- P27 tlFit 重写（panewins.js）：按实测 tl-body 高度分配轨高（主轨 62% · 轨道2 22% · 音频轨其余）；空间不足按「音频轨 → 次级视频轨」顺序自动折叠，**主轨永不折叠**；折叠指示钮「⌄N」（tl-gutter 尾部、绝对定位不占轨高预算）点开尝试全部展开，高度不够自动保持折叠并提示「拖时间轴上缘横线变高再展开」。tl 轨道最小高 140→190（窗标题26+控制器34+参数条32+刻度24+主轨最小可读48+边距28：最小也必须完整露出主轨）。补齐 tl 拖拽链三处 tlFit 调用（拖拽中/松手/拉长模式实时折叠还原——原先只有 applyTrack 会触发，move/up 链漏调）。
+- P17 双视频轨：S.clips2（state.js）；index.html 加 #vTrack2 + 轨头「2」(g-tracks2) + 常显空轨槽；媒体架素材卡 draggable，拖到主轨/轨道2 直接落段（addFromAsset：视频素材建带 srcId 的段 → 媒体架「已添加」角标随 P1 联动点亮；音频素材落音频轨）；renderClips 拆成按轨 renderTrackClips；选中/删除/复制/添加/跳段/段数/净时长 全部双轨适配；shiftAfter 统一按轨顺延（主轨与轨道2 互不推挤）。
+- P19 验证已存在（未新建）：「预览↔时间轴」高度拖拽条即 panewins 的 tl 轨道上缘线——拖保持值不回弹✓高度记忆✓轨高联动✓，本批 smoke 拖拽断言覆盖。
+- P9/P11/P12 底线核对与微调：素材卡 grid 改 auto-fill minmax(90px,1fr)（列数随列宽自适应，卡片再窄不压碎）；监视器硬底线由批次1 rightCap 兜住；音频波形画布高度跟随 --atrackH（行高恒定，多出内容走横向滚动）。
+- 文件：ui\tela-director\js\panewins.js、js\timeline.js、js\state.js、js\media.js、index.html、css\timeline.css、css\base.css。
+- 生效方式：纯前端脚本，页面刷新即生效；未动后端。
+- 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 15/15（拖矮时间轴→自动折叠音频/轨道2「⌄2」+主轨 vh60 必留+无纵向溢出；拖回→自动还原；拖落轨道2 编号续排+角标联动）。
