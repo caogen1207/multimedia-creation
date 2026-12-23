@@ -23,10 +23,19 @@
 		{ id: "tags", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
 	];
 	const $ = (s, r) => (r || document).querySelector(s);
-	let S = { tracks: {}, collapsed: [], slots: {} };
+	let S = { tracks: {}, slots: {} };
 	try { Object.assign(S, JSON.parse(localStorage.getItem(LS)) || {}); } catch { }
-	const persist = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { } };
-	const collapsed = new Set(S.collapsed || []);
+	S.collapsed = []; // T5：窗折叠已取消——旧 localStorage 里的 collapsed 集合一律忽略，不再让任何窗消失
+	const persist = () => { try { S.collapsed = []; localStorage.setItem(LS, JSON.stringify(S)); } catch { } };
+	const collapsed = new Set();
+	/* T5：移除旧的窗把手（拖动换位⠿ / 窗型图标 / 折叠▾）并强制恢复可能残留的折叠态；只保留六根拖拽分隔线 */
+	function uncollapseAll(){
+		for (const id of Object.keys(NAMES)) {
+			const el = document.getElementById(id); if (!el) continue;
+			el.querySelectorAll(".pw-bar").forEach((b) => b.remove());
+			if (el.classList.contains("pw-collapsed")) { el.classList.remove("pw-collapsed"); datasetRestore(el); }
+		}
+	}
 
 	function panelsIn(hostEl) {
 		return [...hostEl.children].filter((c) => c.id && NAMES[c.id]);
@@ -362,16 +371,6 @@
 
 	const css = document.createElement("style");
 	css.textContent = [
-		".pw-bar{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex:none;user-select:none;white-space:nowrap;font-size:11px;color:#aab3c5}",
-		".pw-grip{cursor:grab;padding:0 3px;opacity:.55}.pw-grip:active{cursor:grabbing}",
-		".pw-name{opacity:.45;font-size:10px}",
-		".pw-c{border:1px solid var(--line,#2a2a33);background:transparent;color:#aab3c5;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px}",
-		".pw-c:hover{border-color:#6c8cff;color:#eaf0ff}",
-		".pw-bar.pw-drop{outline:2px dashed #6c8cff;outline-offset:-2px;background:rgba(108,140,255,.14)}",
-		".pw-collapsed>*:not(.pw-bar){display:none!important}",
-		".pw-collapsed{border:1px solid var(--line,#2a2a33)}",
-		".pw-collapsed>.pw-bar{display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 2px;margin-left:0}",
-		".pw-collapsed .pw-name{writing-mode:vertical-rl;text-orientation:upright}",
 		".pw-gut{position:relative;z-index:7;touch-action:none;flex:0 0 7px}",
 		".pw-gut-v{cursor:col-resize;margin:0 -2.5px}.pw-gut-h{cursor:row-resize;margin:-2.5px 0}", // v3：线净宽 7-5=2px = 窗间 2px 缝隙本身（旧 -3px→1px 缝）
 		'.pw-gut::after{content:"";position:absolute;background:#3a3a45;transition:background .12s,width .12s,height .12s}',
@@ -392,12 +391,11 @@
 	document.head.appendChild(css);
 
 	const boot = () => {
-		for (const p of Object.keys(NAMES)) { const el = document.getElementById(p); if (el) barFor(el); }
-		for (const p of Object.keys(NAMES)) { const el = document.getElementById(p); if (el) placeBar(el); } // v3：先把把手嵌进各窗顶行菜单再建线
+		uncollapseAll(); // T5：不再生成任何 .pw-bar（无拖动把手/无窗型图标/无折叠钮）；旧折叠存档忽略
+		S.collapsed = []; persist(); // T5：顺手清掉 localStorage 中旧的 collapsed 集合
 		applySlots(); buildGutters();
 		for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t);
 		if (S.tlExt) setTlExt(true);
-		for (const id of collapsed) { const el = document.getElementById(id); if (el) applyCollapse(el, true); } // 刷新后直接恢复折叠态（原 toggle 写法会反向展开）
 		window.addEventListener("resize", () => { for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); layoutExtTracks(); });
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
@@ -406,24 +404,23 @@
 	function applyStateSnapshot(snap) {
 		try {
 			if (!snap || typeof snap !== "object") return false;
-			for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } // 先全部展开回初始样式
+			uncollapseAll(); // T5：M2 存档里旧的 collapsed 不再应用（即使 panelLayout.collapsed 有值也不折叠任何窗）
 			S.slots = Object.assign({}, snap.slots || {});
 			applySlots();
 			const nextTracks = {};
 			for (const [k, v] of Object.entries(snap.tracks || {})) if (!k.endsWith("_prev") && typeof v === "number") nextTracks[k] = v;
 			S.tracks = nextTracks;
-			S.collapsed = Array.isArray(snap.collapsed) ? snap.collapsed.slice() : [];
+			S.collapsed = []; // T5：忽略旧存档折叠集合
 			S.tlExt = !!snap.tlExt;
 			buildGutters();
 			for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t);
 			setTlExt(!!snap.tlExt);
-			for (const id of S.collapsed) { const el = document.getElementById(id); if (el && !collapsed.has(id)) applyCollapse(el, true); }
 			relinkTracks(); layoutExtTracks(); persist();
 			if (window.ClipKit) window.ClipKit.fitRows();
 			return true;
 		} catch { return false; }
 	}
-	window.PaneWins = { TRACKS, swap: swapPanels, applyState: applyStateSnapshot, tlFit: () => { try { tlFit(); } catch { } }, syncTracks: () => { try { syncTracks(); } catch { } }, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
+	window.PaneWins = { TRACKS, swap: swapPanels, applyState: applyStateSnapshot, tlFit: () => { try { tlFit(); } catch { } }, syncTracks: () => { try { syncTracks(); } catch { } }, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: () => { try { if (window.toast) window.toast("窗口折叠已取消：窗口固定在当前布局，只保留分隔线可拖大小"); } catch { } return false; }, expandAll: () => false, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
 		// v3批次B：标签库条件存在——只在提示词窗「提示词」页时显示；隐藏时它的拖线一起收起，flex 列里提示词窗自动占满
 		tagsVisible: (on) => { const el = document.getElementById("panelTags"); if (!el) return; el.style.display = on ? "" : "none"; for (const g of guttersOf()) if (g.dataset.track === "tags") g.style.display = on ? "" : "none"; if (on) { const t = TRACKS.find((x) => x.id === "tags"); if (t) applyTrack(t); } if (window.ClipKit) window.ClipKit.fitRows(); } };
 })();
