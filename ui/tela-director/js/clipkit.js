@@ -168,7 +168,7 @@
     S.subs.forEach(x => x.sel = false);
     S.subs.push(s);
     curSub = s;
-    renderSubs();
+    if(typeof layout === 'function') layout(); else renderSubs(); // T1①：字幕轨空→有，自动出现
     toast('已在播放头处添加字幕');
     return s;
   }
@@ -219,7 +219,7 @@
       if(act === 'substart'){ el.onchange = () => { if(curSub){ curSub.start = Math.max(0, parseFloat(el.value) || 0); renderSubs(); } }; return; }
       if(act === 'subdur'){ el.onchange = () => { if(curSub){ curSub.dur = Math.max(0.5, parseFloat(el.value) || 0.5); renderSubs(); } }; return; }
       if(act === 'subadd'){ el.onclick = () => { if(addSub()) renderFace(); }; return; }
-      if(act === 'subdel'){ el.onclick = () => { if(tkLocked('sub')) return toast(tkLockName('sub')); if(!curSub) return; S.subs = S.subs.filter(x => x !== curSub); curSub = null; renderSubs(); renderFace(); toast('已删除该字幕'); }; return; }
+      if(act === 'subdel'){ el.onclick = () => { if(tkLocked('sub')) return toast(tkLockName('sub')); if(!curSub) return; S.subs = S.subs.filter(x => x !== curSub); curSub = null; layout(); if(face === 'subs') showFace(S.subs.some(x => x.sel) ? 'subs' : 'props'); toast('已删除该字幕' + (S.subs.length ? '' : ' · 字幕轨已空，自动隐藏')); }; return; }
     });
     pf.querySelectorAll('[data-tone]').forEach(dot => {
       const c = selectedClip();
@@ -298,9 +298,51 @@
     const arr = trackOf(c), i = arr.indexOf(c);
     if(i < 0) return;
     arr.splice(i, 1);
+    if(arr === S.clips2 && !arr.length) S.createV2 = false; // T1①：轨道2 清空即消失
     layout();
     if(face === 'video'){ if(selectedClip()) renderFace(); else showFace('props'); }
-    toast('已删除片段');
+    toast(arr === S.clips ? '已删除片段（主轨后续段自动贴紧）' : '已删除片段');
+  }
+  /* T1②+T2：统一删除选中对象——视频/音频/字幕都能被 Del、工具条垃圾桶删掉。
+     主轨走波纹删除：layout()→packMain() 后面段自动左移贴紧；删完空轨由 layout()→tlFit 自动隐藏。 */
+  function deleteSelected(){
+    const c = selectedClip();
+    if(c){
+      const key = trackKeyOf(c);
+      if(tkLocked(key)) return toast(tkLockName(key));
+      const arr = trackOf(c), i = arr.indexOf(c);
+      if(i < 0) return false;
+      arr.splice(i, 1);
+      if(arr === S.clips2 && !arr.length) S.createV2 = false;
+      if(arr.length) arr[Math.min(i, arr.length - 1)].sel = true;
+      curClip = null;
+      layout();
+      if(face === 'video'){ if(selectedClip()) { curClip = selectedClip(); renderFace(); } else showFace('props'); }
+      toast(arr === S.clips ? '已删除视频段（主轨后续段自动贴紧）' : '已删除视频段');
+      return true;
+    }
+    const a = S.auds.find(x => x.sel && !tkHidden('aud'));
+    if(a){
+      if(tkLocked('aud')) return toast(tkLockName('aud'));
+      S.auds = S.auds.filter(x => x !== a);
+      if(curAud === a) curAud = null;
+      layout(); // 音频轨空了自动消失
+      if(face === 'audio') showFace(curAud ? 'audio' : 'props');
+      toast('已删除音频段' + (S.auds.length ? '' : ' · 音频轨已空，自动隐藏'));
+      return true;
+    }
+    const s = S.subs.find(x => x.sel && !tkHidden('sub'));
+    if(s){
+      if(tkLocked('sub')) return toast(tkLockName('sub'));
+      S.subs = S.subs.filter(x => x !== s);
+      if(curSub === s) curSub = null;
+      layout(); // 字幕轨空了自动消失
+      if(face === 'subs') showFace(curSub ? 'subs' : 'props');
+      toast('已删除字幕句' + (S.subs.length ? '' : ' · 字幕轨已空，自动隐藏'));
+      return true;
+    }
+    toast('未选中片段');
+    return false;
   }
   function clipMenuItems(c){
     const key = trackKeyOf(c);
@@ -325,7 +367,7 @@
       { ic: '♫', t: '音频分离', sub: true, f: () => toast('音频分离即将上线（演示）') },
       { ic: '⇤', t: '闭合音频轨空隙', f: () => closeGaps('aud') },
       { sep: true },
-      { ic: '🗑', t: '删除', k: 'Del', f: () => { if(tkLocked('aud')) return toast(tkLockName('aud')); S.auds = S.auds.filter(x => x !== a); if(curAud === a) curAud = null; drawWave(); updateInfo(); toast('已删除音频段'); } },
+      { ic: '🗑', t: '删除', k: 'Del', f: () => { if(tkLocked('aud')) return toast(tkLockName('aud')); S.auds = S.auds.filter(x => x !== a); if(curAud === a) curAud = null; layout(); if(face === 'audio') showFace(curAud ? 'audio' : 'props'); toast('已删除音频段' + (S.auds.length ? '' : ' · 音频轨已空，自动隐藏')); } },
     ].concat(tailItems);
   }
   function emptyMenuItems(trackKey){
@@ -333,6 +375,7 @@
       { ic: '＋', t: '添加一段', k: '＋', f: () => $('toolAdd').click() },
       { ic: '♪', t: '在播放头添加音频', f: () => $('toolAud').click() },
       { ic: '文', t: '添加字幕', f: () => { addSub(); showFace('subs'); } }, // P6：空轨/空白处直达字幕
+      { ic: '2', t: '新建轨道 2（投放素材）', f: () => { if(typeof openTrack2 === 'function') openTrack2(); } }, // T1①：轨道2 空轨自动消失后的明确创建入口
       { ic: '▤', t: '时间轴属性', sub: true, f: () => showFace('props') },
     ];
     if(trackKey && TK_LABELS[trackKey]) items.push({ ic: '⇤', t: '闭合「' + TK_LABELS[trackKey] + '」空隙', f: () => closeGaps(trackKey) });
@@ -552,6 +595,7 @@
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
     fitRows: fitRows,
+    deleteSelected: deleteSelected, // T1②/T2：统一删除入口（主轨波纹 / 音频 / 字幕）
     // D1：轨道头状态变化后，若当前面依赖的选中对象已被清掉，则退回时间轴属性面
     syncAfterTracks: () => {
       if(face === 'video' && !selectedClip()) showFace('props');

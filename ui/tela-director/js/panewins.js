@@ -211,8 +211,12 @@
 		const gS = brow.querySelector(".g-tracks2"), gA = brow.querySelector(".g-aud");
 		const strk = brow.querySelector(".tl-strack"), gSt = brow.querySelector(".g-strack"); // 字幕轨（批次4）一并计入折叠账
 		const SUBH = strk ? 26 : 0;
-		let aShow = !!aEl && !S.tlHideAud, sShow = !!sEl && !S.tlHideSub;
-		let subShow = !!strk && !S.tlHideSubs;
+		// T1①：除主轨外，空轨整条不存在（数据为空 → 连同行高/轨头/空槽占位一起不显示）。轨道2 的“新建”临时空槽由 S.createV2 显式打开。
+		const TS = window.TS || {}; // T1：panewins 内的 S 是窗布局状态，时间轴数据在 window.TS（全局导演台状态）
+		const hasAud = !!(TS.auds && TS.auds.length), hasSub = !!(TS.subs && TS.subs.length);
+		const hasV2 = !!((TS.clips2 && TS.clips2.length) || TS.createV2);
+		let aShow = !!aEl && hasAud && !S.tlHideAud, sShow = !!sEl && hasV2 && !S.tlHideSub;
+		let subShow = !!strk && hasSub && !S.tlHideSubs;
 		let need = RULER + MAIN_MIN + (subShow ? SUBH : 0) + (aShow ? AUD_MIN : 0) + (sShow ? SUB_MIN : 0);
 		if (bodyH < need && aShow) { aShow = false; need -= AUD_MIN; } // 折叠顺序自下而上：音频轨先收（剪映）
 		if (bodyH < need && subShow) { subShow = false; need -= SUBH; } // 字幕轨第二收
@@ -239,7 +243,7 @@
 		setTkRow("tkRowAud", aShow);
 		setTkRow("tkRowSub", subShow);
 		// 折叠指示钮（v3：常驻顶行菜单尾部，index.html 预置 #tlFoldBtn）：有轨道被折叠才出现；点它尝试全部展开，高度不够会自动保持折叠并给出提示
-		const folded = (aEl && !aShow ? 1 : 0) + (strk && !subShow ? 1 : 0) + (sEl && !sShow ? 1 : 0);
+		const folded = (hasAud && aEl && !aShow ? 1 : 0) + (hasSub && strk && !subShow ? 1 : 0) + (hasV2 && sEl && !sShow ? 1 : 0);
 		let btn = brow.querySelector(".tl-fold");
 		if (!btn) {
 			const ta = brow.querySelector(".tl-a");
@@ -252,10 +256,11 @@
 		}
 		if (btn) { btn.style.display = folded ? "inline-flex" : "none"; btn.textContent = "⌄" + folded; btn.title = "已折叠 " + folded + " 条轨道：点一下尝试展开（高度不足会自动保持折叠）"; }
 		// v3：顶行轨道图标钮随折叠置灰（哪条轨被收，哪个钮暗；置灰不消失=剪映式）
+		// T1①：空轨隐藏不等于按钮禁用——「2」是新建轨道2的入口，始终可点；♪/文保留作提示入口。
 		const tk2 = brow.querySelector("#tk2"), tka = brow.querySelector("#btnAudHead"), tks = brow.querySelector("#tkSub");
-		if (tk2) tk2.disabled = !sShow;
-		if (tka) tka.disabled = !aShow;
-		if (tks) tks.disabled = !subShow;
+		if (tk2) tk2.disabled = false;
+		if (tka) tka.disabled = false;
+		if (tks) tks.disabled = false;
 	}
 	function applyTrack(t) {
 		const target = document.querySelector(t.target);
@@ -271,6 +276,27 @@
 		if (t.axis === "w") { target.style.width = px + "px"; target.style.minWidth = "0"; }
 		else { target.style.height = px + "px"; target.style.minHeight = "0"; }
 		if (t.id === "tl") tlFit(); // 时间轴行高一变，轨道高度立刻跟随
+	}
+	/* T1①：数据驱动的内容变更调用的轨道显示同步。
+	   没有手动拖过时间轴高度（.bottomrow 还没显式高度）时，不能跑 tlFit——它会按当前内容高度算富余并把时间轴越压越矮；
+	   这时只切空轨的显隐（高度用 CSS 默认），时间轴高度随内容自然伸缩。
+	   一旦用户拖过高度（S.tracks.tl 有数或 brow.style.height 存在），就回到原 tlFit 的按高分配+空间不足折叠逻辑。 */
+	function syncTracks(){
+		const brow = document.querySelector(".bottomrow"); if (!brow) return;
+		if (brow.style.height || typeof S.tracks.tl === "number") return tlFit();
+		const TS = window.TS || {};
+		const hasAud = !!(TS.auds && TS.auds.length), hasSub = !!(TS.subs && TS.subs.length);
+		const hasV2 = !!((TS.clips2 && TS.clips2.length) || TS.createV2);
+		const root = document.documentElement.style;
+		root.setProperty("--vtrackH", "96px"); root.setProperty("--vtrack2H", "44px"); root.setProperty("--atrackH", "48px");
+		const aShow = hasAud && !S.tlHideAud, sShow = hasV2 && !S.tlHideSub, subShow = hasSub && !S.tlHideSubs;
+		const setDisp = (sel, on) => { const el = brow.querySelector(sel); if (el) el.style.display = on ? "" : "none"; };
+		setDisp("#vTrack2", sShow); setDisp("#aTrack", aShow); setDisp(".tl-strack", subShow);
+		setDisp("#tkRowV2", sShow); setDisp("#tkRowAud", aShow); setDisp("#tkRowSub", subShow);
+		setDisp("#tkRowV1", true);
+		const btn = brow.querySelector(".tl-fold"); if (btn) btn.style.display = "none";
+		const tk2 = brow.querySelector("#tk2"), tka = brow.querySelector("#btnAudHead"), tks = brow.querySelector("#tkSub");
+		if (tk2) tk2.disabled = false; if (tka) tka.disabled = false; if (tks) tks.disabled = false;
 	}
 	function startTrackDrag(t, g, e) {
 		try { g.setPointerCapture(e.pointerId); } catch { } // 合成/后台输入的 pointerId 可能无效：抓持失败也没关系，move/up 都挂在 window 上照样拖
@@ -386,7 +412,7 @@
 			return true;
 		} catch { return false; }
 	}
-	window.PaneWins = { TRACKS, swap: swapPanels, applyState: applyStateSnapshot, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
+	window.PaneWins = { TRACKS, swap: swapPanels, applyState: applyStateSnapshot, tlFit: () => { try { tlFit(); } catch { } }, syncTracks: () => { try { syncTracks(); } catch { } }, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
 		// v3批次B：标签库条件存在——只在提示词窗「提示词」页时显示；隐藏时它的拖线一起收起，flex 列里提示词窗自动占满
 		tagsVisible: (on) => { const el = document.getElementById("panelTags"); if (!el) return; el.style.display = on ? "" : "none"; for (const g of guttersOf()) if (g.dataset.track === "tags") g.style.display = on ? "" : "none"; if (on) { const t = TRACKS.find((x) => x.id === "tags"); if (t) applyTrack(t); } if (window.ClipKit) window.ClipKit.fitRows(); } };
 })();

@@ -1,8 +1,25 @@
 'use strict';
 /* ================= 时间轴（核心，1:1 复刻） ================= */
+window.TS = S; // panewins.js 内有同名局部 S（窗布局状态），时间轴数据统一从这里取全局状态
+
+/* ---------- T1④：主轨强制连续贴紧 00:00（剪映「主轨磁吸」不可关闭的硬规则） ----------
+   任何入口改过主轨（增删/粘贴/拖动/闭合空隙/停用启用/恢复存档/初始化）后统一走这里：
+   按起点排序（同起点按原顺序），首段归 0，后一段 start = 前一段 end。主轨永远无空缝。 */
+function packMain(){
+  const list = S.clips || (S.clips = []);
+  list.sort((a, b) => (a.start - b.start) || 0);
+  let cur = 0;
+  list.forEach(c => {
+    c.start = Math.round(cur * 1000) / 1000;
+    cur += Number(c.dur) || 0;
+  });
+  return list;
+}
+window.packMain = packMain;
 
 /* ---------- 总布局 ---------- */
 function layout(){
+  packMain(); // T1④：每次重排前先收拢主轨（幂等）
   S.total = Math.max(50, S.clips.concat(S.clips2).reduce((m, c) => Math.max(m, c.start + c.dur), 0)); // P17：时间轴总长 = 两条视频轨最远终点
   $('tlCanvas').style.width = (S.total * S.zoom) + 'px';
   applyTrackStates(); // D1：轨道头四钮状态/轨道类名随状态刷新（折叠只改显示，不改这里的状态）
@@ -12,6 +29,7 @@ function layout(){
   renderSubs(); // P6：字幕小块随布局刷新
   positionPlayhead();
   updateInfo();
+  if(window.PaneWins && typeof window.PaneWins.syncTracks === 'function') window.PaneWins.syncTracks(); // T1①：空轨隐藏/出现、轨头同步（未手动设高时只切显隐，不重算高度）
 }
 
 /* ---------- 标尺 ---------- */
@@ -58,7 +76,8 @@ function renderClips(){
     }
     renderTrackClips(vMain, S.clips, 0, 'v1');
   }
-  if(vSub){
+  const hasV2 = S.clips2.length > 0 || !!S.createV2; // T1①：轨道2 没素材就不存在（点顶部「2」/右键新建时临时显示空轨槽以便投放）
+  if(vSub && hasV2){
     if(tkHidden('v2')){
       vSub.innerHTML = '<div class="tl-hidden-note">&#128065; 轨道 2 已隐藏（数据保留）· 点轨道头眼睛恢复</div>';
     } else {
@@ -436,17 +455,20 @@ $('toolAdd').onclick = () => {
   toast('已在当前段后添加一段');
 };
 
-/* ---------- 删除段 ---------- */
+/* ---------- T1②/T2：统一删除入口（主轨波纹删除；音频段、字幕句也可删） ---------- */
 $('toolDel').onclick = () => {
+  if(window.ClipKit && typeof window.ClipKit.deleteSelected === 'function') return window.ClipKit.deleteSelected(); // 交给 clipkit（它知道当前是 视频/音频/字幕 哪张脸）
   const c = selectedClip();
   if(!c) return toast('未选中片段');
   const key = trackKeyOf(c);
   if(tkLocked(key)) return toast(tkLockName(key));
   const arr = trackOf(c);
   const i = arr.indexOf(c);
+  if(i < 0) return;
   arr.splice(i, 1);
+  if(arr === S.clips2 && !arr.length) S.createV2 = false;
   if(arr.length) arr[Math.min(i, arr.length - 1)].sel = true;
-  layout();
+  layout(); // T1②：layout 内 packMain → 主轨后续段自动左移贴紧
   toast('已删除当前段');
 };
 
@@ -454,7 +476,7 @@ $('toolDel').onclick = () => {
 $('toolAud').onclick = () => {
   if(tkLocked('aud')) return toast(tkLockName('aud')); // D1：锁定音频轨不可新增/粘贴
   S.auds.push({ id: uid(), start: S.playT, dur: 6, seedn: uid() * 7919 });
-  drawWave();
+  layout(); // T1①：音频轨空→有，自动出现
   toast('已在播放头处添加音频（音频跟素材走）');
 };
 $('btnAudHead').onclick = () => toast('音频轨：音频会直接跟素材走');
@@ -642,17 +664,33 @@ function addFromAsset(a, arr){
     S.auds.forEach(x => x.sel = false);
     const adur = (Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 6; // M1：真实音频用真实时长（没有才退回 6s）
     S.auds.push({ id: uid(), start: S.playT, dur: adur, seedn: uid() * 7919, name: a.name, url: a.url, srcId: a.id, sel: true });
-    drawWave(); updateInfo();
+    if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(S.auds[S.auds.length - 1].id); // 选中+切音频参数面（T2）
+    layout(); // T1①：音频轨空→有自动出现；T2 同步右面板
     toast('音频素材「' + a.name + '」已落音频轨（跟素材走）');
     return;
   }
   const start = arr.length ? Math.max.apply(null, arr.map(c => c.start + c.dur)) : 0;
   const vdur = (a.kind === 'vid' && Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 10; // M1：真实视频落段用真实时长；图片/未知退回 10s
   arr.push({ id: uid(), start, dur: vdur, versions: [a.url], cur: 0, gen: true, join: 39, tags: [], name: a.name, srcId: a.id, mediaKind: a.kind, sel: true });
+  if(arr === S.clips2) S.createV2 = false; // 已落段，临时“新建轨道2”标记交还给数据本身（清空后自动消失）
   layout();
   toast('素材「' + a.name + '」已落' + (arr === S.clips ? '主轨' : '轨道 2'));
 }
 tlDropHandlers();
+
+/* T1①：轨道2 的明确创建入口——顶部「2」按钮 / 时间轴空白右键「新建轨道2」。空轨消失后靠它再现空轨槽投放素材。 */
+function openTrack2(){
+  if(tkLocked('v2')) return toast(tkLockName('v2'));
+  if(S.clips2.length){ toast('轨道 2 已有素材 · 直接把媒体架素材拖到轨道 2 的空轨槽落段'); return; }
+  S.createV2 = true;
+  layout();
+  toast('已新建轨道 2：把媒体架的视频 / 图片拖到主轨下方的空轨槽落段（拖入后即保留）');
+}
+window.openTrack2 = openTrack2;
+if($('tk2')) $('tk2').onclick = () => {
+  if(S.clips2.length){ toast('轨道 2：把媒体架素材拖到轨道 2 空轨槽即可落段'); return; }
+  openTrack2();
+};
 
 /* ================= D1：轨道头四钮（锁定 / 隐藏 / 静音 / 独奏） ================= */
 const TK_ROW_IDS = { v1: 'tkRowV1', v2: 'tkRowV2', aud: 'tkRowAud', sub: 'tkRowSub' };
