@@ -168,7 +168,7 @@
 		const mw = main.getBoundingClientRect().width || 1, mh = main.getBoundingClientRect().height || 1;
 		const rightPx = Math.max(240, Math.min((typeof S.tracks.right === "number" ? S.tracks.right : 0.24) * mw, 0.72 * mw)); // 0.72 必须等于 TRACKS 里 right 的 maxRatio：两处上限不一致时，拖过旧上限会被网格下一帧按回去，面板看起来"拖不动、监视器不联动"
 		const tlPx = Math.max(60, Math.min((typeof S.tracks.tl === "number" ? S.tracks.tl : 0.25) * mh, 0.62 * mh));
-		main.style.gridTemplateColumns = "1fr " + Math.round(rightPx) + "px";
+		main.style.gridTemplateColumns = "minmax(0,1fr) " + Math.round(rightPx) + "px"; // minmax(0,1fr)：裸 1fr 的轨道最小宽度=内容最小宽度，左列拒绝再窄就会让右列溢出压到监视器上面（遮挡 Run 按钮）
 		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
 		// 绝对定位的两根拖拽线跟随边界：竖线只跨上排（文案台|监视器边界），横线贴在时间轴上缘
 		const gR = document.querySelector('.pw-gut[data-track="right"]');
@@ -209,7 +209,7 @@
 				S.tracks[t.id] = px / hostSize(host, t.axis); // 即时保存比例：否则 layoutExtTracks 会把网格拉回旧比例，拖了等于没拖
 				const m = document.querySelector(".main");
 				if (target.style.width) target.style.width = ""; if (target.style.height) target.style.height = ""; // 拉长模式改的是网格轨道：必须摘掉面板身上的旧 inline 尺寸，否则面板被锁在旧宽度、网格变宽，右缘就多出一条空白缝
-				if (t.id === "right") m.style.gridTemplateColumns = "1fr " + Math.round(px) + "px";
+				if (t.id === "right") m.style.gridTemplateColumns = "minmax(0,1fr) " + Math.round(px) + "px";
 				else m.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(px) + "px";
 				layoutExtTracks(); // 网格轨道与两根绝对定位拖拽线一起跟随
 				return;
@@ -255,7 +255,7 @@
 		".pw-gut-tlx::after{left:3px;top:0;bottom:0;width:2px;background:#4a5878}",
 		".pw-gut-tlx:hover::after{width:4px;left:2px;background:#6c8cff}",
 		".bottomrow{position:relative}",
-		".main.tl-ext{display:grid;grid-template-columns:1fr 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
+		".main.tl-ext{display:grid;grid-template-columns:minmax(0,1fr) 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
 		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;width:auto;border-left:1px solid var(--line,#2a2a33)}", // width:auto：拉长模式右列交给网格轨道管，官方固定宽 352px 不放开就会和网格脱开（右缘空白缝）
 		".main.tl-ext .bottomrow{grid-column:1/3;width:auto;height:auto}", // 拉长时右列=文案台整窗；标签库仍在其下方作子窗，不隐藏
 	].join("");
