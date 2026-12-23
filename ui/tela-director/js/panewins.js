@@ -14,7 +14,7 @@
 	const NAMES = { panelMedia: "媒体架", panelRun: "监视器·运行", panelTl: "时间轴", panelScript: "文案台", panelTags: "标签库" };
 	const TRACKS = [
 		{ id: "media", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
-		{ id: "right", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.55 },
+		{ id: "right", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.72 },
 		{ id: "tl", target: ".bottomrow", axis: "h", min: 30, maxRatio: 0.62 },
 		{ id: "tags", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
 	];
@@ -111,6 +111,7 @@
 			const g = document.createElement("div");
 			g.className = "pw-gut " + (t.axis === "w" ? "pw-gut-v" : "pw-gut-h");
 			g.dataset.track = t.id;
+			g.title = "按住拖拽调整大小；拖到线变橙 = 已到允许极限（给别的窗留最低空间）";
 			if (ext && (t.id === "tl" || t.id === "right")) {
 				const m = document.querySelector(".main"); if (m) m.appendChild(g); // 拉长模式：绝对定位在边界上（不占网格格），坐标由 layoutExtTracks 跟随
 			} else {
@@ -165,7 +166,7 @@
 	function layoutExtTracks() {
 		const main = $(".main"); if (!main || !main.classList.contains("tl-ext")) return;
 		const mw = main.getBoundingClientRect().width || 1, mh = main.getBoundingClientRect().height || 1;
-		const rightPx = Math.max(240, Math.min((typeof S.tracks.right === "number" ? S.tracks.right : 0.24) * mw, 0.55 * mw));
+		const rightPx = Math.max(240, Math.min((typeof S.tracks.right === "number" ? S.tracks.right : 0.24) * mw, 0.72 * mw)); // 0.72 必须等于 TRACKS 里 right 的 maxRatio：两处上限不一致时，拖过旧上限会被网格下一帧按回去，面板看起来"拖不动、监视器不联动"
 		const tlPx = Math.max(60, Math.min((typeof S.tracks.tl === "number" ? S.tracks.tl : 0.25) * mh, 0.62 * mh));
 		main.style.gridTemplateColumns = "1fr " + Math.round(rightPx) + "px";
 		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
@@ -201,7 +202,9 @@
 			if (t.id === "right") px = hr.right - ev.clientX;
 			else if (t.id === "tl" || t.id === "tags") px = hr.bottom - ev.clientY;
 			else px = t.axis === "w" ? ev.clientX - hr.left : ev.clientY - hr.top;
-			px = Math.max(t.min, Math.min(px, t.maxRatio * hostSize(host, t.axis)));
+			const lim = t.maxRatio * hostSize(host, t.axis);
+			g.classList.toggle("pw-gut-max", px > lim || px < t.min); // 到极限变橙：不是坏了，是这窗允许的最大/最小到了
+			px = Math.max(t.min, Math.min(px, lim));
 			if (extMode) {
 				S.tracks[t.id] = px / hostSize(host, t.axis); // 即时保存比例：否则 layoutExtTracks 会把网格拉回旧比例，拖了等于没拖
 				const m = document.querySelector(".main");
@@ -216,6 +219,7 @@
 		};
 		const up = () => {
 			window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+			g.classList.remove("pw-gut-max");
 			if (extMode) { persist(); return; } // 拉长模式的比例在拖拽中已即时保存：松手别拿面板 rect 反算——rect 被官方固定尺寸锁住时会把错误比例写回记忆
 			const px = t.axis === "w" ? target.getBoundingClientRect().width : target.getBoundingClientRect().height;
 			S.tracks[t.id] = px / hostSize(host, t.axis);
@@ -245,6 +249,7 @@
 		'.pw-gut::after{content:"";position:absolute;background:#3a3a45;transition:background .12s,width .12s,height .12s}',
 		".pw-gut-v::after{left:3px;top:0;bottom:0;width:1px}.pw-gut-h::after{top:3px;left:0;right:0;height:1px}",
 		".pw-gut:hover::after,.pw-gut:active::after{background:#6c8cff}",
+		".pw-gut-v.pw-gut-max::after{background:#ff8a4c;width:3px;left:2px}.pw-gut-h.pw-gut-max::after{background:#ff8a4c;height:3px;top:2px}",
 		".pw-gut-v:hover::after{width:3px;left:2px}.pw-gut-h:hover::after{height:3px;top:2px}",
 		".pw-gut-tlx{position:absolute;right:0;top:0;bottom:0;width:7px;flex:none;cursor:ew-resize;z-index:8}",
 		".pw-gut-tlx::after{left:3px;top:0;bottom:0;width:2px;background:#4a5878}",
