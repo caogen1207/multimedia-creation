@@ -167,7 +167,7 @@ function drawWave(){
 }
 
 /* ---------- 播放头与信息 ---------- */
-/* ---------- P6：字幕轨（逐句小块，点小块 → 文案台字幕面；右键空白 → 空时间轴菜单可添加字幕） ---------- */
+/* ---------- P6：字幕轨（逐句小块，点小块 → 提示词窗字幕面；右键空白 → 空时间轴菜单可添加字幕） ---------- */
 function renderSubs(){
   const st = $('sTrack');
   if(!st) return;
@@ -217,7 +217,7 @@ function selectClip(id){
   [S.clips, S.clips2].forEach(arr => arr.forEach(c => { c.sel = (c.id === id); if(c.sel) found = true; }));
   renderClips();
   updateInfo();
-  if(window.ClipKit) window.ClipKit.onSelect(found ? selectedClip() : null); // P21：选片段 → 文案台原位换脸（画面/音频面），不开新窗
+  if(window.ClipKit) window.ClipKit.onSelect(found ? selectedClip() : null); // P21：选片段 → 提示词窗原位换脸（画面/音频面），不开新窗
 }
 function selectedClip(){
   return S.clips.find(c => c.sel) || S.clips2.find(c => c.sel) || null;
@@ -408,7 +408,7 @@ function setPass(p){
   $('pass2').classList.toggle('on', p === 2);
   $('passBanner').classList.toggle('show', p === 2);
   $('paramRow').classList.toggle('locked', p === 2);
-  $('runState').textContent = '已完成 · 当前：' + (p === 2 ? '二采' : '一采');
+  $('runState').textContent = '完成 · ' + (p === 2 ? '二采' : '一采');
 }
 $('pass1').onclick = () => setPass(1);
 $('pass2').onclick = () => setPass(2);

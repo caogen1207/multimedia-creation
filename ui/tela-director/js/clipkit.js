@@ -1,6 +1,6 @@
 /* clipkit.js — 导演台「选择联动 + 右键菜单 + 溢出收纳」工具包（剪映 2026-12-23 借鉴：P21/P23/P24/P25/P26/P16/P10/P5）
- * 铁律：绝不新增第五面板窗——参数面在文案台窗内【原位换脸】（片段·画面 / 片段·音频 / 时间轴属性），四窗保持同级互不遮挡。
- * 三面换脸：选中视频片段→画面面；选中音频片段→音频面；点时间轴空白→属性面；点「文案台」页签回到文本面。
+ * 铁律：绝不新增第五面板窗——参数面在提示词窗内【原位换脸】（片段·画面 / 片段·音频 / 时间轴属性），四窗保持同级互不遮挡。
+ * 三面换脸：选中视频片段→画面面；选中音频片段→音频面；点时间轴空白→属性面；点「提示词」页签回到文本面。
  * 右键菜单：共同骨架（重命名/删除 + 尾部通用组）+ 类型中部专属；菜单行右端标快捷键（兼新手教学）；▸ 是统一「子页入口」图标（面板头与菜单共用）。
  * 快捷键 Ctrl+C/V/D/A；标签行溢出时出现「≫」收纳按钮（被挤下的标签收进下拉）；混合配色用预设色点排（色点+自定义取色器）。
  * 形态：经典脚本 IIFE，仅暴露 window.ClipKit；须在 timeline.js 之后加载。
@@ -24,7 +24,7 @@
     '.ovf-dd{position:fixed; z-index:72; background:#14151b; border:1px solid #303647; border-radius:9px; padding:6px; min-width:180px; display:flex; flex-direction:column; gap:1px; box-shadow:0 10px 26px rgba(0,0,0,.5)}',
     '.ovf-dd button{display:block; text-align:left; border:none; background:transparent; color:#ccd4e2; font-size:12px; padding:6px 9px; border-radius:6px; cursor:pointer}',
     '.ovf-dd button:hover{background:rgba(108,140,255,.16); color:#fff}',
-    // P21：文案台内参数面
+    // P21：提示词窗内参数面
     '.pface{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:9px; padding:10px 12px}',
     '.pface[hidden]{display:none}',
     '.pf-group{border:1px solid var(--line); border-radius:9px; background:#101014; flex:none}',
@@ -61,13 +61,13 @@
   ].join('');
   document.head.appendChild(css);
 
-  /* ================= P21：文案台三面换脸（窗内原位切换，不开新窗） ================= */
+  /* ================= P21：提示词窗三面换脸（窗内原位切换，不开新窗） ================= */
   let face = 'script', curClip = null, curAud = null, curSub = null, tabClip = null;
 
   function tabsInit(){
     const tabs = $id('scriptTabs'); if(!tabs) return;
     const bs = [...tabs.querySelectorAll('button')];
-    bs.forEach((b, i) => { b.onclick = () => { if(i === 0) showFace('script'); else toast('「' + b.textContent + '」页签即将上线（演示占位）'); }; });
+    bs.forEach((b, i) => { b.onclick = () => { if(i === 0) showFace('script'); else { if(window.PaneWins) PaneWins.tagsVisible(false); toast('「' + b.textContent + '」页签即将上线（演示占位）'); } }; });
     tabClip = document.createElement('button');
     tabClip.className = 'tab-clip'; tabClip.textContent = '▣ 片段'; tabClip.style.display = 'none';
     tabClip.onclick = () => showFace(face === 'audio' ? 'audio' : 'video');
@@ -82,6 +82,7 @@
     if(!clipFace) bs[0] && bs[0].classList.add('on'); else tabClip && tabClip.classList.add('on');
   }
   function showFace(f){
+    if(window.PaneWins) PaneWins.tagsVisible(f === 'script'); // v3批次B：标签库只在「提示词」页存在——切到片段/其它面即消失、空间归还提示词窗；回提示词页自动回来
     if(f === 'script'){ face = 'script'; $id('scriptBox').style.display = ''; $id('paramFace').hidden = true; markTabs(); return; }
     curClip = f === 'video' ? (curClip || selectedClip()) : curClip;
     face = f; renderFace();
@@ -145,7 +146,7 @@
       + group('存储', '<div class="pf-note">本地自动保存 · 浏览器存储 qstudio.pw.tela.v1 / ' + TL_NAME_KEY + '（「工作区 → 保存布局」可命名多套）</div>');
   }
 
-  /* P6：字幕面（点字幕小块 → 文本 + 起终编辑 + 增删；仍在文案台窗内，不开新窗） */
+  /* P6：字幕面（点字幕小块 → 文本 + 起终编辑 + 增删；仍在提示词窗内，不开新窗） */
   function addSub(){
     const s = { id: uid(), start: S.playT, dur: 4, text: '新字幕', sel: true };
     S.subs.forEach(x => x.sel = false);
@@ -341,17 +342,24 @@
       if(!ov){
         ov = document.createElement('button'); ov.type = 'button'; ov.className = 'ovf'; ov.textContent = '≫';
         ov.title = '被挤下的标签收在这里';
-        ov.onclick = (e) => { e.stopPropagation(); openOvf(row, ov); };
+      ov.onclick = (e) => { e.stopPropagation(); openOvf(row, ov); };
         row.appendChild(ov);
       }
-      ov.style.display = (row.scrollWidth - row.clientWidth > 8) ? 'block' : 'none';
+      // v3批次B：.tl-prio 低优先项（信息文本/胶囊）窄窗先让位——整体收进 ≫ 下拉（下拉里仍读得到数值），播放/轨道/⋮/▶ 按钮永远占位不消失；幂等探测：先按全布局试探，放不下才让位
+      const prios = [...row.querySelectorAll('.tl-prio')];
+      let yielded = false;
+      if(prios.length){
+        for(const c of prios) c.style.display = ''; // 试探：全归位
+        if(row.scrollWidth - row.clientWidth > 8){ for(const c of prios) c.style.display = 'none'; yielded = true; }
+      }
+      ov.style.display = (yielded || row.scrollWidth - row.clientWidth > 8) ? 'block' : 'none'; // 让过位就常显 ≫：否则收走的信息没有读回的入口
     }
   }
   let ovfDd = null;
   function closeOvf(){ if(ovfDd){ ovfDd.remove(); ovfDd = null; } }
   function openOvf(row, ov){
     closeOvf(); closeMenu();
-    const hiddenItems = [...row.children].filter(c => !c.classList.contains('ovf') && (c.offsetLeft + c.offsetWidth > row.clientWidth - 2 || c.offsetLeft < -2));
+    const hiddenItems = [...row.children].filter(c => !c.classList.contains('ovf') && ((c.classList.contains('tl-prio') && getComputedStyle(c).display === 'none') || c.offsetLeft + c.offsetWidth > row.clientWidth - 2 || c.offsetLeft < -2));
     if(!hiddenItems.length) return toast('当前没有溢出的标签');
     ovfDd = document.createElement('div'); ovfDd.className = 'ovf-dd';
     hiddenItems.forEach(it => {
@@ -433,7 +441,7 @@
     onSelect: (c) => { if(!c) return; curClip = c; showFace('video'); },
     onEmptySelect: () => showFace('props'),
     onAudSelect: selectAudById,
-    onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 文案台字幕面
+    onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
     fitRows: fitRows,
   };

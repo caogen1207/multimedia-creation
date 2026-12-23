@@ -41,7 +41,7 @@ $('btnRun').onclick = () => {
       $('btnRun').disabled = false;
       $('runBadge').textContent = '空闲';
       $('runBadge').style.color = '';
-      $('runState').textContent = '已完成 · 当前：' + (S.pass === 2 ? '二采' : '一采');
+      $('runState').textContent = '完成 · ' + (S.pass === 2 ? '二采' : '一采');
       // 结果放进监视器
       const url = placeholder(640, 360, '#123a2a', '生成结果');
       const st = $('stage');

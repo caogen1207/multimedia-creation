@@ -66,7 +66,6 @@
             <button type="button" class="tb-ic" id="btnExportAll" title="合并导出全部片段">&#10548;</button>
             <button type="button" class="tb-ic" id="btnMode" title="覆写（点击切换：覆盖 → 续接 → 首尾帧）">&#9935;</button>
             <span style="flex:1"></span>
-            <button type="button" class="btn primary tb-run" id="btnRun">&#9654; 运行</button>
           </div>
           <div class="stage" id="stage">
             <div class="ph" id="stagePh"><span style="font-size:12px">选择参考图或点「运行」生成预览</span></div>
@@ -110,16 +109,18 @@
               <button type="button" class="tb-ic" id="toolDel" title="垃圾桶：删除当前段（Del）">&#128465;</button>
               <button type="button" class="tb-ic" id="toolAud" title="音符：在播放头位置添加音频素材（可多段，音频跟素材走）">&#127925;</button>
             </span>
-            <span class="proj-chip" id="projChip">测试2</span>
-            <span class="proj-chip" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或提示词窗属性面可改">时间轴 1</span>
-            <span class="tl-info">段 <b id="segIdx">4/5</b></span>
-            <span class="tl-info">净时长: <b id="netDur">00:42.00</b></span>
-            <span class="tl-info">第 <b id="frameNo">0</b> 帧 · <b id="timeSec">0.00s</b></span>
-            <span class="tl-info" id="runState">已完成 · 当前：二采</span>
             <span style="flex:1"></span>
-            <span class="tl-info">缩放 <b id="zoomPct">100%</b></span>
+            <!-- v3批次B：胶囊并入右组贴近缩放%（lead 验收项）；段数/净时长合并、帧时间标签压缩；胶囊+信息 = tl-prio 窄窗先让位进 ≫ -->
+            <span class="proj-chip tl-prio" id="projChip">测试2</span>
+            <span class="proj-chip tl-prio" id="tlNameChip" title="时间轴名字：空白处右键 → 时间轴属性，或提示词窗属性面可改">时间轴 1</span>
+            <span class="tl-info tl-prio"><b id="segIdx">4/5</b>段 · 净<b id="netDur">00:42.00</b></span>
+            <span class="tl-info tl-prio"><b id="frameNo">0</b>帧·<b id="timeSec">0.00s</b></span>
+            <span class="tl-info tl-prio" id="runState">完成 · 二采</span>
+            <span class="tl-info" title="缩放：用 −/＋ 钮或滚轮调节"><b id="zoomPct">100%</b></span>
             <button type="button" class="tb-ic tl-fold" id="tlFoldBtn" style="display:none" title="轨道折叠指示"></button>
             <button type="button" class="tb-ic" id="tlMenuBtn" title="参数面板：画布 / 时长 / 种子 / 接帧 / 1采2采 / 起播 / 角色">&#8942;</button>
+            <!-- v3批次B：生成主按钮搬家——运行 ▶ 常驻时间轴顶行菜单末尾（剪映「成片出口在时间轴」） -->
+            <button type="button" class="btn primary tb-run" id="btnRun" title="运行生成：主按钮常驻时间轴顶行末尾">&#9654; 运行</button>
           </div>
 
           <!-- v3：「⋮」参数面板：原参数条内容 + 1采/2采 + 起播/角色 + 二采锁定提示 -->
@@ -168,11 +169,11 @@
       </div>
     </div>
 
-    <!-- ============ 右列：文案台 + 快捷标签库 ============ -->
+    <!-- ============ 右列：提示词窗 + 标签库（仅「提示词」页存在，切走自动让位） ============ -->
     <div class="rightcol">
       <div class="script" id="panelScript">
-        <div class="tabs" id="scriptTabs">
-          <button class="on">文案台</button><button>我的</button><button>AI 导演</button><button>备角</button><button>术语</button>
+        <div class="tabs" id="scriptTabs" title="页签：提示词 · ▣片段(选段时出现) · 角色 · 术语…">
+          <button class="on">提示词</button><button>我的</button><button>AI 导演</button><button>角色</button><button>术语</button>
         </div>
         <textarea id="scriptBox" spellcheck="false"></textarea>
         <div class="pface" id="paramFace" hidden></div>

@@ -233,3 +233,13 @@
 - 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\state.js, js\media.js, js\main.js, js\tdmenu.js, js\timeline.js, js\run.js, js\panewins.js, js\clipkit.js}。
 - 生效方式：纯前端，导演台页面刷新即生效。
 - 测试：tdcdp 24/24（各缝隙断言实测 2.0）· audit_four 76/76（新增 2 项：五窗圆角≥8px描边、四对窗间缝隙∈[1,3]px 实测 2.0）· shrink_audit 30/30 · smoke 21/21（新增 v3 骨架断言组：圆角/旧头部撤除/参数入面板/把手落位/缝净宽2px；P2 漏斗断言改两维正交：顶行 5 标签再点取消×左列 3 状态×检索；折叠断言适配 min160 新行为「⌄2」）。
+
+## 2026-12-23 批次B实装（v3 提示词窗）：文案台→提示词 · 标签库条件存在 · 运行▶搬时间轴顶行 · 顶行优先级让位
+- 提示词窗（原「文案台」）：窗内字样全部统一为「提示词」；顶行页签 =「提示词」|「▣ 片段」(选段时出现)|「我的」|「AI 导演」|「角色」(原误写「备角」已正名)|「术语」；页签切换按 button index 定位，改名不影响换脸/占位逻辑。全 JS 注释同步（clipkit/timeline/panewins/tdmenu/base.css）。
+- 标签库条件存在（lead 规则「标签库子窗仅提示词页存在」）：只在「提示词」页时显示——切到片段面/属性面/字幕面/占位页签时标签库与它的拖线一起收起，flex 列里提示词窗自动占满整列；回到提示词页自动复原。实现：panewins 新 API tagsVisible(on)（clipkit showFace/页签点击调用）；顺带修复「回页时 ≫ 状态陈旧不刷新」的真 bug（tagsVisible 内同步 ClipKit.fitRows 重算）。
+- 运行 ▶ 主按钮搬家：监视器 cbar → 时间轴顶行菜单末尾（蓝色 primary；菜单 生成→▶ 运行 同步可达；引用 id 不变零改动面）。
+- 时间轴顶行 rearrange + 压缩（响应 lead 视觉验收 4 观察项）：项目/名字胶囊并入顶行右组贴近缩放%（保持文字）；段数+净时长合并一条、帧/时间标签压缩、runState 文案「完成 · 二采」——ids（segIdx/netDur/frameNo/timeSec/runState/zoomPct）全部保留；tb-ic/tb-group/tl-a 间距收紧。改动前 1400×900 实测顶行内容 1221>1044，⋮/▶ 被 overflow 裁切（lead 观察项④根源）；改动后实测 sw 1044 = cw 1044 零溢出：⋮/▶/缩放/胶囊/信息 1400 下全部直接可见、无 ≫。
+- ≫ 收纳升级——优先级让位机制（clipkit fitRows）：低优先项标记 .tl-prio（时间轴的胶囊+信息文本）；fitRows 幂等探测（先按全布局测量、放不下才让位）：窄窗时信息项整体收进 ≫ 下拉（下拉条目直接列出数值文本，读得回），播放/轨道/⋮/▶ 按钮永远占位不消失。实测：1280×720（cw 924）与 1000×560（cw 644）→ 按钮全部可见 + ≫ 出现；1400×900 → 全归位无 ≫。
+- 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\clipkit.js, js\panewins.js, js\timeline.js, js\run.js, js\tdmenu.js}。
+- 生效方式：纯前端，导演台页面刷新即生效（老会话若遗留折叠/布局状态：菜单 工作区→重置布局 一键清）。
+- 测试：tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30 · smoke 24/24（新增两组断言：①提示词窗——页签序/运行钮归时间轴顶行且 cbar 无残留/标签库离页即消失且提示词窗占满整列 6px 内、回页复原；②优先级让位——1000×560 窄窗 ⋮/▶/缩放/图标组全部保可见、≫ 下拉列出 ≥3 个让位项，1400 全归位零溢出）。

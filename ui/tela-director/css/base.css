@@ -66,12 +66,12 @@ body{
 .mf-sep{height:1px; background:var(--line); margin:4px 2px}
 
 /* v3：窗口顶行菜单通用件——纯图标动作钮（悬停出名）·分组竖线·计数·上图标下名字标签格（剪映式） */
-.tb-ic{ background:#1c1c22; border:1px solid var(--line); color:#aab3c5; min-width:24px; height:22px; border-radius:5px; font-size:12px; cursor:pointer; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; flex:none; }
+.tb-ic{ background:#1c1c22; border:1px solid var(--line); color:#aab3c5; min-width:22px; height:22px; border-radius:5px; font-size:12px; cursor:pointer; padding:0 5px; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; flex:none; }
 .tb-ic:hover{ color:#fff; border-color:var(--dim2); }
 .tb-ic.off{ opacity:.32; }
 .tb-ic:disabled{ opacity:.3; cursor:default; }
 .tb-ic.on{ background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan); }
-.tb-group{ display:inline-flex; align-items:center; gap:3px; border-right:1px solid var(--line); padding-right:7px; }
+.tb-group{ display:inline-flex; align-items:center; gap:3px; border-right:1px solid var(--line); padding-right:5px; }
 .tb-cnt{ color:var(--dim); font-size:11px; white-space:nowrap; align-self:center; }
 .m-tabs{ display:flex; align-items:center; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
 .mt{ flex:none; width:52px; background:transparent; border:1px solid transparent; border-radius:7px; color:var(--dim); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 2px; font-size:11px; }
@@ -139,7 +139,7 @@ select,input[type=text],input[type=number]{
 .overlay .log{ width:70%; max-height:150px; overflow:auto; background:#0d0d10; border:1px solid var(--line);
   border-radius:8px; padding:8px 10px; font:11px/1.6 Consolas,monospace; color:var(--green); }
 
-/* ---------- 右列 文案台 ---------- */
+/* ---------- 右列 提示词窗 ---------- */
 .script{flex:1; display:flex; flex-direction:column; min-width:0; background:var(--panel); min-height:0;}
 .script .tabs{display:flex; gap:2px; padding:6px 10px 0; overflow:hidden; position:relative;} /* P10：剪映式单行裁切，排尾 ≫ 收纳 */
 .script .tabs button{flex:none; white-space:nowrap} /* 列再窄也不把页签压扁：挤不下的走 ≫ 下拉 */

@@ -1,5 +1,5 @@
 /* panewins.js — Tela 导演台面板窗系统化（PR 式：调大小 / 折叠 / 换位 / 记忆）2026-12-23
- * 作用对象（导演台 iframe 内部）：媒体架 #panelMedia · 监视器 #panelRun · 时间轴 #panelTl · 文案台 #panelScript · 标签库 #panelTags
+ * 作用对象（导演台 iframe 内部）：媒体架 #panelMedia · 监视器 #panelRun · 时间轴 #panelTl · 提示词窗 #panelScript · 标签库 #panelTags
  * v3：取消独立窗标题条与文字窗名——⠿ 把手 + ▾ 折叠钮嵌进各窗自己的顶行菜单尾部（MENU 映射）；窗体=圆角8px卡片，窗间 2px 缝隙由拖拽线净宽提供。
  * 四轨道拖拽条：
  *   media(媒体架宽) · right(右列宽) · tl(时间轴区高) · tags(标签库高) —— 拖轨道实时调宽/高，比例记忆；
@@ -143,7 +143,7 @@
 	function buildTlxGutter(bottom) {
 		const g = document.createElement("div");
 		g.className = "pw-gut pw-gut-v pw-gut-tlx";
-		g.title = "往右拖：时间轴横贯底部（右列文案台变整列，标签库是其内子窗）· 往左拖：回缩 · 双击也可切换";
+		g.title = "往右拖：时间轴横贯底部（右列提示词窗变整列，标签库是其内子窗）· 往左拖：回缩 · 双击也可切换";
 		bottom.appendChild(g);
 		g.addEventListener("pointerdown", (e) => {
 			try { g.setPointerCapture(e.pointerId); } catch { }
@@ -187,7 +187,7 @@
 		main.style.gridTemplateColumns = "minmax(0,1fr) " + Math.round(rightPx) + "px"; // minmax(0,1fr)：裸 1fr 的轨道最小宽度=内容最小宽度，左列拒绝再窄就会让右列溢出压到监视器上面（遮挡 Run 按钮）
 		main.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(tlPx) + "px";
 		tlFit();
-		// 绝对定位的两根拖拽线跟随边界：竖线只跨上排（文案台|监视器边界），横线贴在时间轴上缘
+		// 绝对定位的两根拖拽线跟随边界：竖线只跨上排（提示词窗|监视器边界），横线贴在时间轴上缘
 		const gR = document.querySelector('.pw-gut[data-track="right"]');
 		if (gR) { gR.style.position = "absolute"; gR.style.margin = "0"; gR.style.width = "7px"; gR.style.height = "auto"; gR.style.top = "0"; gR.style.bottom = tlPx + "px"; gR.style.left = "auto"; gR.style.right = (rightPx - 3) + "px"; }
 		const gT = document.querySelector('.pw-gut[data-track="tl"]');
@@ -196,7 +196,7 @@
 	function hostSize(host, axis) { return (host.getBoundingClientRect()[axis === "w" ? "width" : "height"]) || 1; }
 	// 硬底线（P11）：右列最大不止按比例 72%，还必须给媒体架最小 180 + 监视器最小 100 + 缝隙缓冲 36 留路——窗口再窄监视器也有一条活路，不会被挤成 0
 	function rightCap(hs) { return Math.min(0.72 * hs, hs - 316); } // hs 必须是宿主全宽；0.72 与 TRACKS 里 right 的 maxRatio 保持一致
-	// 四窗联动保底：任何一个窗改变大小，其余按记忆比例跟着缩（媒体架不跟着缩就会凸出左列、被文案台盖住——"运行按钮被遮"就是这么来的）
+	// 四窗联动保底：任何一个窗改变大小，其余按记忆比例跟着缩（媒体架不跟着缩就会凸出左列、被提示词窗盖住——"运行按钮被遮"就是这么来的）
 	function relinkTracks(skipId) {
 		for (const tt of TRACKS) if (tt.id !== skipId && (tt.id === "media" || tt.id === "tags")) applyTrack(tt);
 	}
@@ -296,7 +296,7 @@
 			}
 			target.style.flex = "0 0 auto";
 			if (t.axis === "w") target.style.width = px + "px"; else target.style.height = px + "px";
-			relinkTracks(t.id); // 拖拽实时联动：文案台变宽的同时媒体架同步收窄，监视器永远留活路（保底 ≥53px）
+			relinkTracks(t.id); // 拖拽实时联动：提示词窗变宽的同时媒体架同步收窄，监视器永远留活路（保底 ≥53px）
 			if (t.id === "tl") tlFit(); // P27：拖时间轴边界时轨道高度实时跟随（不够高当场折叠，够高当场还原）
 		};
 		const up = () => {
@@ -344,7 +344,7 @@
 		"#panelTags{overflow:hidden}",
 		".main.tl-ext{display:grid;grid-template-columns:minmax(0,1fr) 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
 		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;width:auto}", // width:auto：拉长模式右列交给网格轨道管，官方固定宽 352px 不放开就会和网格脱开（右缘空白缝）；v3 卡片化后 border-left 撤除
-		".main.tl-ext .bottomrow{grid-column:1/3;width:auto;height:auto}", // 拉长时右列=文案台整窗；标签库仍在其下方作子窗，不隐藏
+		".main.tl-ext .bottomrow{grid-column:1/3;width:auto;height:auto}", // 拉长时右列=提示词窗整窗；标签库仍在其下方作子窗（提示词页才显示，不隐藏）
 	].join("");
 	document.head.appendChild(css);
 
@@ -359,5 +359,7 @@
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
-	window.PaneWins = { TRACKS, swap: swapPanels, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); } };
+	window.PaneWins = { TRACKS, swap: swapPanels, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: (id) => { const el = document.getElementById(id); if (el) applyCollapse(el, !collapsed.has(id)); }, expandAll: () => { for (const id of [...collapsed]) { const el = document.getElementById(id); if (el) applyCollapse(el, false); } }, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
+		// v3批次B：标签库条件存在——只在提示词窗「提示词」页时显示；隐藏时它的拖线一起收起，flex 列里提示词窗自动占满
+		tagsVisible: (on) => { const el = document.getElementById("panelTags"); if (!el) return; el.style.display = on ? "" : "none"; for (const g of guttersOf()) if (g.dataset.track === "tags") g.style.display = on ? "" : "none"; if (on) { const t = TRACKS.find((x) => x.id === "tags"); if (t) applyTrack(t); } if (window.ClipKit) window.ClipKit.fitRows(); } };
 })();
