@@ -266,3 +266,12 @@
 - 连坐 bug 修复：renderTagCats/renderTagChips 的 `innerHTML=''` 会把行内 clipkit ≫ 按钮与窗把手连坐清空（点过一次分类后 ≫ 永不再挂载、把手失踪）→ 改 clearTagRow() 保留式清空 + insertBefore 锚点，保持 [标签…, 把手, ≫] 行尾顺序。
 - 预设括号一致性核查：DOM textContent 实测预设 15 枚括号齐全——实体 4 枚 `<对手A>` 等 + 对白 3 枚 `<d>…</d>`，与已用态一致，无需改动（视觉若见缺括号是网格 104px 列尾省略号裁切所致，括号在词首不受影响；省略号为 C 规格设计）。
 - 新断言组 smoke f25：1400×900 默认态——分类行/chip 行个体无截断（scrollWidth≤clientWidth）+ 单行高度 ≤28px + 两行均真实溢出且 ≫ 必现 + 预设括号 4+3 与已用一致。测试：smoke 29/29 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
+
+### 标签库第二次返修（lead 二次打回：fitRows 收纳预算机制级重写）
+- 根因（lead 实拍+探针确认）：旧 fitRows 只「探测溢出并显示 ≫」，**从不收纳**——溢出钮/把手/≫ 全被 overflow:hidden 裁成半截（tagcats「动作/镜头」w73 裁剩 51 半显），≫(x1498)/▾(x1462) 自己掉出 350px 可视区——收纳预算从未给行尾固定元素（把手32+≫33）预留。
+- 机制：fitRows 重写——恢复全部内容并先藏 ≫ → 溢出则 .tl-prio 低优先项先让位（批次B 设计保持）→ **≫ 先占位**（防止最后一个内容项把 ≫ 顶出去）→ 再从右往左逐项收纳（display:none），直到 `row.scrollWidth ≤ row.clientWidth`（scrollWidth 天然含把手与 ≫ 的实测宽度，**固定元素预算自动 baked**，收纳判定即在预留后的宽度上做）：把手/≫ 永远完整可见、行内零半截字；被收项进 ≫ 下拉（openOvf 判定改按 display:none，不再依赖 offset 裁切；废弃 scrollLeft 定位）。
+- probe_final（lead 同一探针）复测：352px 窗分类行 sw350==cw350；「全部⑦/角色·实体/对白·台词」完整可见（46/73/73），「画面风格」「动作/镜头」display:none 被收纳；▾ x1316 w32、≫ x1352 w33 均 clipped=false。
+- 连坐修复：小节头「已用」appendChild 在保留式清空后会被甩到 把手/≫ 之后并被收纳吃掉 → 改 insertBefore(anchor) 归行首。
+- 全窗排查（smoke 新断言 f26，1400 默认态；f23 760 窄窗改写为「收纳后 fits+零裁切+把手常驻可直接点击折叠」语义；f8b 修断言读取 race + 收纳语义）：6 条盯防行逐条 scrollWidth≤clientWidth · 可见项零裁切 · ≫/把手 rect 完整在容器内（display:none 豁免 rect 检查）——含时间轴顶行多固定件场景（把手+⋮+▶+≫+缩放：760 下 prio 5 项先让位、11 收纳项下拉全可读、固定钮零裁切）。
+- 测试纪律事故记录：批量四测曾两轮出现「Execution context destroyed/navigation」与数字错乱——根因是**早前 job_kill 只取消 pwsh 包装、其 node 子进程链孤儿化后仍在串行操纵同一页面**，与 lead 终验探针并发互踩；已清杀孤儿并三方确认独跑。教训：kill 后台任务后必须核查其派生子进程（区分 harness 运行时 .workbuddy 路径勿误杀）。
+- 测试（清干扰后串行独跑）：smoke 30/30 · tdcdp 24/24 · audit_four 76/76 · shrink_audit 30/30。
