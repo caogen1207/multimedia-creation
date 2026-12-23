@@ -345,31 +345,36 @@
       ov.onclick = (e) => { e.stopPropagation(); openOvf(row, ov); };
         row.appendChild(ov);
       }
-      // v3批次B：.tl-prio 低优先项（信息文本/胶囊）窄窗先让位——整体收进 ≫ 下拉（下拉里仍读得到数值），播放/轨道/⋮/▶ 按钮永远占位不消失；幂等探测：先按全布局试探，放不下才让位
-      const prios = [...row.querySelectorAll('.tl-prio')];
-      let yielded = false;
-      if(prios.length){
-        for(const c of prios) c.style.display = ''; // 试探：全归位
-        if(row.scrollWidth - row.clientWidth > 8){ for(const c of prios) c.style.display = 'none'; yielded = true; }
+      // v3 返修二轮（lead 二次打回）：收纳预算预留行尾固定元素（窗把手+≫）。旧版收纳只探测溢出、从不收纳——
+      // 溢出项/把手/≫ 全被 overflow:hidden 裁成半截且 ≫ 自己掉出可视区（tagcats「动作/镜头」实拍即此）。
+      // 新算法：恢复全部并藏 ≫ 探测 → 溢出则 prio 项先让位（批次B 设计）→ ≫ 先占位 → 再从右往左收纳内容项，
+      // 直到 row.scrollWidth（天然含把手与 ≫ 宽度）≤ row.clientWidth：把手/≫ 永远完整可见，行内零半截字。
+      const bar = row.querySelector(':scope > .pw-bar');
+      const items = [...row.children].filter(c => !c.classList.contains('ovf') && !c.classList.contains('pw-bar'));
+      items.forEach(c => { c.style.display = ''; });
+      if(bar) bar.style.display = '';
+      ov.style.display = 'none';
+      const fits = () => row.scrollWidth - row.clientWidth <= 8;
+      const prios = items.filter(c => c.classList.contains('tl-prio'));
+      if(!fits()){
+        prios.forEach(c => { c.style.display = 'none'; }); // 低优先项（信息文本/胶囊）先让位
+        if(prios.length || !fits()){
+          ov.style.display = 'block'; // ≫ 先占位再收纳：防止最后一个内容项把 ≫ 自己顶出可视区
+          for(let i = items.length - 1; i >= 0 && !fits(); i--){ if(!items[i].classList.contains('tl-prio')) items[i].style.display = 'none'; }
+        }
       }
-      ov.style.display = (yielded || row.scrollWidth - row.clientWidth > 8) ? 'block' : 'none'; // 让过位就常显 ≫：否则收走的信息没有读回的入口
     }
   }
   let ovfDd = null;
   function closeOvf(){ if(ovfDd){ ovfDd.remove(); ovfDd = null; } }
   function openOvf(row, ov){
     closeOvf(); closeMenu();
-    const hiddenItems = [...row.children].filter(c => !c.classList.contains('ovf') && ((c.classList.contains('tl-prio') && getComputedStyle(c).display === 'none') || c.offsetLeft + c.offsetWidth > row.clientWidth - 2 || c.offsetLeft < -2));
+    const hiddenItems = [...row.children].filter(c => !c.classList.contains('ovf') && !c.classList.contains('pw-bar') && getComputedStyle(c).display === 'none'); // 收纳项=fitRows 收起来的（display:none），不再依赖 offset 裁切判定
     if(!hiddenItems.length) return toast('当前没有溢出的标签');
     ovfDd = document.createElement('div'); ovfDd.className = 'ovf-dd';
     hiddenItems.forEach(it => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = it.textContent.replace('✕', '').trim() || '（无名项）';
-      b.onclick = () => {
-        row.scrollLeft += (it.offsetLeft - 8); closeOvf();
-        // 被收纳的是窗把手（span）时：点它的折叠钮才算折叠
-        const target = (it.classList.contains('pw-bar') && it.querySelector('.pw-c')) || it;
-        target.click && target.click(); fitRows();
-      };
+      b.onclick = () => { closeOvf(); const target = (it.classList.contains('pw-bar') && it.querySelector('.pw-c')) || it; target.click && target.click(); fitRows(); }; // 收纳项不再滚动定位（display:none 无位置），直接触发该项动作
       ovfDd.appendChild(b);
     });
     document.body.appendChild(ovfDd);

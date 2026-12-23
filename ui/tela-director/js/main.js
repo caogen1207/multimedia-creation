@@ -52,7 +52,7 @@ function renderTagChips(){ // 已用行：按类别聚类 + 小节头「已用/�
   const anchor = clearTagRow(box);
   const head = document.createElement('span');
   head.className = 'chip-head'; head.textContent = tagCat === 'all' ? '已用' : '已用·' + tagCatName(tagCat);
-  box.appendChild(head);
+  box.insertBefore(head, anchor); // 小节头必须在最左（appendChild 会把它甩到 把手/≫ 之后、被收纳吃掉）
   sortTagsByCat(TAGS.filter(t => tagCat === 'all' || t[1] === tagCat)).forEach(t => {
     const s = document.createElement('span');
     s.className = 'chip ' + t[1]; s.tabIndex = 0;
