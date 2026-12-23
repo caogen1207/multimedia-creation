@@ -130,18 +130,17 @@
 		g.title = "往右拖：时间轴横贯底部（右列文案台变整列，标签库是其内子窗）· 往左拖：回缩 · 双击也可切换";
 		bottom.appendChild(g);
 		g.addEventListener("pointerdown", (e) => {
-			g.setPointerCapture(e.pointerId);
+			try { g.setPointerCapture(e.pointerId); } catch { }
 			const sx = e.clientX; let done = false;
+			const off = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
 			const move = (ev) => {
 				if (done) return;
 				const dx = ev.clientX - sx;
-				if (dx > 30 && !S.tlExt) { done = true; setTlExt(true); }
-				else if (dx < -30 && S.tlExt) { done = true; setTlExt(false); }
-				else return;
-				g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up);
+				if (dx > 30 && !S.tlExt) { done = true; setTlExt(true); off(); }
+				else if (dx < -30 && S.tlExt) { done = true; setTlExt(false); off(); }
 			};
-			const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); };
-			g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+			const up = () => off();
+			window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
 			e.preventDefault();
 		});
 		g.addEventListener("dblclick", () => setTlExt(!S.tlExt));
@@ -151,13 +150,16 @@
 		if (!main || !leftcol || !bottom) return;
 		if (on) {
 			if (bottom.parentElement !== main) main.appendChild(bottom); // 时间轴区升格为主区全宽行
+			const rc = document.querySelector(".rightcol");
+			if (rc) rc.style.width = ""; bottom.style.height = ""; // 网格接管：摘掉普通模式写下的 inline 尺寸（旧尺寸不摘 → 面板锁死 → 右缘空白缝）
 			main.classList.add("tl-ext"); S.tlExt = true;
 		} else {
 			if (bottom.parentElement !== leftcol) leftcol.appendChild(bottom);
 			main.classList.remove("tl-ext"); main.style.gridTemplateColumns = ""; main.style.gridTemplateRows = "";
 			S.tlExt = false;
 		}
-		layoutExtTracks(); persist(); buildGutters();
+		persist(); buildGutters(); layoutExtTracks(); // 先重建拖拽线再定位它们：顺序反了新线会漏掉绝对定位
+		if (!on) for (const t of TRACKS) if (typeof S.tracks[t.id] === "number") applyTrack(t); // 回普通模式：按记忆比例恢复 inline 尺寸
 		setTimeout(() => window.dispatchEvent(new Event("resize")), 30); // 提示时间轴画布重排
 	}
 	function layoutExtTracks() {
@@ -178,6 +180,7 @@
 		const target = document.querySelector(t.target);
 		const host = target && target.parentElement;
 		if (!host || !target) return;
+		if (S.tlExt && (t.id === "tl" || t.id === "right")) return; // 拉长模式这两个窗由网格轨道管尺寸：在这里写 inline 等于把面板重新锁死（列右缘空白缝的真凶）
 		const r = S.tracks[t.id];
 		if (typeof r !== "number") return;
 		const px = Math.max(t.min, Math.min(r * hostSize(host, t.axis), t.maxRatio * hostSize(host, t.axis)));
@@ -186,7 +189,7 @@
 		else { target.style.height = px + "px"; target.style.minHeight = "0"; }
 	}
 	function startTrackDrag(t, g, e) {
-		g.setPointerCapture(e.pointerId);
+		try { g.setPointerCapture(e.pointerId); } catch { } // 合成/后台输入的 pointerId 可能无效：抓持失败也没关系，move/up 都挂在 window 上照样拖
 		const target = document.querySelector(t.target);
 		const host = target && target.parentElement;
 		if (!target || !host) return;
@@ -202,6 +205,7 @@
 			if (extMode) {
 				S.tracks[t.id] = px / hostSize(host, t.axis); // 即时保存比例：否则 layoutExtTracks 会把网格拉回旧比例，拖了等于没拖
 				const m = document.querySelector(".main");
+				if (target.style.width) target.style.width = ""; if (target.style.height) target.style.height = ""; // 拉长模式改的是网格轨道：必须摘掉面板身上的旧 inline 尺寸，否则面板被锁在旧宽度、网格变宽，右缘就多出一条空白缝
 				if (t.id === "right") m.style.gridTemplateColumns = "1fr " + Math.round(px) + "px";
 				else m.style.gridTemplateRows = "minmax(0,1fr) " + Math.round(px) + "px";
 				layoutExtTracks(); // 网格轨道与两根绝对定位拖拽线一起跟随
@@ -211,12 +215,15 @@
 			if (t.axis === "w") target.style.width = px + "px"; else target.style.height = px + "px";
 		};
 		const up = () => {
-			g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up);
+			window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+			if (extMode) { persist(); return; } // 拉长模式的比例在拖拽中已即时保存：松手别拿面板 rect 反算——rect 被官方固定尺寸锁住时会把错误比例写回记忆
 			const px = t.axis === "w" ? target.getBoundingClientRect().width : target.getBoundingClientRect().height;
 			S.tracks[t.id] = px / hostSize(host, t.axis);
 			persist();
 		};
-		g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+		window.addEventListener("pointermove", move); // 挂 window 而不是挂线：拉长模式中线会跟着边界挪走，挂线上拖到中途会失联
+		window.addEventListener("pointerup", up);
+		window.addEventListener("pointercancel", up);
 		e.preventDefault();
 	}
 
@@ -244,8 +251,8 @@
 		".pw-gut-tlx:hover::after{width:4px;left:2px;background:#6c8cff}",
 		".bottomrow{position:relative}",
 		".main.tl-ext{display:grid;grid-template-columns:1fr 352px;grid-template-rows:minmax(0,1fr) 180px;position:relative}",
-		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;border-left:1px solid var(--line,#2a2a33)}",
-		".main.tl-ext .bottomrow{grid-column:1/3;width:auto}", // 拉长时右列=文案台整窗；标签库仍在其下方作子窗，不隐藏
+		".main.tl-ext .leftcol{grid-area:1/1;min-width:0}.main.tl-ext .rightcol{grid-area:1/2;min-height:0;width:auto;border-left:1px solid var(--line,#2a2a33)}", // width:auto：拉长模式右列交给网格轨道管，官方固定宽 352px 不放开就会和网格脱开（右缘空白缝）
+		".main.tl-ext .bottomrow{grid-column:1/3;width:auto;height:auto}", // 拉长时右列=文案台整窗；标签库仍在其下方作子窗，不隐藏
 	].join("");
 	document.head.appendChild(css);
 
