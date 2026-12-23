@@ -123,7 +123,8 @@ select,input[type=text],input[type=number]{
 
 /* ---------- 右列 文案台 ---------- */
 .script{flex:1; display:flex; flex-direction:column; min-width:0; background:var(--panel); min-height:0;}
-.script .tabs{display:flex; gap:2px; padding:6px 10px 0;}
+.script .tabs{display:flex; gap:2px; padding:6px 10px 0; overflow:hidden; position:relative;} /* P10：剪映式单行裁切，排尾 ≫ 收纳 */
+.script .tabs button{flex:none; white-space:nowrap} /* 列再窄也不把页签压扁：挤不下的走 ≫ 下拉 */
 .script .tabs button{ background:transparent; border:none; color:var(--dim); padding:6px 10px;
   font-size:12px; cursor:pointer; border-bottom:2px solid transparent; }
 .script .tabs button.on{color:var(--txt); border-bottom-color:var(--cyan);}
@@ -134,11 +135,11 @@ select,input[type=text],input[type=number]{
 /* ---------- 快捷标签库 ---------- */
 .taglib{height:200px; border-top:1px solid var(--line); background:var(--panel);
   display:flex; flex-direction:column; flex:none;}
-.tagcats{display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap;}
+.tagcats{display:flex; gap:6px; padding:8px 12px 0; flex-wrap:nowrap; overflow:hidden; position:relative;} /* P10：单行裁切（换行会让 ≫ 收纳失效——溢出永不发生） */
 .tagcats button{ background:#1c1c22; border:1px solid var(--line); color:var(--dim);
   border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; }
 .tagcats button.on{background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan);}
-.chips{padding:8px 12px; display:flex; flex-wrap:wrap; gap:6px; overflow:auto; align-content:flex-start;}
+.chips{padding:8px 12px; display:flex; flex-wrap:nowrap; gap:6px; overflow:hidden; position:relative;} /* P10：标签条剪映式单行裁切，排尾 ≫ 收纳点击展开 */
 .chip{ padding:3px 10px; border-radius:6px; font-size:12px; cursor:pointer;
   border:1px solid transparent; display:inline-flex; align-items:center; gap:6px; }
 .chip .x{opacity:.7; font-size:11px;}

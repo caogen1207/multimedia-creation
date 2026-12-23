@@ -327,7 +327,10 @@
   }
 
   /* ================= P10：标签行溢出「≫」收纳 ================= */
-  const ROWS = ['.filters', '.tagcats', '.script .tabs'];
+  /* 单行裁切行（CSS 已 nowrap+overflow hidden）：分类行 / 标签条 / 文案台页签行。
+     之前 .tagcats/.chips 是 flex-wrap 换行 —— 横向溢出永不发生，≫ 永远不挂载（lead 复核发现的失效根因）。
+     媒体架旧筛选行 .filters 已被批次4漏斗竖列取代，保留选择器仅作占位。 */
+  const ROWS = ['.filters', '.tagcats', '.chips', '.script .tabs'];
   let _fitTimer = null;
   function fitSoon(){ clearTimeout(_fitTimer); _fitTimer = setTimeout(fitRows, 90); }
   function fitRows(){

@@ -214,3 +214,10 @@
 - 文件：ui\tela-director\{index.html, css\base.css, css\timeline.css, js\media.js, js\timeline.js, js\clipkit.js, js\state.js, js\main.js, js\panewins.js}。
 - 生效方式：纯前端脚本，页面刷新即生效；未动后端。
 - 测试：tdcdp 24/24（一条断言按字幕行新基线适配：上拖撞 62% 占比上限属既有设计上限）· audit_four 74/74 · shrink_audit 30/30 · smoke 19/19（字幕面/添加字幕/漏斗三层/真波形 96 桶解码/折叠三行全绿）。
+
+## 2026-12-23 P10 hotfix：≫ 溢出收纳失效根修（lead 视觉复核发现）
+- 根因：.tagcats/.chips 原为 flex-wrap:wrap 换行——横向溢出永不发生，fitRows 的 scrollWidth-clientWidth>8 判定永假，≫ 收纳钮永远不挂载（批次3 的 grid auto-fill 只是让「换行掩盖」更显眼，机制冲突早已存在）；且标签条 .chips 行不在收纳监视列表里。
+- 修复（剪映式「标签条单行裁切 + 排尾 ≫ 收纳点击展开」）：.tagcats/.chips/.script .tabs 全部改 flex nowrap + overflow:hidden + position:relative，页签按钮 flex:none 不压扁；fitRows ROWS 加入 .chips（现为 分类行/标签条/页签行 三行盯防；.filters 已被媒体架漏斗竖列取代仅作占位）。溢出时 ≫ 出现、点开下拉列出被裁掉的标签、点条目横向滚到该项并触发点击。
+- 文件：ui\tela-director\css\base.css、js\clipkit.js。
+- 生效方式：纯前端，刷新即生效。
+- 测试：tdcdp 24/24 · audit_four 74/74 · shrink_audit 30/30 · smoke 20/20——≫ 断言升级为强断言：默认宽下三个收纳钮预挂载；收窄至 860×640 后标签条真实横向溢出 → ≫ display 出现、点击弹出下拉、收纳 2 个隐藏标签、scrollWidth>clientWidth 实测为真（未溢出的行 ≫ 正确保持隐藏）。
