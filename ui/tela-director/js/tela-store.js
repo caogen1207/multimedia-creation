@@ -402,6 +402,7 @@
 
   window.TelaStore = {
     ready, manifest, materialRoot, toAssets, mediaUrl, apiUrl, isHttp, DEFAULT_ROOT,
+    mediaBlobUrl, // 供 media.js 预览前先取鉴权 blob（避免 __media 直链 401 / src 被异步换掉导致 play() 被 abort）
     restoreIntoState, afterInit, applyStateToMemory, buildSnapshot, buildEnvelope, saveNow, markDirty, exportStateFile, importEnvelope,
     whenRestoreSettled: () => restoreSettledP, // 批次C 返修②：还原链落定信号——media.js 的 IDB 复活时序闸门
     STATE_LS_KEY: STATE_LS, PANEL_LS_KEY: PANEL_LS,

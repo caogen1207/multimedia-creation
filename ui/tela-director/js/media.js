@@ -597,43 +597,61 @@ async function restoreImported(){
 window.mediaDeleteAsset = (a) => { S.all = S.all.filter(x => x !== a); if(a.importedAt) impDel(a.id); if(window.TelaStore) TelaStore.markDirty(); }; // 批次C：移除导入项时连 IDB blob 一起删（白名单同步，防复活）
 setTimeout(() => { restoreImported().catch(() => { }); }, 600); // 晚于 init/快照还原(S.all 已就位)、又留出完整的 轮询+防抖 回写窗口——测试卫生友好
 
-function previewAsset(a){
-  const st = $('stage');
+let _previewSeq = 0; // 素材预览序号：切卡/清场后，在途的异步 blob 取回/起播一律作废
+async function previewAsset(a){
+  const st = $('stage'); if(!st) return;
   if(window.clearAssetPreview) window.clearAssetPreview();
+  const seq = ++_previewSeq;
   st.querySelectorAll('img,video,audio').forEach(n => n.remove());
   const ph = $('stagePh'), meta = $('stageMeta');
   if(ph) ph.style.display = 'none';
   if(meta){ meta.style.display = 'block'; meta.textContent = '素材预览 ' + (a.name || ''); }
+  if(a.kind === 'img'){
+    const im = document.createElement('img');
+    im.src = a.url;
+    st.appendChild(im);
+    return; // 图片不是播放预览态（不设 _assetPreview）
+  }
+  /* HTTP/DSH 插件模式：__media 需要鉴权且会被 tela-store 预览修补器异步换 blob；
+     先把源解析成 blob 再建元素并同步 play()，避免「play 抢在 src 被换走时 abort」被误判成浏览器限制而静音。
+     file:// 模式 mediaBlobUrl 原样返回；点击后的用户激活（sticky activation）仍覆盖这段异步。 */
+  let src = a.url;
+  try {
+    const mb = window.TelaStore && window.TelaStore.mediaBlobUrl;
+    if(mb && /__media\//.test(String(src))) src = await mb(src);
+  } catch { /* 取不到 blob 就退回原地址，交给原修补器兜底 */ }
+  if(seq !== _previewSeq || !st.isConnected) return; // 已被切卡/清场作废
   if(a.kind === 'vid'){
     const v = document.createElement('video');
     // 需求①：去掉视频自带控件（播放/时间/静音/全屏/更多），统一由播放器底栏控制；自动有声播放
-    v.src = a.url; v.muted = false; v.controls = false; v.playsInline = true; v.preload = 'auto';
+    v.src = src; v.muted = false; v.controls = false; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
     st.appendChild(v);
     const P = { active: true, el: v, a, playing: true };
     window._assetPreview = P;
     const b = $('btnPlay');
     if(b){ b.innerHTML = '&#10074;&#10074;'; b.title = '暂停素材预览'; }
+    const onReject = err => {
+      if(window._assetPreview !== P) return;
+      const nm = (err && err.name) || '';
+      if(nm === 'NotAllowedError'){
+        // 真的被自动播放策略拦（旧嵌入/无 allow）：静音兜底并明确指引点播放键即可开声
+        v.muted = true;
+        const p2 = v.play();
+        if(p2 && p2.catch) p2.catch(() => { P.playing = false; if(b) b.innerHTML = '&#9654;'; toast('浏览器阻止了自动播放，请点中间播放键'); });
+        toast('浏览器拦了自动有声播放：已静音播放，点中间播放键即可开声音');
+      } else {
+        // 源切换/加载中断类错误：不要静音，等可播后再试一次（保留发声）
+        const retry = () => { if(window._assetPreview !== P || !v.paused) return; const p = v.play(); if(p && p.catch) p.catch(() => {}); };
+        if(v.readyState >= 2) retry(); else v.addEventListener('canplay', retry, { once: true });
+      }
+    };
     const pr = v.play();
-    if(pr && pr.catch) pr.catch(() => {
-      v.muted = true;
-      const p2 = v.play();
-      if(p2 && p2.catch) p2.catch(() => {
-        P.playing = false;
-        if(b) b.innerHTML = '&#9654;';
-        toast('浏览器阻止了自动播放，请点中间播放键');
-      });
-      toast('自动播放被浏览器限制：已静音播放（点中间播放键可重试有声）');
-    });
+    if(pr && pr.catch) pr.catch(onReject);
     v.addEventListener('ended', () => { if(window._assetPreview === P && window.clearAssetPreview) window.clearAssetPreview(); });
-  } else if(a.kind === 'img'){
-    const im = document.createElement('img');
-    im.src = a.url;
-    st.appendChild(im);
-    if(window.clearAssetPreview) window.clearAssetPreview(); // 图片/音频不是视频预览态，恢复时间轴 ▶
   } else {
     const au = document.createElement('audio');
     // 点素材库音频卡 → 播放区自动有声播放（与视频预览同款 _assetPreview + 底栏播放键；不显原生 controls）
-    au.src = a.url; au.controls = false; au.preload = 'auto'; au.muted = false;
+    au.src = src; au.controls = false; au.preload = 'auto'; au.muted = false;
     au.style.maxWidth = '86%'; au.style.display = 'none';
     st.appendChild(au);
     const P = { active: true, el: au, a, kind: 'aud', playing: true };
@@ -641,10 +659,17 @@ function previewAsset(a){
     const b = $('btnPlay');
     if(b){ b.innerHTML = '&#10074;&#10074;'; b.title = '暂停音频预览'; }
     const pr = au.play();
-    if(pr && pr.catch) pr.catch(() => {
-      P.playing = false;
-      if(b) b.innerHTML = '&#9654;';
-      toast('浏览器阻止了自动播放，请点中间播放键');
+    if(pr && pr.catch) pr.catch(err => {
+      if(window._assetPreview !== P) return;
+      const nm = (err && err.name) || '';
+      if(nm === 'NotAllowedError'){
+        P.playing = false; if(b) b.innerHTML = '&#9654;';
+        toast('浏览器阻止了自动播放，请点中间播放键');
+      } else {
+        // 源切换/中断：保留原状等可播后再试，不显示「浏览器限制」误导
+        const retry = () => { if(window._assetPreview !== P || !au.paused) return; const p = au.play(); if(p && p.catch) p.catch(() => {}); };
+        if(au.readyState >= 2) retry(); else au.addEventListener('canplay', retry, { once: true });
+      }
     });
     au.addEventListener('ended', () => { if(window._assetPreview === P && window.clearAssetPreview) window.clearAssetPreview(); });
   }
@@ -652,6 +677,7 @@ function previewAsset(a){
 window.previewAsset = previewAsset;
 /* 需求①：清掉素材预览态并恢复中间播放键为时间轴 ▶；点时间轴素材/拖播放头/时间轴操作时调用 */
 window.clearAssetPreview = function(){
+  _previewSeq++; // 在途的异步预览（等 blob/起播）一律作废
   const P = window._assetPreview;
   if(P && P.el){ try{ P.el.pause(); }catch{} }
   window._assetPreview = null;
