@@ -403,4 +403,85 @@
     STATE_LS_KEY: STATE_LS, PANEL_LS_KEY: PANEL_LS,
     info: () => ({ restoredFrom, lastSavedAt, initialized, mode: isHttp() ? 'http' : 'file' }),
   };
+
+  /* ================= 预览显示修复（DSH 插件内鉴权碎图） =================
+   * 现象：浏览器直接 file:// 打开导演台时图片/素材预览正常；在 DSH 插件 iframe 内碎图。
+   * 根因（见 ui/panels/common.js:1193）：DSH 接口需要鉴权，<img>/<video> 的 src 子资源
+   * 请求带不了鉴权头 → __media 返回 401 → 碎图；同源 fetch 可带鉴权，故走 fetch→Blob→blob: URL。
+   * 环境自动判断：file://（浏览器打开）= 原 fileUrlFor 直链零改动；http(s)（DSH 插件打开）= 启用本修补器。
+   * 只替换指向 __media/ 的预览加载，不改任何数据层的 url 字符串/快照/持久化，失败回退原地址，绝不删功能。
+   */
+  const blobUrlCache = new Map();
+  function mediaBlobUrl(url) {
+    if (!isHttp() || typeof url !== 'string' || !url.includes('__media/')) return Promise.resolve(url);
+    if (url.startsWith('blob:') || url.startsWith('data:')) return Promise.resolve(url);
+    if (!blobUrlCache.has(url)) {
+      const p = fetch(url, { credentials: 'same-origin' })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        .then(b => URL.createObjectURL(b))
+        .catch(() => url); // 失败保留原地址，不删预览入口
+      blobUrlCache.set(url, p);
+    }
+    return blobUrlCache.get(url);
+  }
+  function patchPreviewEl(el) {
+    if (!el || (el.tagName !== 'IMG' && el.tagName !== 'VIDEO' && el.tagName !== 'AUDIO')) return;
+    const attr = el.hasAttribute('data-src') ? 'data-src' : (el.hasAttribute('src') ? 'src' : null);
+    if (!attr) return;
+    const raw = el.getAttribute(attr);
+    if (!raw || raw.startsWith('blob:') || raw.startsWith('data:') || !raw.includes('__media/')) return;
+    // 同一元素 data-src → src 会先后出现同一个原地址（media.js 先读 data-src 再赋 src），
+    // 防重入必须按「属性名|原地址」判定，不能只按原地址（否则 src 那步被上一次 data-src 的标记挡掉 → 视频仍走 401 直链碎掉）
+    const stamp = attr + '|' + raw;
+    if (el.dataset.mPreviewPatched === stamp) return;
+    el.dataset.mPreviewPatched = stamp;
+    if (attr === 'src') el.removeAttribute('src'); // 先撤掉会 401 直链，避免碎图闪烁
+    mediaBlobUrl(raw).then(blobUrl => {
+      if (!el.isConnected) return;
+      if (blobUrl === raw) { // fetch 失败：回退原地址，不删预览
+        if (attr === 'src' && el.getAttribute('src') !== raw) el.setAttribute('src', raw);
+        return;
+      }
+      const setSrc = () => {
+        if (el.getAttribute('src') === blobUrl) return;
+        el.setAttribute('src', blobUrl);
+        if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') {
+          try { el.load(); } catch { }
+          // 监视器素材预览/卡片悬停试播：原先因 401 失败而没播起来的，blob 就位后补一次自动播放
+          if (el.tagName === 'VIDEO' && el.preload === 'auto' && typeof el.play === 'function') {
+            try { const pr = el.play(); if (pr && pr.catch) pr.catch(() => { }); } catch { }
+          }
+        }
+      };
+      if (attr === 'data-src') {
+        if (el.hasAttribute('data-src')) el.setAttribute('data-src', blobUrl); // 改 data-src：media.js 之后再读即 blob，免二次请求
+        // media.js 可能已抢先读走原地址写进 src 并移除了 data-src：把 src 也换成 blob
+        if (el.getAttribute('src') === raw) setSrc();
+        return;
+      }
+      setSrc();
+    });
+  }
+  function patchPreviewTree(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('img,video,audio').forEach(patchPreviewEl);
+  }
+  if (isHttp()) {
+    const install = () => {
+      patchPreviewTree(document);
+      let scheduled = false;
+      const queue = () => { if (scheduled) return; scheduled = true; setTimeout(() => { scheduled = false; patchPreviewTree(document); }, 0); };
+      const mo = new MutationObserver(muts => {
+        for (const m of muts) {
+          if (m.type === 'attributes') patchPreviewEl(m.target);
+          else if (m.addedNodes) m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches && n.matches('img,video,audio')) patchPreviewEl(n); patchPreviewTree(n); } });
+        }
+        queue();
+      });
+      mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-src'] });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+    else install();
+  }
+  window.TelaStore.mediaBlobUrl = mediaBlobUrl;
 })();
