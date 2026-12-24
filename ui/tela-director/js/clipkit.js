@@ -168,7 +168,8 @@
       out += row('python', '<input type="text" data-act="gpython" value="' + esc(m.pythonPath || '') + '"><button type="button" class="btn" data-act="browse-python">浏览…</button>');
       out += row('VAE', '<input type="text" data-act="gvae" value="' + esc(m.vaePath || '') + '"><button type="button" class="btn" data-act="browse-vae">浏览…</button>');
       out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>Lora（多行）</label><div id="lobeList"></div>'
-        + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 Lora</button></div>'
+        + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 Lora</button>'
+        + '<div class="pf-note lobe-note">每行 Lora = 路径框 · 「…」浏览 · 强度(0~2) · 启用开关 · ✕删除，按片段存进 genParams.lobes（改名/切段/重开页都在）；真正加载 Lora 出片需模型后端读取这些参数。</div></div>'
         + '<div class="pf-note">每行 Lora = 路径 + 强度 + 开关，真实存片段 genParams.lobes[]，随快照保存。</div>';
     } else if(videoTab === 'ai'){
       out += '<div class="ai-dir-wrap">'
@@ -250,8 +251,12 @@
       out += '</div>';
       out += '<div class="pf-hd" data-group="色轮"><span>色轮（阴影 / 中间调 / 高光）</span><span class="ck-arw">▸</span></div><div class="pf-body">';
       [['shadows','阴影'],['mids','中间调'],['highlights','高光']].forEach(([k, lb]) => {
-        out += row(lb, '<input type="color" data-wheel="' + k + '" value="' + (ad.wheels && ad.wheels[k] ? ad.wheels[k] : '#808080') + '">'
-          + '<button type="button" class="rst" data-wheel-reset="' + k + '" title="复位">↺</button>');
+        /* G4 返修：色轮三色此前只有 data-wheel 属性、没有 data-act 也没有 wheel 类名（自动化按 [data-act]/[class*=wheel] 扫 = 0 命中，
+           看起来像"不存在"）；同时补当前色值读数，用户能肉眼确认写回。 */
+        const wv = (ad.wheels && ad.wheels[k]) ? ad.wheels[k] : '#808080';
+        out += row(lb, '<input type="color" class="wheel-inp wheel-' + k + '" data-act="wheel-' + k + '" data-wheel="' + k + '" value="' + wv + '" title="' + lb + '色（灰 #808080 = 不动）">'
+          + '<span class="val-txt wheel-val" data-act="wheel-val-' + k + '">' + wv + '</span>'
+          + '<button type="button" class="rst wheel-reset" data-act="wheel-reset-' + k + '" data-wheel-reset="' + k + '" title="复位这色轮">↺</button>');
       });
       out += '</div>';
       out += '<div class="pf-hd" data-group="蒙版"><span>蒙版</span><span class="ck-arw">▸</span></div><div class="pf-body">';
@@ -262,7 +267,7 @@
       TONES.forEach((t, i) => { out += '<i data-tone="' + i + '" style="background:' + t + '" title="色点 ' + (i + 1) + '"></i>'; });
       out += '<input type="color" data-act="clipcolor" title="自定义色" value="#4ec9b0"></div>';
       out += '<div class="pf-row"><label>已选色</label><span class="val-txt" data-act="tone-label">' + (c.tone != null ? String(c.tone) : '无') + '</span><button type="button" class="rst" data-reset="tone" title="去掉配色">↺</button></div>';
-      out += '<div class="pf-note">调色/HSL/曲线/色轮/蒙版按片段存 genParams.adjust，缩略图与监视器预览用 CSS/Canvas 实时生效；影视级调色渲染需后端。</div>';
+      out += '<div class="pf-note">调色/HSL/曲线/色轮/蒙版按片段存 genParams.adjust，缩略图与监视器预览用 CSS/Canvas 实时生效——其中色轮三色是"整体色调近似"（三色相对中性灰 #808080 的偏差合成 sepia+hue-rotate），真正的阴影/中间调/高光分频段影视级调色需后端渲染。</div>';
     }
     out += '</div>';
     return out;
@@ -482,12 +487,14 @@
       };
     });
     pf.querySelectorAll('[data-wheel]').forEach(inp => {
-      inp.oninput = () => {
+      const commit = () => { // G4：oninput 与 onchange 同绑（只发 change 的自动化/键盘改值也必须落数据），并把色值读数同步到行内
         const c = selectedClip(); if(!c) return;
         const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; g.adjust.wheels = g.adjust.wheels || {};
         g.adjust.wheels[inp.dataset.wheel] = inp.value;
+        const sv = pf.querySelector('[data-act="wheel-val-' + inp.dataset.wheel + '"]'); if(sv) sv.textContent = inp.value;
         if(window.applyClipVisual) window.applyClipVisual(c);
       };
+      inp.oninput = commit; inp.onchange = commit;
     });
     pf.querySelectorAll('[data-wheel-reset]').forEach(b => {
       b.onclick = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; g.adjust.wheels = g.adjust.wheels || {}; g.adjust.wheels[b.dataset.wheelReset] = '#808080'; renderFace(); if(window.applyClipVisual) window.applyClipVisual(c); };
@@ -555,16 +562,19 @@
       (g && g.lobes ? g.lobes : []).forEach((lobe, i) => {
         const r = document.createElement('div');
         r.className = 'pf-row lobe-row';
-        r.innerHTML = '<input type="text" data-lobe="' + i + '" value="' + esc(lobe.path || '') + '" placeholder="lora 路径" style="flex:1;min-width:0">'
-          + '<button type="button" class="btn" data-lobe-browse="' + i + '">…</button>'
-          + '<input type="number" data-lobe-str="' + i + '" min="0" max="2" step="0.05" value="' + (lobe.strength != null ? lobe.strength : 1) + '" style="width:56px" title="强度">'
-          + '<input type="checkbox" data-lobe-on="' + i + '"' + (lobe.on !== false ? ' checked' : '') + ' title="启用">'
-          + '<button type="button" class="rst" data-lobe-del="' + i + '" title="删除这行 Lora">✕</button>';
+        /* G4 返修：Lora 行控件此前只有 data-lobe-* 属性（按 [data-act] 扫 = 0 命中）；现补 data-act 别名 + 类名 + 行序标签，
+           并把 oninput/onchange 同绑（只发 change 也要落数据），一行内五件套：路径框 · 浏览… · 强度 · 启用开关 · 删除 */
+        r.innerHTML = '<span class="lobe-tag" title="第 ' + (i + 1) + ' 行 Lora">L' + (i + 1) + '</span>'
+          + '<input type="text" class="lobe-path" data-act="lobe-path-' + i + '" data-lobe="' + i + '" value="' + esc(lobe.path || '') + '" placeholder="lora 路径（.safetensors）" style="flex:1 1 96px;min-width:96px">'
+          + '<button type="button" class="btn lobe-browse" data-act="lobe-browse-' + i + '" data-lobe-browse="' + i + '" title="浏览…选 Lora 文件">…</button>'
+          + '<input type="number" class="lobe-str" data-act="lobe-strength-' + i + '" data-lobe-str="' + i + '" min="0" max="2" step="0.05" value="' + (lobe.strength != null ? lobe.strength : 1) + '" style="width:56px" title="强度 0~2">'
+          + '<input type="checkbox" class="lobe-on" data-act="lobe-on-' + i + '" data-lobe-on="' + i + '"' + (lobe.on !== false ? ' checked' : '') + ' title="启用这行 Lora">'
+          + '<button type="button" class="rst lobe-del" data-act="lobe-del-' + i + '" data-lobe-del="' + i + '" title="删除这行 Lora">✕</button>';
         ll.appendChild(r);
       });
-      ll.querySelectorAll('[data-lobe]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobe].path = inp.value.trim(); }; });
+      ll.querySelectorAll('[data-lobe]').forEach(inp => { const commit = () => { g.lobes[+inp.dataset.lobe].path = inp.value.trim(); }; inp.oninput = commit; inp.onchange = commit; });
       ll.querySelectorAll('[data-lobe-browse]').forEach(b => { b.onclick = () => browseFsPath('lora', p => { g.lobes[+b.dataset.lobeBrowse].path = p; renderFace(); }); });
-      ll.querySelectorAll('[data-lobe-str]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobeStr].strength = Math.max(0, Math.min(2, parseFloat(inp.value) || 1)); }; });
+      ll.querySelectorAll('[data-lobe-str]').forEach(inp => { const commit = () => { g.lobes[+inp.dataset.lobeStr].strength = Math.max(0, Math.min(2, parseFloat(inp.value) || 1)); }; inp.oninput = commit; inp.onchange = commit; });
       ll.querySelectorAll('[data-lobe-on]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobeOn].on = inp.checked; }; });
       ll.querySelectorAll('[data-lobe-del]').forEach(b => { b.onclick = () => { g.lobes.splice(+b.dataset.lobeDel, 1); renderFace(); }; });
     }

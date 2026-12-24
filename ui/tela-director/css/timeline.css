@@ -317,8 +317,14 @@
 .pf-tab:hover{ color:var(--txt); background:#16161c; }
 .pf-tab.on{ color:var(--cyan); background:rgba(34,211,238,.10); box-shadow:inset 0 -2px 0 var(--cyan); }
 .pf-tabbody{ padding:2px 0 6px; }
-.lobe-row{ gap:4px; border-top:1px dashed #23232a; }
+.lobe-row{ gap:4px; border-top:1px dashed #23232a; flex-wrap:wrap; } /* G4：一行五件套（路径框·…浏览·强度·启用·✕删除）横向排，窄面板整行换行不挤散 */
 .lobe-row input[type=checkbox]{ flex:none; }
+.lobe-tag{ flex:none; min-width:14px; color:var(--dim); font-size:10px; }
+.lobe-note{ padding:4px 11px 0; }
+/* G4：色轮三色（阴影/中间调/高光）此前是裸 input[type=color]，肉眼看不出是色轮、也没有色值读数；现给明确可视样式 */
+.wheel-inp{ width:46px; height:24px; padding:0; border:1px solid #2c2c36; border-radius:5px; background:transparent; cursor:pointer; flex:none; }
+.wheel-val{ min-width:60px; font-family:ui-monospace,Consolas,monospace; font-size:10px; color:var(--dim); }
+.wheel-reset{ flex:none; }
 .fs-pop button{ border:none; background:transparent; color:var(--txt); font-size:11px; padding:5px 8px; border-radius:5px; cursor:pointer; }
 .fs-pop button:hover{ background:#16161c; color:var(--cyan); }
 /* W2b：转场标记 / 过渡预设 / 参数滑杆数值 / 手风琴组间距 */
