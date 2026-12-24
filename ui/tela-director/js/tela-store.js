@@ -109,6 +109,7 @@
     S.clips.length = 0; (st.clips || []).forEach((c) => S.clips.push(clipIn(c)));
     S.clips2.length = 0; (st.clips2 || []).forEach((c) => S.clips2.push(clipIn(c)));
     S.auds.length = 0; (st.auds || []).forEach((a) => { const o = Object.assign({}, a); o.url = detok(a.url); S.auds.push(o); });
+    try { if(window.TLEnsureAudLanes) window.TLEnsureAudLanes(); } catch { } // 多音频轨：先登记动态轨 key，再还原 trackState
     S.subs.length = 0; (st.subs || []).forEach((s) => S.subs.push(Object.assign({}, s)));
     S.marks = (st.marks || []).map((m) => Object.assign({}, m));
     S.refs.length = 0; (st.refs || []).forEach((r) => { const o = Object.assign({}, r); o.url = detok(r.url); S.refs.push(o); });

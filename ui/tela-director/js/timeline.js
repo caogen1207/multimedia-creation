@@ -277,6 +277,7 @@ window.packMain = packMain;
 /* ---------- 总布局 ---------- */
 function layout(){
   packMain(); // T1④：每次重排前先收拢主轨（幂等）
+  ensureAudLaneDom(); // 多音频轨：按 S.auds 的 lane 补齐/移除额外的音频轨行与轨头
   // U1：首次见到真实视频/音频时记下素材原始可用长度（裁剪上限）；已裁过的不覆盖
   S.clips.concat(S.clips2).forEach(c => { if(c && c.srcDur == null && c.gen && isClipVideoMedia(c)) c.srcDur = c.dur; });
   S.auds.forEach(a => { if(a && a.srcDur == null && a.url) a.srcDur = a.dur; });
@@ -291,6 +292,7 @@ function layout(){
   positionPlayhead();
   updateInfo();
   if(window.PaneWins && typeof window.PaneWins.syncTracks === 'function') window.PaneWins.syncTracks(); // T1①：空轨隐藏/出现、轨头同步（未手动设高时只切显隐，不重算高度）
+  syncExtraAudVisibility(); // 音频轨被折叠/隐藏时，新增音频轨一起收
   if(typeof schedulePreview === 'function') schedulePreview(); // T3：片段增删/移动/总长变化后当前帧预览也跟着刷新
 }
 
@@ -504,24 +506,128 @@ function waveAudVolTip(a, x, y){
   tip.style.top = Math.max(0, y - 26) + 'px';
   tip.hidden = false;
 }
+/* ================= 轨道不叠加 + 多音频轨 + 拖拽落点预览 =================
+   规则：同一轨内任意两段素材不得重叠（可紧邻）。主轨由 packMain 强制连续；
+   v2 / 音频轨 / 新增音频轨 在移动、拖入、裁剪时用 resolveNoOverlap 顺延避让。
+   多音频轨：音频段带 lane（0=原音频轨，1..=新增音频轨），轨头/画布动态生成。 */
+function ensureTlAudStyle(){
+  if(document.getElementById('tl-aud-multi-style')) return;
+  const st = document.createElement('style'); st.id = 'tl-aud-multi-style';
+  st.textContent = [
+    '.tl-scroll{overflow-y:auto !important}',
+    '.tk-col{overflow-y:auto !important; scrollbar-width:none}',
+    '.tk-col::-webkit-scrollbar{width:0;height:0}',
+    '.tl-atrack.aud-extra{height:var(--atrackH,48px)}',
+    '.tl-atrack.aud-extra canvas{position:absolute;left:0;top:0;display:block}',
+    '.tl-drop-ghost{position:absolute;z-index:24;pointer-events:none;box-sizing:border-box;border:1.5px dashed var(--cyan,#22d3ee);border-radius:6px;background:rgba(34,211,238,.14);color:#bdf3ff;font-size:10px;display:flex;align-items:center;padding:0 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+    '.tl-drop-ghost.aud{border-color:#34d399;background:rgba(52,211,153,.14);color:#bbf7d0}',
+    '.tl-drop-ghost.newlane{border-style:double;border-color:#34d399;background:rgba(52,211,153,.10)}',
+    '.tk-row.aud-extra-row .tk-lane-name{font-size:9px;color:#7dd3fc;flex:none;margin-left:1px;line-height:1;white-space:nowrap}'
+  ].join('\n');
+  document.head.appendChild(st);
+}
+function audLaneOf(a){ return Math.max(0, Math.round(Number(a && a.lane) || 0)); }
+function audKeyOf(lane){ return lane === 0 ? 'aud' : 'aud' + (lane + 1); }
+function audLaneMax(){ let m = 0; (S.auds || []).forEach(a => { const l = audLaneOf(a); if(l > m) m = l; }); return m; }
+function ensureAudLaneMeta(){
+  const max = audLaneMax();
+  for(let l = 1; l <= max; l++){
+    const k = audKeyOf(l);
+    if(!S.trackState[k]) S.trackState[k] = { locked: false, hidden: false, muted: false };
+    if(!TK_LABELS[k]) TK_LABELS[k] = '音频轨 ' + (l + 1);
+    if(!TK_EL[k]) TK_EL[k] = 'aTrack' + (l + 1);
+    if(TK_KEYS.indexOf(k) < 0) TK_KEYS.push(k);
+    if(typeof TK_ROW_IDS !== 'undefined' && !TK_ROW_IDS[k]) TK_ROW_IDS[k] = 'tkRowAud' + (l + 1);
+  }
+}
+function audLaneEl(lane){ return lane === 0 ? $('aTrack') : $('aTrack' + (lane + 1)); }
+/* 同轨不叠加：把 item 放在 start，与同轨其它项重叠则把撞上的（及后续）整体顺延 */
+function resolveNoOverlap(others, item){
+  const start = Math.max(0, Math.round((Number(item.start) || 0) * 1000) / 1000);
+  item.start = start;
+  let cur = start + Math.max(0.01, Number(item.dur) || 0);
+  const list = (others || []).filter(o => o && o !== item && (Number(o.dur) || 0) > 0).sort((a, b) => a.start - b.start);
+  for(const o of list){
+    if(o.start + o.dur <= start + 1e-6) continue;
+    if(o.start < cur - 1e-6){ o.start = Math.round(cur * 1000) / 1000; }
+    cur = Math.max(cur, o.start + o.dur);
+  }
+}
+window.resolveNoOverlap = resolveNoOverlap;
+window.TLEnsureAudLanes = ensureAudLaneMeta;
+
+function ensureAudLaneDom(){
+  ensureTlAudStyle(); ensureAudLaneMeta();
+  const cv = $('tlCanvas'); if(!cv) return;
+  const max = audLaneMax();
+  cv.querySelectorAll('.tl-atrack.aud-extra').forEach(el => { if((Number(el.dataset.lane) || 0) > max) el.remove(); });
+  document.querySelectorAll('.tk-row.aud-extra-row').forEach(el => { if((Number(el.dataset.lane) || 0) > max) el.remove(); });
+  let anchor = $('aTrack'), hAnchor = $('tkRowAud');
+  if(!anchor || !hAnchor) return;
+  for(let l = 1; l <= max; l++){
+    let el = $('aTrack' + (l + 1));
+    if(!el){
+      el = document.createElement('div'); el.className = 'tl-atrack aud-extra'; el.id = 'aTrack' + (l + 1); el.dataset.lane = String(l);
+      el.title = '音频轨 ' + (l + 1) + '（可锁定/隐藏/静音/独奏）';
+      el.innerHTML = '<canvas class="wave-extra"></canvas>';
+      anchor.insertAdjacentElement('afterend', el);
+      if(typeof wireAudioLane === 'function') wireAudioLane(el, l);
+    }
+    anchor = el;
+    let h = $('tkRowAud' + (l + 1));
+    if(!h){
+      h = document.createElement('div'); h.className = 'tk-row aud-extra-row'; h.id = 'tkRowAud' + (l + 1);
+      h.dataset.tk = audKeyOf(l); h.dataset.lane = String(l); h.title = '音频轨 ' + (l + 1);
+      h.innerHTML = '<button type="button" class="tk-btn" data-tkact="locked" title="锁定音频轨 ' + (l + 1) + '">&#128274;</button>'
+        + '<button type="button" class="tk-btn" data-tkact="hidden" title="隐藏音频轨 ' + (l + 1) + '">&#128065;</button>'
+        + '<button type="button" class="tk-btn" data-tkact="muted" title="静音音频轨 ' + (l + 1) + '">&#128266;</button>'
+        + '<button type="button" class="tk-btn tk-solo" data-tkact="solo" title="独奏音频轨 ' + (l + 1) + '">S</button>'
+        + '<span class="tk-lane-name">音' + (l + 1) + '</span>';
+      hAnchor.insertAdjacentElement('afterend', h);
+    }
+    hAnchor = h;
+  }
+  syncExtraAudVisibility();
+}
+function syncExtraAudVisibility(){
+  const base = $('aTrack'); const baseHidden = !base || base.style.display === 'none';
+  document.querySelectorAll('.tl-atrack.aud-extra').forEach(el => {
+    const l = Number(el.dataset.lane) || 0;
+    const h = $('tkRowAud' + (l + 1));
+    el.style.display = baseHidden ? 'none' : '';
+    if(h) h.style.display = baseHidden ? 'none' : '';
+  });
+}
+
 function drawWave(){
-  const cv = $('waveCv');
+  ensureAudLaneDom();
   const AH = Math.max(24, parseInt((getComputedStyle(document.documentElement).getPropertyValue('--atrackH') || '48'), 10) || 48); // P12：波形高度跟随 tlFit 分配的轨高（行高恒定，多出的内容走横向滚动）
+  const max = Math.max(0, audLaneMax());
+  for(let lane = 0; lane <= max; lane++){
+    const host = audLaneEl(lane); if(!host) continue;
+    const cv = lane === 0 ? $('waveCv') : host.querySelector('canvas'); if(!cv) continue;
+    drawWaveLane(lane, host, cv, AH);
+  }
+}
+function drawWaveLane(lane, host, cv, AH){
+  const items = (S.auds || []).filter(a => audLaneOf(a) === lane);
+  const key = audKeyOf(lane);
   const w = Math.max(S.total * S.zoom, 10);
   cv.width = w; cv.height = AH;
   const g = cv.getContext('2d');
   g.clearRect(0, 0, w, AH);
-  /* D1：音频轨隐藏 = 不画波形（数据仍在 S.auds）；静音 = 灰波形（可听状态记录在 S.trackState.aud.muted） */
-  cv.dataset.hidden = tkHidden('aud') ? '1' : '';
-  cv.dataset.muted = tkMuted('aud') ? '1' : '';
-  if(tkHidden('aud')) return;
-  const muted = tkMuted('aud');
+  cv.dataset.lane = String(lane);
+  /* D1：音频轨隐藏 = 不画波形（数据仍在 S.auds）；静音 = 灰波形（可听状态记录在 S.trackState[...].muted） */
+  cv.dataset.hidden = tkHidden(key) ? '1' : '';
+  cv.dataset.muted = tkMuted(key) ? '1' : '';
+  if(tkHidden(key)) return;
+  const muted = tkMuted(key);
   const mid = AH / 2, half = AH * 0.42;
 
   /* 需求6：音频音量线（剪映式：居中=100%，向上最高 200%，向下 0%；悬停/拖动高亮蓝） */
   const volHot = _audVolHover || (_audVolDrag && _audVolDrag.a && _audVolDrag.a.id);
   // 每段音频画波形（P15：真素材走真峰值重绘，演示段保持合成伪波形）
-  S.auds.forEach(a => {
+  items.forEach(a => {
     const rnd = mulberry32(a.seedn);
     const x0 = a.start * S.zoom, x1 = (a.start + a.dur) * S.zoom;
     g.fillStyle = muted ? 'rgba(148,163,184,.30)' : 'rgba(52,211,153,.85)';
@@ -563,7 +669,7 @@ function drawWave(){
   });
 
   // 无音频区域画虚线框
-  const sorted = [...S.auds].sort((a, b) => a.start - b.start);
+  const sorted = [...items].sort((a, b) => a.start - b.start);
   const gaps = [];
   let cur = 0;
   sorted.forEach(a => {
@@ -582,11 +688,16 @@ function drawWave(){
 
 /* ---------- U1：音频轨素材自由拖动 + 前后边框裁剪（canvas 命中：边框 8px 热区） ---------- */
 function attachAudioInteractions(){
-  const at = $('aTrack'); if(!at || at._uWired) return; at._uWired = true;
+  wireAudioLane($('aTrack'), 0);
+}
+function wireAudioLane(at, lane){
+  if(!at || at._uWired) return; at._uWired = true;
+  const AK = audKeyOf(lane);
+  const laneAuds = () => (S.auds || []).filter(a => audLaneOf(a) === lane);
   const hit = clientX => {
     const rect = $('tlCanvas').getBoundingClientRect();
     const t = (clientX - rect.left) / S.zoom;
-    return { t, rect, a: S.auds.find(x => t >= x.start - 1e-6 && t <= x.start + x.dur + 1e-6) || null };
+    return { t, rect, a: laneAuds().find(x => t >= x.start - 1e-6 && t <= x.start + x.dur + 1e-6) || null };
   };
   const volHotAt = e => {
     const r = at.getBoundingClientRect(), h = hit(e.clientX);
@@ -610,14 +721,14 @@ function attachAudioInteractions(){
   });
   at.addEventListener('pointerleave', () => { if(_audVolHover){ _audVolHover = null; drawWave(); } });
   at.addEventListener('pointerdown', e => {
-    if(e.button !== 0 || tkHidden('aud') || !S.auds.length) return;
+    if(e.button !== 0 || tkHidden(AK) || !laneAuds().length) return;
     const h = hit(e.clientX); if(!h.a) return;
     const a = h.a;
     if(TL_MODE === 'split'){ e.preventDefault(); e.stopImmediatePropagation(); splitAudioAtTime(a, h.t); return; }
     if(TL_MODE === 'left_all'){ e.preventDefault(); e.stopImmediatePropagation(); selectBySide('left'); return; }
     if(TL_MODE === 'right_all'){ e.preventDefault(); e.stopImmediatePropagation(); selectBySide('right'); return; }
     /* 需求6：音量线热区优先于块拖动/选中；左右 8px 边缘留给裁剪 */
-    const vh = !tkLocked('aud') ? volHotAt(e) : null;
+    const vh = !tkLocked(AK) ? volHotAt(e) : null;
     if(vh){
       e.preventDefault(); e.stopImmediatePropagation();
       if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(vh.a.id);
@@ -654,7 +765,7 @@ function attachAudioInteractions(){
       return;
     }
     e.preventDefault(); e.stopImmediatePropagation();
-    if(tkLocked('aud')){ toast(tkLockName('aud')); return; }
+    if(tkLocked(AK)){ toast(tkLockName(AK)); return; }
     if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
     const dl = Math.abs(e.clientX - (h.rect.left + a.start * S.zoom)), drr = Math.abs(e.clientX - (h.rect.left + (a.start + a.dur) * S.zoom));
     const mode = dl <= 8 ? 'head' : drr <= 8 ? 'tail' : 'move';
@@ -662,22 +773,28 @@ function attachAudioInteractions(){
     const minD = 2 / FPS, srcDur = Math.max(Number(a.srcDur) || (oD + oI), 0.001);
     let moved = false;
     at._uDragging = true; at.style.cursor = mode === 'move' ? 'grabbing' : 'ew-resize';
+    const others = laneAuds().filter(x => x !== a);
+    const nextItem = () => others.filter(x => x.start >= oS + oD - 1e-6).sort((p, q) => p.start - q.start)[0];
+    const prevEnd = () => others.filter(x => x.start + x.dur <= oS + 1e-6).reduce((m, x) => Math.max(m, x.start + x.dur), 0);
     const onMove = ev => {
       const ds = (ev.clientX - sx) / S.zoom; if(Math.abs(ds) > 0.008) moved = true; if(!moved) return;
       if(mode === 'move'){
         let ns = Math.max(0, oS + ds);
         if(window.TLPrefs && TLPrefs.autoSnap !== false){ const sn = computeSnapStart(a, ns); if(sn){ ns = sn.start; showTlSnapLine(sn.line); } else hideTlSnapLine(); } else hideTlSnapLine();
         a.start = Math.round(ns * 1000) / 1000;
+        showTlGhostAt(at, a.start, a.dur, '音频「' + (a.name || '音频') + '」', 'aud');
       } else if(mode === 'tail'){
         hideTlSnapLine();
         const maxRemain = Math.max(minD, srcDur - oI);
+        const next = nextItem();
+        const maxAllow = next ? Math.max(minD, next.start - oS) : maxRemain; // 同轨不叠加：尾部不能压到下一段
         let nd = Math.round((oD + ds) * FPS) / FPS;
-        a.dur = Math.round(Math.max(minD, Math.min(maxRemain, nd)) * 1000) / 1000;
+        a.dur = Math.round(Math.max(minD, Math.min(maxRemain, maxAllow, nd)) * 1000) / 1000;
       } else { // head：start 随拖动走、右端固定、inPoint 同步前移
         hideTlSnapLine();
         let d = ds;
         if(d > 0) d = Math.min(d, oD - minD);
-        else { const maxLeft = Math.min(oI, srcDur - oD, oS); d = Math.max(d, -Math.max(0, maxLeft)); }
+        else { const maxLeft = Math.min(oI, srcDur - oD, Math.max(0, oS - prevEnd())); d = Math.max(d, -Math.max(0, maxLeft)); }
         let nd = Math.round((oD - d) * FPS) / FPS; nd = Math.max(minD, nd);
         const actual = oD - nd;
         a.start = Math.max(0, Math.round((oS + actual) * 1000) / 1000);
@@ -689,6 +806,8 @@ function attachAudioInteractions(){
     const finish = () => {
       hideTlSnapLine(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', finish);
       at._uDragging = false; at.style.cursor = 'default'; if(!moved) return;
+      hideTlGhost();
+      if(mode === 'move'){ resolveNoOverlap(laneAuds().filter(x => x !== a), a); } // 同轨不叠加：撞上的顺延
       if(a.start !== oS || a.dur !== oD || (Number(a.inPoint) || 0) !== oI){
         pushUndo(mode === 'move' ? '拖动音频' : (mode === 'tail' ? '裁剪音频尾边框' : '裁剪音频前边框'), snapBefore);
         if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
@@ -1052,10 +1171,12 @@ function _mtFindActive(t, includeDrive){
     for(const c of S.clips2)
       if(!c.disabled && c.gen && t >= c.start - 1e-6 && t < c.start + c.dur - 1e-6)
         videos.push({ clip: c, z: 2 });
-  if(S.auds && S.auds.length && !tkHidden('aud') && !tkMuted('aud'))
-    for(const a of S.auds)
-      if(t >= a.start - 1e-6 && t < a.start + a.dur - 1e-6)
-        audios.push(a);
+  if(S.auds && S.auds.length)
+    for(const a of S.auds){
+      const ak = audKeyOf(audLaneOf(a)); // 多音频轨：按各轨自己的 隐藏/静音 状态判断
+      if(tkHidden(ak) || tkMuted(ak)) continue;
+      if(t >= a.start - 1e-6 && t < a.start + a.dur - 1e-6) audios.push(a);
+    }
   return { videos, audios };
 }
 
@@ -1692,10 +1813,13 @@ function attachClipDrag(d, c, tkKey){
         d.style.transform = 'translateX(' + ((curNS - orig) * S.zoom) + 'px)';
         d.style.zIndex = 12; d.style.opacity = '.82'; d.style.cursor = 'grabbing';
         d.classList.toggle('drag-copy', alt);
+        if(tkKey === 'v1'){ let st = 0; for(const x of arr){ if(x === c) continue; if(x.start < curNS) st += x.dur; } showTlGhostAt(d.parentElement, st, c.dur, '片段「' + (c.name || '片段') + '」'); }
+        else showTlGhostAt(d.parentElement, curNS, c.dur, '片段「' + (c.name || '片段') + '」');
       }
     };
     const onUp = ev => {
       hideTlSnapLine();
+      hideTlGhost();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       if(ev && ev.altKey) alt = true;
@@ -1710,6 +1834,7 @@ function attachClipDrag(d, c, tkKey){
         const cp = Object.assign({}, c, { id: uid(), start: ns, versions: c.versions.slice(), tags: (c.tags || []).slice(), sel: true, disabled: false });
         arr.forEach(x => { x.sel = false; });
         arr.push(cp);
+        if(arr === S.clips2) resolveNoOverlap(S.clips2.filter(x => x !== cp), cp);
         arr.sort((a, b) => a.start - b.start);
         layout();
         if(window.ClipKit && window.ClipKit.onSelect) window.ClipKit.onSelect(cp);
@@ -1722,6 +1847,7 @@ function attachClipDrag(d, c, tkKey){
         c.start = ns;
         arr.sort((a, b) => a.start - b.start);
         const oldStart = orig, durBefore = c.dur;
+        if(arr === S.clips2){ resolveNoOverlap(S.clips2.filter(x => x !== c), c); arr.sort((a, b) => a.start - b.start); } // 同轨不叠加：轨道2 撞上的顺延
         if(arr === S.clips) packMain(); // 主轨磁吸落定：先得到最终连续起点，再按实际位移联动字幕/标记
         const delta = Math.round((c.start - oldStart) * 1000) / 1000;
         let linkedNote = '';
@@ -1738,6 +1864,7 @@ function attachClipDrag(d, c, tkKey){
     };
     const onCancel = () => {
       hideTlSnapLine();
+      hideTlGhost();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
@@ -1782,33 +1909,163 @@ function closeGaps(key){
   return n;
 }
 
-/* ---------- P17：媒体架卡片拖到时间轴 → 自动建段落段（剪映：拖入空轨槽自动新建轨道落段） ---------- */
+/* ---------- 轨道拖放：落点预览幽灵块 + 同轨不叠加 + 视频插入 + 音频新轨 ---------- */
+let _tlDragAsset = null;
+function tlGhostEl(){
+  let g = $('tlDropGhost');
+  if(!g){ g = document.createElement('div'); g.id = 'tlDropGhost'; g.className = 'tl-drop-ghost'; const cv = $('tlCanvas'); if(cv) cv.appendChild(g); }
+  return g;
+}
+function hideTlGhost(){ const g = $('tlDropGhost'); if(g) g.remove(); }
+function showTlGhostAt(laneEl, start, dur, label, cls){
+  const cv = $('tlCanvas'); if(!cv) return;
+  const g = tlGhostEl(); g.className = 'tl-drop-ghost' + (cls ? ' ' + cls : '');
+  g.style.left = Math.max(0, Math.round(start * S.zoom)) + 'px';
+  g.style.width = Math.max(22, Math.round(dur * S.zoom - 2)) + 'px';
+  g.style.top = Math.round(laneEl ? laneEl.offsetTop : 0) + 'px';
+  g.style.height = Math.max(18, Math.round((laneEl ? laneEl.offsetHeight : 32) - 2)) + 'px';
+  g.textContent = label || '';
+}
+function tlTrackBottom(){
+  const cv = $('tlCanvas'); let b = 0;
+  if(!cv) return 0;
+  for(const el of cv.children){
+    if(!el || !el.className || typeof el.className !== 'string') continue;
+    if(/tl-(ruler|vtrack|vtrack2|atrack|strack)/.test(el.className) && el.style.display !== 'none') b = Math.max(b, el.offsetTop + el.offsetHeight);
+  }
+  return b;
+}
+function showNewLaneGhost(start, dur, label){
+  const cv = $('tlCanvas'); if(!cv) return;
+  const g = tlGhostEl(); g.className = 'tl-drop-ghost aud newlane';
+  const AH = Math.max(24, parseInt((getComputedStyle(document.documentElement).getPropertyValue('--atrackH') || '48'), 10) || 48);
+  g.style.left = Math.max(0, Math.round(start * S.zoom)) + 'px';
+  g.style.width = Math.max(22, Math.round(dur * S.zoom - 2)) + 'px';
+  g.style.top = Math.round(tlTrackBottom()) + 'px';
+  g.style.height = (AH - 2) + 'px';
+  g.textContent = label || '';
+}
+function assetDurForDrop(a){
+  if(a.kind === 'aud') return (Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 6;
+  if(a.kind === 'vid') return (Number.isFinite(a.dur) && a.dur > 0) ? Math.round(a.dur * 100) / 100 : 10;
+  return a.kind === 'img' ? 2 : 10;
+}
+function mainInsertStart(t){
+  let s = 0;
+  for(const c of S.clips){ if(c.start + c.dur / 2 < t) s += c.dur; else break; }
+  return Math.round(s * 1000) / 1000;
+}
+function dropAssetAt(a, lane, t){
+  const kind = a.kind || 'vid';
+  if(kind === 'aud'){
+    let laneNo, key;
+    if(lane && lane.kind === 'aud'){ laneNo = lane.lane; key = audKeyOf(laneNo); if(tkLocked(key)) return toast(tkLockName(key)); if(tkHidden(key)) return; }
+    else if(!lane){ laneNo = audLaneMax() + 1; key = audKeyOf(laneNo); }
+    else { laneNo = 0; key = 'aud'; if(tkLocked(key)) return toast(tkLockName(key)); if(tkHidden(key)) return; } // 非音频轨/视频轨上拖音频→音频轨1
+    pushUndo('拖入音频素材：' + a.name);
+    [S.clips, S.clips2].forEach(x => x.forEach(c => c.sel = false));
+    S.auds.forEach(x => x.sel = false);
+    const dur = assetDurForDrop(a);
+    const item = { id: uid(), start: Math.max(0, t), dur, seedn: uid() * 7919, name: a.name, url: a.url, srcId: a.id, sel: true, lane: laneNo };
+    resolveNoOverlap(S.auds.filter(x => audLaneOf(x) === laneNo), item);
+    S.auds.push(item);
+    if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(item.id);
+    layout();
+    toast(laneNo > 0 ? ('音频素材「' + a.name + '」已落到 音频轨 ' + (laneNo + 1) + '（后面的音频自动顺延，不重叠）') : ('音频素材「' + a.name + '」已落音频轨（同轨不叠加，撞上的自动顺延）'));
+    return;
+  }
+  // 视频/图片
+  const arr = (lane && lane.kind === 'v2') ? S.clips2 : S.clips;
+  const key = arr === S.clips2 ? 'v2' : 'v1';
+  if(tkLocked(key)) return toast(tkLockName(key));
+  if(tkHidden(key)) return;
+  pushUndo('落轨素材：' + a.name);
+  [S.clips, S.clips2].forEach(x => x.forEach(c => c.sel = false));
+  const dur = assetDurForDrop(a);
+  const item = { id: uid(), start: Math.max(0, t), dur, versions: [a.url], cur: 0, gen: true, join: 39, tags: [], name: a.name, srcId: a.id, mediaKind: a.kind, sel: true };
+  if(arr === S.clips){
+    // 视频/图片落主轨：按落点插入 —— 后面的片段整体右移让位（不覆盖、不重叠），落末尾=追加
+    let idx = S.clips.length;
+    for(let i = 0; i < S.clips.length; i++){ const c = S.clips[i]; if(c.start + c.dur / 2 > t){ idx = i; break; } }
+    S.clips.splice(idx, 0, item);
+    let cur = 0; S.clips.forEach(c => { c.start = Math.round(cur * 1000) / 1000; cur += c.dur; });
+    layout();
+    toast('素材「' + a.name + '」已插入主轨第 ' + (S.clips.indexOf(item) + 1) + ' 段（后面的片段自动顺延）');
+  } else {
+    // 轨道2：插入并把撞上的片段顺延
+    resolveNoOverlap(S.clips2, item);
+    S.clips2.push(item);
+    S.createV2 = false;
+    layout();
+    toast('素材「' + a.name + '」已落轨道 2（同轨不叠加，撞上的自动顺延）');
+  }
+}
 function tlDropHandlers(){
-  [{ el: $('vTrack'), arr: S.clips }, { el: $('vTrack2'), arr: S.clips2 }, { el: $('aTrack'), arr: S.auds }].forEach(z => {
-    if(!z.el) return;
-    z.el.addEventListener('dragover', e => {
-      if(!e.dataTransfer || [...(e.dataTransfer.types || [])].indexOf('application/x-tela-asset') < 0) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-      z.el.classList.add('tl-drop-hot');
-    });
-    z.el.addEventListener('dragleave', () => z.el.classList.remove('tl-drop-hot'));
-    z.el.addEventListener('drop', e => {
-      z.el.classList.remove('tl-drop-hot');
-      let raw = '';
-      try { raw = e.dataTransfer.getData('application/x-tela-asset'); } catch { }
-      if(!raw) return;
-      e.preventDefault(); e.stopPropagation();
-      let a = null;
-      try { a = JSON.parse(raw); } catch { return; }
-      // U3：拖到片段上优先处理「空视频素材占位符 ← 音频驱动素材」绑定（只对占位符/音频组合生效）
-      const tgtEl = (e.target && e.target.closest) ? e.target.closest('.clip') : null;
-      const tgt = tgtEl ? S.clips.concat(S.clips2).find(x => String(x.id) === tgtEl.dataset.id) : null;
-      if(tgt && tgt.ph){ return bindDriveAudio(tgt, a); } // 非音频会在 bindDriveAudio 内提示
-      if(tgt && a.kind === 'aud') return toast('请拖到空视频素材占位符上'); // 音频只进空占位符，不落真视频段
-      if(z.arr === S.auds && a.kind !== 'aud') addFromAsset(a, S.clips); // T8：非音频拖到音频轨不硬塞，按视频落主轨
-      else addFromAsset(a, z.arr);
-    });
+  const cv = $('tlCanvas'); if(!cv || cv._dropWired) return; cv._dropWired = true;
+  document.addEventListener('dragstart', e => {
+    try{ const raw = e.dataTransfer && e.dataTransfer.getData('application/x-tela-asset'); _tlDragAsset = raw ? JSON.parse(raw) : null; }catch{ _tlDragAsset = null; }
+  });
+  document.addEventListener('dragend', () => { _tlDragAsset = null; hideTlGhost(); });
+  const laneAt = target => {
+    if(!target || !target.closest) return null;
+    const at = target.closest('.tl-atrack'); if(at) return { kind: 'aud', el: at, lane: Number(at.dataset.lane || 0) };
+    const vt = target.closest('.tl-vtrack'); if(vt) return { kind: 'v1', el: vt };
+    const vt2 = target.closest('.tl-vtrack2'); if(vt2) return { kind: 'v2', el: vt2 };
+    return null;
+  };
+  const timeAt = e => { const rc = cv.getBoundingClientRect(); return Math.max(0, (e.clientX - rc.left) / S.zoom); };
+  const preview = e => {
+    const a = _tlDragAsset; if(!a) return;
+    const kind = a.kind || 'vid';
+    const lane = laneAt(e.target);
+    const t = timeAt(e);
+    if(kind === 'aud'){
+      const dur = assetDurForDrop(a);
+      if(lane && lane.kind === 'aud'){
+        showTlGhostAt(lane.el, t, dur, '音频「' + (a.name || '') + '」', 'aud');
+      } else if(lane){
+        const tgtEl = e.target.closest && e.target.closest('.clip');
+        if(tgtEl){ hideTlGhost(); return; } // 拖到片段上（占位符=音频驱动）不显示轨道幽灵
+        showTlGhostAt($('aTrack'), t, dur, '音频「' + (a.name || '') + '」', 'aud');
+      } else {
+        showNewLaneGhost(t, dur, '＋ 新建音频轨 ' + (audLaneMax() + 2) + ' ｜ 松开把音频放这里');
+      }
+    } else if(lane && (lane.kind === 'v1' || lane.kind === 'v2')){
+      const dur = assetDurForDrop(a);
+      const start = lane.kind === 'v1' ? mainInsertStart(t) : t;
+      showTlGhostAt(lane.el, start, dur, (kind === 'img' ? '图片' : '视频') + '「' + (a.name || '') + '」');
+    } else {
+      hideTlGhost();
+    }
+  };
+  cv.addEventListener('dragover', e => {
+    const types = [...((e.dataTransfer && e.dataTransfer.types) || [])];
+    if(types.indexOf('application/x-tela-asset') < 0) return;
+    e.preventDefault();
+    if(e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    preview(e);
+  });
+  cv.addEventListener('dragleave', e => { if(!cv.contains(e.relatedTarget)) hideTlGhost(); });
+  cv.addEventListener('drop', e => {
+    let raw = ''; try{ raw = e.dataTransfer.getData('application/x-tela-asset'); }catch{ }
+    let a = null; try{ a = raw ? JSON.parse(raw) : _tlDragAsset; }catch{ a = _tlDragAsset; }
+    _tlDragAsset = null; hideTlGhost();
+    if(!a) return;
+    e.preventDefault(); e.stopPropagation();
+    const lane = laneAt(e.target);
+    const t = timeAt(e);
+    const tgtEl = e.target.closest && e.target.closest('.clip');
+    const tgt = tgtEl ? S.clips.concat(S.clips2).find(x => String(x.id) === tgtEl.dataset.id) : null;
+    // U3：拖到片段上优先处理「空视频素材占位符 ← 音频驱动素材」绑定（只对占位符/音频组合生效）
+    if(tgt && tgt.ph){ return bindDriveAudio(tgt, a); }
+    if(tgt && a.kind === 'aud') return toast('请拖到空视频素材占位符上');
+    // 兼容无坐标的合成 drop（旧测试 / 程序化投放）：按老逻辑追加到该轨末尾，不做落点插入
+    if(!e.clientX && !e.clientY){
+      if(lane && lane.kind === 'aud') addFromAsset(a, a.kind === 'aud' ? S.auds : S.clips);
+      else addFromAsset(a, lane && lane.kind === 'v2' ? S.clips2 : (a.kind === 'aud' ? S.auds : S.clips));
+      return;
+    }
+    dropAssetAt(a, lane, t);
   });
 }
 function addFromAsset(a, arr){
@@ -2601,8 +2858,9 @@ function initTrackHeads(){
   const col = $('tkCol');
   if(!col || col._wired) return;
   col._wired = true;
-  col.querySelectorAll('.tk-btn').forEach(btn => {
-    btn.addEventListener('click', e => {
+  col.addEventListener('click', e => { // 事件委托：动态新增的音频轨头也能用
+      const btn = e.target && e.target.closest ? e.target.closest('.tk-btn') : null;
+      if(!btn || !col.contains(btn)) return;
       e.stopPropagation();
       const row = btn.closest('.tk-row');
       if(!row || !row.dataset.tk) return;
@@ -2619,7 +2877,6 @@ function initTrackHeads(){
         toast('「' + TK_LABELS[key] + '」' + msg);
       }
       afterTrackStateChange();
-    });
   });
   applyTrackStates();
 }
