@@ -171,6 +171,9 @@ function renderAll(){
       renderAll();
     };
     d.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); openCardMenu(a, e.clientX, e.clientY); };
+    // 批次D3：悬停 260ms 弹「完整预览」浮层（~220×160，fixed 定位不扰动网格）；视频默认首帧静图、驻留 800ms 自动播放
+    d.onmouseenter = () => { if(hoverTimer) clearTimeout(hoverTimer); hoverTimer = setTimeout(() => openCardHover(a, d), 260); };
+    d.onmouseleave = () => { closeCardHover(); };
     g.appendChild(d);
   });
   updateStat(list); // 批次D2-7：把 renderAll 的交集合交给两维文案
@@ -258,6 +261,36 @@ function openLayoutMenu(btn){
 }
 function onDocCloseLayout(e){ if(layoutMenu && layoutMenu.contains(e.target)) return; closeLayoutMenu(); }
 (function initLayout(){ S.layout = lsGetK(LAYOUT_LS) || 'tall'; applyGridLayout(S.layout); const b = $('gridLayout'); if(b) b.onclick = () => openLayoutMenu(b); })();
+
+/* —— 批次D3：卡片悬停完整预览浮层 —— ~220×160·position:fixed（绝不占据网格位/不挤卡片）；
+   图片真放大解码；视频默认「首帧静图」(preload=metadata 不自动播)，悬停驻留 800ms 后才起播；音频卡显示信息卡（名字/时长/推导类） */
+let hoverTimer = null, hoverPlayTimer = null;
+let hoverEl = null;
+function closeCardHover(){
+  if(hoverTimer){ clearTimeout(hoverTimer); hoverTimer = null; }
+  if(hoverPlayTimer){ clearTimeout(hoverPlayTimer); hoverPlayTimer = null; }
+  if(hoverEl){ const v = hoverEl.querySelector('video'); if(v){ try { v.pause(); } catch(e){ } } hoverEl.style.display = 'none'; hoverEl.innerHTML = ''; }
+}
+function openCardHover(a, card){
+  if(!hoverEl){ hoverEl = document.createElement('div'); hoverEl.id = 'cardHover'; document.body.appendChild(hoverEl); }
+  const r = card.getBoundingClientRect();
+  let x = r.right + 10;
+  if(x + 224 > window.innerWidth - 4) x = r.left - 230;
+  if(x < 4) x = Math.max(4, Math.min(r.left, window.innerWidth - 224));
+  let y = r.top;
+  if(y + 164 > window.innerHeight - 4) y = window.innerHeight - 168;
+  if(y < 4) y = 4;
+  hoverEl.innerHTML = '';
+  if(a.kind === 'aud'){
+    hoverEl.innerHTML = '<div class="hv-aud"><b>' + esc(a.name) + '</b><span>' + fmtDur(a.dur || 0) + ' · ' + (a.subtype === 'music' ? '音乐' : a.subtype === 'voice' ? '语音' : '音频') + (isFav(a) ? ' · ★' : '') + '</span></div>';
+  } else if(a.kind === 'vid'){
+    const v = document.createElement('video'); v.src = a.url; v.muted = true; v.preload = 'metadata'; v.playsInline = true; hoverEl.appendChild(v);
+    hoverPlayTimer = setTimeout(() => { const vv = hoverEl && hoverEl.querySelector('video'); if(vv){ try { vv.play().catch(() => { }); } catch(e){ } } }, 800);
+  } else {
+    const im = document.createElement('img'); im.src = a.url; im.decoding = 'async'; hoverEl.appendChild(im);
+  }
+  hoverEl.style.left = x + 'px'; hoverEl.style.top = y + 'px'; hoverEl.style.display = 'block';
+}
 
 /* —— 批次C：素材卡右键菜单（收藏/取消收藏 · 预览 · 移除）—— 样式复用 .m-import-menu —— */
 let cardMenu = null;
@@ -394,9 +427,11 @@ function onPickFiles(inp){
 const IMP_DB = 'qstudio.tela.imports';
 let _impdb = null;
 function impDb(){ if(_impdb !== null) return Promise.resolve(_impdb); return new Promise(res => { try { const rq = indexedDB.open(IMP_DB, 1); rq.onupgradeneeded = () => { if(!rq.result.objectStoreNames.contains('blobs')) rq.result.createObjectStore('blobs'); }; rq.onsuccess = () => { _impdb = rq.result; res(_impdb); }; rq.onerror = () => { _impdb = false; res(false); }; } catch { _impdb = false; res(false); } }); }
+/* 批次D 返修：卸载页立即释放 IDB 连接——旧页连接 lingering 会让重开页的 open/读排到其后，复活晚于可见窗口(实测重开页 n=177 假象) */
+window.addEventListener('pagehide', () => { try { if(_impdb && _impdb.close){ _impdb.close(); } } catch(e){ } _impdb = null; });
 function impPut(id, blob, meta){ impDb().then(db => { if(!db) return; try { const tx = db.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put({ blob, meta }, id); } catch { } }); }
 function impDel(id){ impDb().then(db => { if(!db) return; try { db.transaction('blobs', 'readwrite').objectStore('blobs').delete(id); } catch { } }); }
-async function impGetAll(){ const db = await impDb(); if(!db) return []; return new Promise(res => { try { const tx = db.transaction('blobs', 'readonly'); const store = tx.objectStore('blobs'); const vk = store.getAllKeys(); const vv = store.getAll(); let k = null, v = null, settled = false; const fin = () => { if(settled || k === null || v === null) return; settled = true; res(k.map((kk, i) => ({ id: kk, val: v[i] }))); }; vk.onsuccess = () => { k = vk.result; fin(); }; vv.onsuccess = () => { v = vv.result; fin(); }; tx.onerror = () => { settled = true; res([]); }; tx.onabort = () => { settled = true; res([]); }; } catch { res([]); } }); }
+async function impGetAll(){ const db = await impDb(); if(!db) return []; return await Promise.race([new Promise(res => { try { const tx = db.transaction('blobs', 'readonly'); const store = tx.objectStore('blobs'); const vk = store.getAllKeys(); const vv = store.getAll(); let k = null, v = null, settled = false; const fin = () => { if(settled || k === null || v === null) return; settled = true; res(k.map((kk, i) => ({ id: kk, val: v[i] }))); }; vk.onsuccess = () => { k = vk.result; fin(); }; vv.onsuccess = () => { v = vv.result; fin(); }; tx.onerror = () => { settled = true; res([]); }; tx.onabort = () => { settled = true; res([]); }; } catch { res([]); } }), new Promise(res => setTimeout(() => res([]), 6000))]); } // 读超时 6s 兜底：open/读排在旧页连接之后时不无限悬挂（超时=本轮不复活，下轮 init 仍会重试）
 async function restoreImported(){
   if(!navigator.storage || !navigator.storage.estimate) return 0; // file:// 下 IndexedDB 不可用
   try { if(window.TelaStore && TelaStore.whenRestoreSettled) await TelaStore.whenRestoreSettled(); } catch(e){ } // 复活必须晚于还原链落定（applyStateToMemory 的 S.all 重建会覆盖先 push 的复活项——上轮实测乱序即丢）；白名单三级取源兜底 manifest 慢加载
