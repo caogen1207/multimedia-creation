@@ -87,7 +87,7 @@
       refs: (S.refs || []).map((r) => ({ id: r.id, name: r.name, url: tok(r.url), sel: !!r.sel })),
       zoom: S.zoom, playT: S.playT, pass: S.pass, seed: S.seed,
       trackState: JSON.parse(JSON.stringify(S.trackState || {})), trackSolo: S.trackSolo || null,
-      scriptText: scriptEl ? scriptEl.value : '',
+      scriptText: scriptEl ? scriptEl.value : (typeof S !== 'undefined' && typeof S.scriptText === 'string' ? S.scriptText : ''), // 非提示词页时 #scriptBox 不在 DOM，回落 S.scriptText，避免自动保存把提示词写空
       tags: { used: tags, cat: (typeof tagCat !== 'undefined' ? tagCat : 'all') },
       removedMaterialIds: removed,
       favs: (S.favs && Array.from(S.favs)) || [],

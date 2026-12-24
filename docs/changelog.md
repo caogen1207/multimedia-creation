@@ -532,3 +532,6 @@
 
 - 2026-12-25 窗间分隔线默认全隐藏、悬停显蓝（用户：「素材窗口和播放器窗口中间的竖线先隐藏，鼠标悬停才显示蓝色；时间轴上方的横线也一样」）：统一 panewins.js 内嵌 CSS 的 `.pw-gut::after` 规则——默认 `opacity:0`（原先仅右侧/时间轴拉长线透明，素材↔播放器竖线与播放器↔时间轴横线仍为灰线 #565b6b），`:hover/:active` 时 `opacity:1` 且显示蓝色 `#38bdf8`（与既有右列/拉长线一致），拖到极限仍显示橙色 `#ff8a4c` 提示；交互热区 9px 与净缝 5px 不变。实测：4 条分隔线默认 op=0 全隐；悬停素材↔播放器竖线/播放器↔时间轴横线/时间轴拉长线时对应 op=1 蓝色 rgb(56,189,248)，移开恢复 0；0 JS 错误；三测 tdcdp 24/24 · audit_four 66/66 · shrink_audit 30/30 全绿。纯前端改动，刷新即生效。
   - 文件：js/panewins.js（内嵌 CSS .pw-gut::after / :hover / pw-gut-max / tlx）。
+
+- 2026-12-25 修复提示词窗文案自动保存时被写空（用户反馈「改了之后提示词不显示，JSON 应该能还原」）：根因 `tela-store.js buildSnapshot()` 写 `scriptText: scriptEl ? scriptEl.value : ''`——切到采样/引擎/模型/生成信息等页签时 `#scriptBox` 不在 DOM，自动保存就把 `state.scriptText` 覆盖成空串，刷新后提示词丢失（`config/params-manifest.json` 是参数总账、只快照参数默认值，不存临时输入文案；提示词窗文案的真正落盘位置是 `config/tela-director-state.json` 的 `state.scriptText`）。改为 `scriptEl ? scriptEl.value : (typeof S !== 'undefined' && typeof S.scriptText === 'string' ? S.scriptText : '')`，任一页签自动保存都保住 S.scriptText。实测：提示词页输入→切采样页触发自动保存→镜像 `state.scriptText` 保留原文、`#scriptBox` 不在 DOM 仍不丢；切回提示词页与刷新还原均原样显示。纯前端改动，刷新即生效。
+  - 文件：js/tela-store.js（buildSnapshot.scriptText 回落 S.scriptText）。
