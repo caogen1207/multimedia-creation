@@ -14,12 +14,18 @@
 <header class="topbar">
   <div class="brand">
     <div class="logo">◆</div>
-    <div>
-      <div class="brand-name">多模态创作</div>
-      <div class="brand-sub">本地引擎 · 交互设计稿 v2</div>
-    </div>
+    <div class="brand-name">多模态创作</div>
   </div>
-  <nav class="tabs">
+  <nav class="main-menu" id="mainMenu" aria-label="主菜单">
+    <button type="button" data-mi="0">文件</button>
+    <button type="button" data-mi="1">生成</button>
+    <button type="button" data-mi="2">编辑</button>
+    <button type="button" data-mi="3">视图</button>
+    <button type="button" data-mi="4">工作区</button>
+    <button type="button" data-mi="5">帮助</button>
+  </nav>
+  <!-- 四页签功能入口（由「生成」菜单二级项驱动；DOM 保留以兼容切换/分屏逻辑，顶栏不再显示） -->
+  <nav class="tabs" id="pageTabs" hidden>
     <button class="tab active" data-panel="image">图像生成</button>
     <button class="tab" data-panel="video">视频生成</button>
     <button class="tab" data-panel="music">音乐生成</button>
@@ -31,6 +37,7 @@
     <button type="button" class="icon-btn" id="unloadModelBtn" title="卸载模型（释放显存）">⏏</button>
   </div>
 </header>
+<div id="mainMenuDD" class="main-menu-dd" hidden></div>
 
 <main class="app">
 
@@ -719,5 +726,6 @@
   <script src="/api/qwen-studio/panels/video-legacy.js"></script>
 <script src="/api/qwen-studio/panels/splitpane.js"></script>
 <script src="/api/qwen-studio/panels/immersive.js"></script>
+<script src="/api/qwen-studio/panels/topmenu.js"></script>
 </body>
 </html>

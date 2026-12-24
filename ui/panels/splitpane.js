@@ -95,6 +95,7 @@
 		for (const b of document.querySelectorAll("[data-qpreset]")) b.classList.toggle("qp-on", b.dataset.qpreset === cur);
 	}
 	function buildPresetBar() {
+		return; // 顶栏合并为单栏（2026-12-25）：「标准/宽预览/重置布局」按用户要求从顶栏移除，两栏分屏能力仍保留
 		const bar = document.querySelector(".topbar-right");
 		if (!bar || document.getElementById("qsplitReset")) return;
 		const wrap = document.createElement("div");

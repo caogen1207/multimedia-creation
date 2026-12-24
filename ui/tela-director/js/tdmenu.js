@@ -146,5 +146,14 @@
 	const boot = () => buildBar();
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 
+	/* 顶栏合并（2026-12-25）：嵌在创作页 iframe 内时隐藏自身菜单条与状态条，
+	   改由父页统一顶栏按 TdMenu.MENUS 渲染并调用同一批菜单函数，功能不重写不倒退。 */
+	try {
+		if (window.parent && window.parent !== window) {
+			const hideCss = document.createElement("style");
+			hideCss.textContent = "#tdMenu{display:none!important}";
+			document.head.appendChild(hideCss);
+		}
+	} catch { }
 	window.TdMenu = { MENUS, buildBar };
 })();
