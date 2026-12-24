@@ -758,7 +758,9 @@ window.clearAssetPreview = function(){
     const SHRINK_W = 92;      // 收缩态搜索框宽度：完整露出放大镜 +「搜索」二字
     const EXPAND_SEL = '.m-tools'; // 需求④：工具组内按钮作为独立项逐个收纳
     function visible(el){
-      if(el === btn || (el.id !== 'genChip' && el.classList && (el.classList.contains('tl-prio') || el.classList.contains('ovf')
+      /* 胶囊 #genChip 与 ▶运行 #btnRun 始终固定在时间轴顶行右侧，绝不参与 ▾ 收纳；
+         空间不足时优先收起吸附/联动/缩放/显示设置等按钮。 */
+      if(el === btn || el.id === 'genChip' || el.id === 'btnRun' || (el.classList && (el.classList.contains('tl-prio') || el.classList.contains('ovf')
         || el.classList.contains('pw-bar') || el.classList.contains('ovf-btn')
         || el.classList.contains('tl-keep')))) return false;
       if(shrinkSel && el.matches && el.matches(shrinkSel)) return false;
@@ -770,7 +772,8 @@ window.clearAssetPreview = function(){
       let w = 0, n = 0;
       const gap = parseFloat(getComputedStyle(bar).columnGap || getComputedStyle(bar).gap) || 0;
       for(const c of [...bar.children]){
-        if(c === btn || !c.classList || !c.classList.contains('tl-keep')) continue;
+        if(c === btn) continue;
+        if(c.id !== 'genChip' && c.id !== 'btnRun' && (!c.classList || !c.classList.contains('tl-keep'))) continue;
         if(getComputedStyle(c).display === 'none') continue;
         w += naturalWidth(c) + (n ? gap : 0); n++;
       }
@@ -861,7 +864,11 @@ window.clearAssetPreview = function(){
       const snaps = snapshot(); baseSnaps = snaps;
       const fixedW = keptWidth();
       const done = showBtn => {
-        if(showBtn && bar.lastElementChild !== btn) bar.appendChild(btn);
+        if(showBtn){
+          const fixed = bar.querySelector('#genChip');
+          if(fixed && btn.nextElementSibling !== fixed) bar.insertBefore(btn, fixed);
+          else if(!fixed && bar.lastElementChild !== btn) bar.appendChild(btn);
+        }
         btn.style.display = showBtn ? '' : 'none';
         btn.style.marginLeft = '';
         if(!showBtn) drop.hidden = true;
