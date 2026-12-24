@@ -62,8 +62,15 @@
     '.pf-main .pf-row .btn{flex:none}',
     // 参数面板排版 v2：带浏览📁的字段行 = 标签78px | 输入框最大宽 | 浏览34px 单行网格；长说明折叠成 ⓘ 点击展开
     '.pf-main .pf-row.pf-row-grid{flex-wrap:nowrap;align-items:center;gap:5px;padding:3px 0}',
-    '.pf-main .pf-row.pf-row-grid label{width:78px;min-width:78px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.pf-main .pf-row.pf-row-grid input[type=text],.pf-main .pf-row.pf-row-grid select{flex:1 1 100px;min-width:0}',
+    '.pf-main .pf-row.pf-row-grid label{width:86px;min-width:86px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.pf-main .pf-row.pf-row-grid input[type=text],.pf-main .pf-row.pf-row-grid input[type=number],.pf-main .pf-row.pf-row-grid select{flex:1 1 100px;min-width:0}',
+    // 单行紧凑行（AI生成三页全部参数行）：标签86px左 + 控件右 + ⓘ 说明，默认一行不占第二行
+    '.pf-main .pf-row.pf-row-comp{flex-wrap:nowrap;align-items:center;gap:5px;padding:2px 0;min-height:22px}',
+    '.pf-main .pf-row.pf-row-comp label{width:86px;min-width:86px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);font-size:11px}',
+    '.pf-main .pf-row.pf-row-comp select,.pf-main .pf-row.pf-row-comp input[type=text],.pf-main .pf-row.pf-row-comp input[type=number]{flex:1 1 auto;min-width:0;max-width:100%;margin-left:auto;height:22px;padding:0 5px;font-size:11px}',
+    '.pf-main .pf-row.pf-row-comp .btn,.pf-main .pf-row.pf-row-comp .browse-btn{flex:none}',
+    '.pf-main .pf-row.pf-row-comp .pf-help{margin-left:0}',
+    '.pf-main .pf-comp-group{border:1px solid rgba(56,189,248,.16);border-radius:8px;background:rgba(56,189,248,.04);padding:3px 8px;margin:2px 0 4px}',
     '.browse-btn{flex:none;width:34px;min-width:34px;padding:0 2px;text-align:center}',
     '.pf-help{flex:none;border:none;background:transparent;color:var(--dim2);cursor:pointer;font-size:13px;line-height:1;padding:0 3px;border-radius:4px}',
     '.pf-help:hover,.pf-help.open{color:var(--cyan)}',
@@ -128,8 +135,9 @@
       + '<div class="pf-hd"><span>' + title + '</span><span class="ck-arw">▸</span></div>'
       + (sub ? '' : '<div class="pf-body">' + bodyHtml + '</div>') + '</div>';
   }
-  function row(label, ctrlHtml, resetAct){
-    const gridCls = /class="[^"]*\bbrowse-btn\b/.test(ctrlHtml) ? ' pf-row-grid' : '';
+  function row(label, ctrlHtml, resetAct, gridFlag){
+    // gridFlag='grid'：pfRow 单控件行强制单行网格（采样/引擎页全部参数一行化）；带浏览📁的行本就单行
+    const gridCls = (gridFlag === 'grid' || /class="[^"]*\bbrowse-btn\b/.test(ctrlHtml)) ? ' pf-row-grid' : '';
     return '<div class="pf-row' + gridCls + '"><label>' + label + '</label>' + ctrlHtml
       + (resetAct ? '<button type="button" class="rst" data-reset="' + resetAct + '" title="恢复默认">↺</button>' : '') + '</div>';
   }
@@ -199,7 +207,14 @@
     Object.keys(alias).forEach(k => { if(g[k] != null && g.request[alias[k]] == null) g.request[alias[k]] = g[k]; });
     return g;
   }
-  function pfRow(label, ctrl, tip){ return row(label, ctrl + (tip ? '<button type="button" class="pf-help" title="点击查看说明">ⓘ</button>' : '')) + (tip ? '<div class="pf-tip" hidden>' + tip + '</div>' : ''); }
+  // 单控件行一律单行网格（标签86px左 + 控件右拿剩余宽 + ⓘ）；滑杆行保持滑杆占满原样
+  function pfRow(label, ctrl, tip){ return row(label, ctrl + (tip ? '<button type="button" class="pf-help" title="点击查看说明">ⓘ</button>' : ''), null, /data-slider/.test(ctrl) ? '' : 'grid') + (tip ? '<div class="pf-tip" hidden>' + tip + '</div>' : ''); }
+  // 用户点名的单行紧凑形式：标签左 + 控件右同一行 + ⓘ 说明默认收起（三页全部参数行统一用它）
+  function pfCompRow(label, ctrl, tip){
+    return '<div class="pf-row pf-row-comp" data-comp="1"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><label>' + label + '</label>' + ctrl
+      + (tip ? '<button type="button" class="pf-help" title="点击查看说明">ⓘ</button>' : '') + '</div>'
+      + (tip ? '<div class="pf-tip" hidden>' + tip + '</div>' : '');
+  }
   function pfSec(t){ return '<div class="pf-sec">' + t + '</div>'; }
   function optList(list, cur){ return list.map(([v, lb]) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>').join(''); }
   function browseBtn(act, title){ return '<button type="button" class="btn browse-btn" data-act="' + act + '" title="' + esc(title || '打开本机文件选择框') + '">📁</button>'; }
@@ -319,67 +334,69 @@
       const r = g.request, P = TELA_DEFAULTS.presets;
       // 采样预设（傻瓜下拉，选了自动填下面）
       out += pfSec('一键选采样预设');
-      out += pfRow('采样预设', '<select data-act="gpreset">' + optList(Object.keys(P).map(k => [k, P[k].label]), r.preset || 'turbo8') + '</select>', '不知道怎么选就用「Turbo 8 步」：快、效果稳定；想更细腻再换「标准 25 步」。');
+      out += pfCompRow('采样预设', '<select data-act="gpreset">' + optList(Object.keys(P).map(k => [k, P[k].label]), r.preset || 'turbo8') + '</select>', '不知道怎么选就用「Turbo 8 步」：快、效果稳定；想更细腻再换「标准 25 步」。');
       out += pfSec('采样细节（想微调再改）');
-      out += pfRow('采样器', '<select data-act="gsampler">' + optList([['euler','euler（最稳）'],['lcm','lcm（快）'],['piflow','piflow（快）'],['euler_ancestral','euler_ancestral（带随机）'],['res_2s','res_2s（细节）']], r.sampler) + '</select>', 'euler 最稳；lcm / piflow 出片快但细节略少；带随机的每次画面略有不同。');
-      out += pfRow('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + esc(r.steps) + '">', '步数越多画面越细、耗时越久；Turbo 8 步够用，标准 25 步更稳但慢约 3 倍。');
-      out += pfRow('CFG 贴合度', '<input type="number" data-act="gcfg" min="0" max="30" step="0.1" value="' + esc(r.cfg) + '">', '调高更听提示词的话，太高会过曝、变形；Turbo 建议 1，标准可 1.5。');
-      out += pfRow('sigma 表 knots', '<input type="text" data-act="gknots" value="' + esc(r.knots || '') + '" placeholder="留空 = tela 自动">', '控制每一步去噪节奏，一般不用改；预设切换会自动填好。');
-      out += pfRow('画面偏移 shift', '<input type="number" data-act="gshv" min="0" max="30" step="0.5" value="' + esc(r.shiftVideo) + '">', '调高画面运动幅度大、更灵活，调低更稳；常用 6（Turbo）或 12（默认）。');
-      out += pfRow('声音偏移 shift', '<input type="number" data-act="gsha" min="0" max="30" step="0.5" value="' + esc(r.shiftAudio) + '">', '调高声音变化丰富，调低更贴画面；常用 3。');
-      out += pfRow('引导方式 guidance', '<input type="text" data-act="gguidance" value="' + esc(r.guidance || '') + '" placeholder="留空 = 默认">', '只有 CFG 大于 1 时才生效，用来稳住构图；不懂就留空。');
-      out += pfRow('SLG 跳层', '<input type="text" data-act="gslg" value="' + esc(r.slg || '') + '" placeholder="留空 = 关闭">', '减轻高光过曝，数值越大抑制越强；小白留空即可。');
-      out += pfRow('种子 seed', '<input type="number" data-act="gseed" min="-1" max="2147483647" step="1" value="' + esc(r.seed) + '">', '同一个种子 + 同一套参数 = 复现同一段画面；填 -1 每次随机。');
+      out += pfCompRow('采样器', '<select data-act="gsampler">' + optList([['euler','euler（最稳）'],['lcm','lcm（快）'],['piflow','piflow（快）'],['euler_ancestral','euler_ancestral（带随机）'],['res_2s','res_2s（细节）']], r.sampler) + '</select>', 'euler 最稳；lcm / piflow 出片快但细节略少；带随机的每次画面略有不同。');
+      out += pfCompRow('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + esc(r.steps) + '">', '步数越多画面越细、耗时越久；Turbo 8 步够用，标准 25 步更稳但慢约 3 倍。');
+      out += pfCompRow('CFG 贴合度', '<input type="number" data-act="gcfg" min="0" max="30" step="0.1" value="' + esc(r.cfg) + '">', '调高更听提示词的话，太高会过曝、变形；Turbo 建议 1，标准可 1.5。');
+      out += pfCompRow('sigma 表 knots', '<input type="text" data-act="gknots" value="' + esc(r.knots || '') + '" placeholder="留空 = tela 自动">', '控制每一步去噪节奏，一般不用改；预设切换会自动填好。');
+      out += pfCompRow('画面偏移 shift', '<input type="number" data-act="gshv" min="0" max="30" step="0.5" value="' + esc(r.shiftVideo) + '">', '调高画面运动幅度大、更灵活，调低更稳；常用 6（Turbo）或 12（默认）。');
+      out += pfCompRow('声音偏移 shift', '<input type="number" data-act="gsha" min="0" max="30" step="0.5" value="' + esc(r.shiftAudio) + '">', '调高声音变化丰富，调低更贴画面；常用 3。');
+      out += pfCompRow('引导 guidance', '<input type="text" data-act="gguidance" value="' + esc(r.guidance || '') + '" placeholder="留空 = 默认">', '只有 CFG 大于 1 时才生效，用来稳住构图；不懂就留空。');
+      out += pfCompRow('SLG 跳层', '<input type="text" data-act="gslg" value="' + esc(r.slg || '') + '" placeholder="留空 = 关闭">', '减轻高光过曝，数值越大抑制越强；小白留空即可。');
+      out += pfCompRow('种子 seed', '<input type="number" data-act="gseed" min="-1" max="2147483647" step="1" value="' + esc(r.seed) + '">', '同一个种子 + 同一套参数 = 复现同一段画面；填 -1 每次随机。');
       // 画面与时长（用户明确：不建二级菜单，直接并进采样页；与时间轴胶囊/片段双向联动）
       syncGenFromClip(c);
       const curRatio = g.ratio || '16:9', szList = sizesForRatio(curRatio);
       const szCur = szList.indexOf(r.size) >= 0 ? r.size : szList[0];
       r.size = szCur; // 非法组合自动纠正到本比例合法值，单一来源
       out += pfSec('画面与时长（直接在这里调）');
-      out += pfRow('比例', '<select data-act="gratio">' + optList(Object.keys(RATIO_SIZES).map(k => [k, k + (k === '16:9' ? ' · 横屏' : k === '9:16' ? ' · 竖屏' : k === '1:1' ? ' · 方图' : '')]), curRatio) + '</select>', '先选横屏/竖屏/方图，下面「分辨率/画幅」只列符合该比例的清晰档；也会同步到时间轴胶囊。');
-      out += pfRow('分辨率 / 画幅', '<select data-act="gres">' + optList(szList.map(s => [s, s.replace('x', '×') + ' · ' + (s === szList[0] ? '快' : s === szList[szList.length - 1] ? '高清' : '均衡')]), szCur) + '</select>', '同一比例下分辨率越高越清晰但越慢、越吃显存；改画幅比例会自动跟着变。');
+      out += pfCompRow('比例', '<select data-act="gratio">' + optList(Object.keys(RATIO_SIZES).map(k => [k, k + (k === '16:9' ? ' · 横屏' : k === '9:16' ? ' · 竖屏' : k === '1:1' ? ' · 方图' : '')]), curRatio) + '</select>', '先选横屏/竖屏/方图，下面「分辨率/画幅」只列符合该比例的清晰档；也会同步到时间轴胶囊。');
+      out += pfCompRow('分辨率 / 画幅', '<select data-act="gres">' + optList(szList.map(s => [s, s.replace('x', '×') + ' · ' + (s === szList[0] ? '快' : s === szList[szList.length - 1] ? '高清' : '均衡')]), szCur) + '</select>', '同一比例下分辨率越高越清晰但越慢、越吃显存；改画幅比例会自动跟着变。');
       const curFrames = Math.round((Number(c.dur) || 0) * 24);
       const FRAMES = FRAME_OPTS.map(f => [f, '约 ' + (f / 24).toFixed(1) + ' 秒（' + f + ' 帧）']);
       if(FRAME_OPTS.indexOf(curFrames) < 0) FRAMES.push([curFrames, '实测 ' + (c.dur || 0).toFixed(2) + ' 秒（' + curFrames + ' 帧）']);
-      out += pfRow('时长 / 帧数', '<select data-act="gdur">' + optList(FRAMES, curFrames) + '</select>', 'H3 帧数按 5+17k 的规律生成；这里改会同步改时间轴片段时长，时间轴裁剪后这里也会跟着回显。');
+      out += pfCompRow('时长 / 帧数', '<select data-act="gdur">' + optList(FRAMES, curFrames) + '</select>', 'H3 帧数按 5+17k 的规律生成；这里改会同步改时间轴片段时长，时间轴裁剪后这里也会跟着回显。');
       const forcedOk = canForcedAudio(c);
       let audioOpts = [['generate', '生成声音（AI 配乐/台词）'], ['none', c.driveAudio ? '无声（音频驱动）' : '无声（更快）']];
       if(c.driveAudio) audioOpts = [['none', '无声（音频驱动 · 声音来自驱动音频轨）']];
       else if(forcedOk) audioOpts.push(['forced', '原声（沿用参考视频原片声音）']);
       else audioOpts.push(['forced', '原片声音（没有带声参考视频，不可用）']);
-      out += pfRow('声音模式', '<select data-act="gaudio"' + (c.driveAudio ? ' disabled' : '') + '>' + optList(audioOpts, r.audio) + '</select>', c.driveAudio ? '音频驱动片段画面不生成 AI 声音，声音来自绑定的驱动音频轨。' : '「生成声音」自动配乐台词；「无声」最快；「原声」只在片段本身是带声视频时可选，会同步到时间轴胶囊。');
-      out += pfRow('首帧图（可选）', '<input type="text" data-act="gfirst" value="' + esc((c.headSlot && c.headSlot.img) || r.firstFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-first', '选首帧图片'), '与时间轴上的「首帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
-      out += pfRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc((c.tailSlot && c.tailSlot.img) || r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '与时间轴上的「尾帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
-      out += pfRow('负面词（可选）', '<textarea data-act="gneg" rows="2" style="width:100%;font-size:11px" placeholder="不希望出现的元素，如 模糊、畸变、水印">' + esc(g.neg || '') + '</textarea>', '写上不想出现的东西；留空即可，不懂不用填。');
+      out += pfCompRow('声音模式', '<select data-act="gaudio"' + (c.driveAudio ? ' disabled' : '') + '>' + optList(audioOpts, r.audio) + '</select>', c.driveAudio ? '音频驱动片段画面不生成 AI 声音，声音来自绑定的驱动音频轨。' : '「生成声音」自动配乐台词；「无声」最快；「原声」只在片段本身是带声视频时可选，会同步到时间轴胶囊。');
+      out += pfCompRow('首帧图（可选）', '<input type="text" data-act="gfirst" value="' + esc((c.headSlot && c.headSlot.img) || r.firstFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-first', '选首帧图片'), '与时间轴上的「首帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
+      out += pfCompRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc((c.tailSlot && c.tailSlot.img) || r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '与时间轴上的「尾帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
+      out += pfCompRow('负面词（可选）', '<input type="text" data-act="gneg" value="' + esc(g.neg || '') + '" placeholder="不希望出现的元素，如 模糊、畸变、水印">', '写上不想出现的东西；留空即可，不懂不用填。');
       out += '<div class="pf-row" style="margin-top:6px"><button type="button" class="btn" data-act="gcmd">查看真实命令</button><button type="button" class="btn primary" data-act="grun">用这套参数生成</button></div>'
         + '<div class="pf-note" id="genCmdBox" hidden></div>';
     } else if(videoTab === 'engine'){
       const e = g.engine;
       out += pfSec('引擎与目录');
-      out += pfRow('引擎程序', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela.exe 路径">' + browseBtn('browse-exe', '选 tela.exe'), '点「浏览…」选本机 tela.exe；换引擎版本时改这里。');
+      out += pfCompRow('引擎程序', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela.exe 路径">' + browseBtn('browse-exe', '选 tela.exe'), '点「浏览…」选本机 tela.exe；换引擎版本时改这里。');
       const ffOk = window.__telaFfmpegOk !== false;
-      out += pfRow('ffmpeg 程序', '<input type="text" data-act="gffmpeg" value="' + esc(ffOk ? (e.ffmpegPath || '') : '') + '" placeholder="ffmpeg.exe 路径">' + browseBtn('browse-ffmpeg', '选 ffmpeg.exe'), ffOk ? '波形提取、音频裁剪/编码等用到的 ffmpeg；换位置时在这里改。' : '默认路径未找到 ffmpeg.exe，请点「浏览…」选择本机 ffmpeg.exe。');
-      out += pfRow('模型目录', '<input type="text" data-act="gmodelsDir" value="' + esc(e.modelsDir || '') + '" placeholder="ComfyUI models 目录">' + browseBtn('browse-modelsdir', '选模型根目录'), '主模型/LoRA/编码器/VAE 都放在这个目录下；点「浏览…」选文件夹。');
-      out += pfRow('缓存目录', '<input type="text" data-act="gcache" value="' + esc(e.cacheDir || '') + '" placeholder="留空 = 默认">' + browseBtn('browse-cache', '选缓存文件夹'), '模型缓存放这里；路径建议全英文，留空用默认位置。');
+      out += pfCompRow('ffmpeg 程序', '<input type="text" data-act="gffmpeg" value="' + esc(ffOk ? (e.ffmpegPath || '') : '') + '" placeholder="ffmpeg.exe 路径">' + browseBtn('browse-ffmpeg', '选 ffmpeg.exe'), ffOk ? '波形提取、音频裁剪/编码等用到的 ffmpeg；换位置时在这里改。' : '默认路径未找到 ffmpeg.exe，请点「浏览…」选择本机 ffmpeg.exe。');
+      out += pfCompRow('模型目录', '<input type="text" data-act="gmodelsDir" value="' + esc(e.modelsDir || '') + '" placeholder="ComfyUI models 目录">' + browseBtn('browse-modelsdir', '选模型根目录'), '主模型/LoRA/编码器/VAE 都放在这个目录下；点「浏览…」选文件夹。');
+      out += pfCompRow('缓存目录', '<input type="text" data-act="gcache" value="' + esc(e.cacheDir || '') + '" placeholder="留空 = 默认">' + browseBtn('browse-cache', '选缓存文件夹'), '模型缓存放这里；路径建议全英文，留空用默认位置。');
       out += pfSec('性能与启动开关');
-      out += pfRow('显存上限', '<select data-act="gvram">' + optList([['auto','自动（推荐，留余量给桌面）'],['unlimited','不限（可能占满显存）'],['80','用约 80% 显存'],['90','用约 90% 显存']], e.vramBudget) + '</select>', '自动最稳；选「不限」出片可能更快，但桌面和其他程序会卡。');
-      out += pfRow('Spark 加速', '<select data-act="gspark">' + optList([['on','开（快，推荐）'],['off','关（慢一点，显存省一点）']], e.spark) + '</select>', '开启后出片明显更快；显存不够或画面异常时先关掉试试。');
-      out += pfRow('采样预览', '<select data-act="gpreview">' + optList([['on','开（能看到进度预览）'],['off','关（省一点显存）']], e.preview) + '</select>', '开着能早点看到大致画面；省显存可关。');
-      out += pfRow('预加载编解码器', '<select data-act="gpreload">' + optList([['auto','自动（推荐）'],['on','开（启动略慢、出片快）'],['off','关（启动快）']], e.preloadCodecs) + '</select>', '自动让程序自己决定；不懂保持自动。');
-      out += pfRow('文本量化精度', '<select data-act="gtextquant">' + optList([['int8','int8（推荐，省显存）'],['w4a8','w4a8（更省、略损画质）'],['nvfp4a8','nvfp4a8（新卡）'],['auto','默认']], e.textQuant) + '</select>', 'int8 画质和显存最均衡；显存紧再降 w4a8。');
-      out += pfRow('显卡编号', '<select data-act="ggpu">' + optList([['','自动（第 0 块）'],['0','第 0 块'],['1','第 1 块'],['2','第 2 块'],['3','第 3 块']], e.gpuIndex || '') + '</select>', '只有一块显卡就选「自动」；多卡时选要跑生成的那块。');
+      out += '<div class="pf-comp-group">';
+      out += pfCompRow('显存上限', '<select data-act="gvram">' + optList([['auto','自动（推荐，留余量给桌面）'],['unlimited','不限（可能占满显存）'],['80','用约 80% 显存'],['90','用约 90% 显存']], e.vramBudget) + '</select>', '自动最稳；选「不限」出片可能更快，但桌面和其他程序会卡。');
+      out += pfCompRow('Spark 加速', '<select data-act="gspark">' + optList([['on','开（快，推荐）'],['off','关（慢一点，显存省一点）']], e.spark) + '</select>', '开启后出片明显更快；显存不够或画面异常时先关掉试试。');
+      out += pfCompRow('采样预览', '<select data-act="gpreview">' + optList([['on','开（能看到进度预览）'],['off','关（省一点显存）']], e.preview) + '</select>', '开着能早点看到大致画面；省显存可关。');
+      out += pfCompRow('预加载编解码器', '<select data-act="gpreload">' + optList([['auto','自动（推荐）'],['on','开（启动略慢、出片快）'],['off','关（启动快）']], e.preloadCodecs) + '</select>', '自动让程序自己决定；不懂保持自动。');
+      out += pfCompRow('文本量化精度', '<select data-act="gtextquant">' + optList([['int8','int8（推荐，省显存）'],['w4a8','w4a8（更省、略损画质）'],['nvfp4a8','nvfp4a8（新卡）'],['auto','默认']], e.textQuant) + '</select>', 'int8 画质和显存最均衡；显存紧再降 w4a8。');
+      out += pfCompRow('显卡编号', '<select data-act="ggpu">' + optList([['','自动（第 0 块）'],['0','第 0 块'],['1','第 1 块'],['2','第 2 块'],['3','第 3 块']], e.gpuIndex || '') + '</select>', '只有一块显卡就选「自动」；多卡时选要跑生成的那块。');
+      out += '</div>';
       out += pfSec('服务与成片');
-      out += pfRow('服务端口', '<input type="number" data-act="gport" min="1024" max="65535" value="' + esc(e.port) + '">', '本地服务端口号，默认 8765；被占用时换一个（如 8766）。');
-      out += pfRow('成片画质 CRF', '<input type="number" data-act="gcrf" min="0" max="51" value="' + esc(e.crf) + '">', '数字越小画质越好、文件越大；12 接近无损，18 是常用清晰档。');
-      out += pfRow('编码方式', '<select data-act="gencoder">' + optList([['libx264','libx264（通用，推荐）'],['nvenc','nvenc（N 卡硬件编码，快）']], e.encoder) + '</select>', '通用选 libx264；N 显卡想更快导出可选 nvenc。');
-      out += pfRow('额外启动参数', '<input type="text" data-act="gextra" value="' + esc(e.extraArgs || '') + '" placeholder="例如 --spark-reblock-reuse on">', '高级选项，一般留空；填的内容会原样加到启动命令末尾。');
+      out += pfCompRow('服务端口', '<input type="number" data-act="gport" min="1024" max="65535" value="' + esc(e.port) + '">', '本地服务端口号，默认 8765；被占用时换一个（如 8766）。');
+      out += pfCompRow('成片画质 CRF', '<input type="number" data-act="gcrf" min="0" max="51" value="' + esc(e.crf) + '">', '数字越小画质越好、文件越大；12 接近无损，18 是常用清晰档。');
+      out += pfCompRow('编码方式', '<select data-act="gencoder">' + optList([['libx264','libx264（通用，推荐）'],['nvenc','nvenc（N 卡硬件编码，快）']], e.encoder) + '</select>', '通用选 libx264；N 显卡想更快导出可选 nvenc。');
+      out += pfCompRow('额外启动参数', '<input type="text" data-act="gextra" value="' + esc(e.extraArgs || '') + '" placeholder="例如 --spark-reblock-reuse on">', '高级选项，一般留空；填的内容会原样加到启动命令末尾。');
     } else if(videoTab === 'model'){
       const p = g.profile;
       out += '<div class="pf-secbox">';
       out += pfSec('主模型与 LoRA');
       const ckList = telaModelsCache && telaModelsCache.diffusion_models ? telaModelsCache.diffusion_models : [p.checkpoint];
       if(ckList.indexOf(p.checkpoint) < 0) ckList.unshift(p.checkpoint);
-      out += pfRow('主模型', '<select data-act="gmodel">' + optList(ckList.map(x => [x, x.split(/[\\/]/).pop()]), p.checkpoint) + '</select>' + browseBtn('browse-model', '选主模型文件'), '必须带 pruned 剪枝版，否则 tela 读不了；下拉列出的是模型目录里真实存在的主模型。');
+      out += pfCompRow('主模型', '<select data-act="gmodel">' + optList(ckList.map(x => [x, x.split(/[\\/]/).pop()]), p.checkpoint) + '</select>' + browseBtn('browse-model', '选主模型文件'), '必须带 pruned 剪枝版，否则 tela 读不了；下拉列出的是模型目录里真实存在的主模型。');
       out += '<div class="lobe-card"><div class="lobe-head"><label>LoRA（加速 / 风格，可多行）</label><button type="button" class="pf-help" title="点击查看说明">ⓘ</button><button type="button" class="btn" data-act="lobe-add">＋ 添加</button></div>'
         + '<div class="pf-tip" hidden>每行 = 路径框 · 📁浏览 · 强度(0~2) · 启用开关 · ✕删除，真实写进 genParams.lobes / genParams.profile.loras，并传给后端启动参数；强度调高风格更明显，1 为标准；真正加载 LoRA 出片需模型后端读取这些参数。</div>'
         + '<div class="lobe-colhead"><span>#</span><span>路径</span><span>浏览</span><span>强度</span><span>开</span><span>删</span></div>'
@@ -387,9 +404,9 @@
       out += '</div>';
       out += '<div class="pf-secbox">';
       out += pfSec('必需配套模型（缺一不可）');
-      out += pfRow('文本编码器', '<input type="text" data-act="gte" value="' + esc(p.textEncoder || '') + '">' + browseBtn('browse-te', '选文本编码器'), '放 text_encoders 目录：qwen3vl_32b_minimax_h3_int8_convrot.safetensors');
-      out += pfRow('视频 VAE', '<input type="text" data-act="gvae" value="' + esc(p.videoVae || '') + '">' + browseBtn('browse-vvae', '选视频 VAE'), '放 vae 目录：minimax_h3_video_vae_int8_convrot.safetensors');
-      out += pfRow('音频 VAE', '<input type="text" data-act="gavae" value="' + esc(p.audioVae || '') + '">' + browseBtn('browse-avae', '选音频 VAE'), '放 vae 目录：minimax_h3_audio_vae_fp32.safetensors');
+      out += pfCompRow('文本编码器', '<input type="text" data-act="gte" value="' + esc(p.textEncoder || '') + '">' + browseBtn('browse-te', '选文本编码器'), '放 text_encoders 目录：qwen3vl_32b_minimax_h3_int8_convrot.safetensors');
+      out += pfCompRow('视频 VAE', '<input type="text" data-act="gvae" value="' + esc(p.videoVae || '') + '">' + browseBtn('browse-vvae', '选视频 VAE'), '放 vae 目录：minimax_h3_video_vae_int8_convrot.safetensors');
+      out += pfCompRow('音频 VAE', '<input type="text" data-act="gavae" value="' + esc(p.audioVae || '') + '">' + browseBtn('browse-avae', '选音频 VAE'), '放 vae 目录：minimax_h3_audio_vae_fp32.safetensors');
       const miss = [];
       if(!/pruned/i.test(p.checkpoint || '')) miss.push('主模型必须带 pruned 剪枝版 → diffusion_models/');
       TELA_DEFAULTS.required.forEach(([k, rel]) => { if(!p[k]) miss.push('缺少 ' + rel + ' → ' + rel.split('/')[0] + ' 目录'); });
