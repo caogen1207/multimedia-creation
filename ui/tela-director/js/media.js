@@ -179,14 +179,25 @@ function watchGridFit(grid){ if(!grid || _gridWatched.has(grid)) return; _gridWa
 function nameRowHtml(full){ const f = String(full == null ? '' : full); return '<span class="tag" data-full="' + esc(f) + '" title="' + esc(f) + '" aria-label="' + esc(f) + '">' + esc(smartCutName(f, 26)) + '</span>'; } // 初值用旧字符预算，渲染后 fitCardNames 按真实宽度精修
 window.fitCardNames = fitCardNames; window.scheduleNameFit = scheduleFit;
 
-/* —— 片段视图：当前选中片段（轨道段/音频段）引用的素材集合 —— */
+/* —— 片段视图：当前选中片段在「AI 生成时实际引用的参考素材」集合（首尾帧图/驱动音频/多参参考图/视频转视频原视频）。
+   与「是否加到时间轴」无关；从生成时写入的 c.genRefs 读取，旧素材无该字段则不误判。 —— */
 function selectedRefIds(){
   const ids = new Set(), urls = new Set();
-  S.clips.concat(S.clips2).forEach(c => { if(c.sel){ if(c.srcId) ids.add(c.srcId); (c.versions || []).forEach(u => urls.add(u)); } });
-  S.auds.forEach(a => { if(a.sel){ if(a.srcId) ids.add(a.srcId); if(a.url) urls.add(a.url); } });
+  S.clips.concat(S.clips2).forEach(c => {
+    if(!c.sel || !Array.isArray(c.genRefs)) return;
+    c.genRefs.forEach(r => { if(!r) return; if(r.id != null) ids.add(r.id); if(r.url) urls.add(r.url); });
+  });
   const nSel = S.clips.concat(S.clips2).filter(c => c.sel).length + S.auds.filter(a => a.sel).length;
   return { ids, urls, nSel };
 }
+window.selectedRefIds = selectedRefIds;
+/* 选中的时间轴素材是否真的有「AI 生成输入引用」且命中媒体架：有才自动切引用页 */
+function hasSelectedRefs(){
+  const r = selectedRefIds();
+  if(!r.nSel || (!r.ids.size && !r.urls.size)) return false;
+  return (S.all || []).some(a => (a.id != null && r.ids.has(a.id)) || (a.url && r.urls.has(a.url)));
+}
+window.hasSelectedRefs = hasSelectedRefs;
 
 /* —— 类型维（左列）匹配：图片/视频按媒体类型；音乐/语音按 subtype；角色/场景/道具/构图 = 分镜类型（跨图与视频） —— */
 function matchType(a, m){
@@ -235,7 +246,11 @@ function renderAll(){
   g.innerHTML = '';
   const q = (S.q || '').trim().toLowerCase();
   const src = S.src || 'all', m = S.mtype || 'all';
-  const ref = (src === 'clip') ? refSourceSet() : null;
+  /* 「引用」页：优先显示当前选中片段的 AI 生成输入引用（genRefs）；无时间轴选中时回退点选素材卡的引用关系 */
+  const selRef0 = (src === 'clip') ? selectedRefIds() : null;
+  const ref = (src === 'clip') ? ((selRef0 && selRef0.nSel && (selRef0.ids.size || selRef0.urls.size))
+    ? { ids: selRef0.ids, urls: selRef0.urls, note: '选中片段没有可显示的 AI 生成引用素材（首尾帧/驱动音频/多参参考图/原视频）' }
+    : refSourceSet()) : null;
   const list = S.all.filter(a => {
     if(!matchType(a, m)) return false;
     // 需求②：「引用」视图默认清空，只在点选某素材后显示与它有可解释引用关系的素材
@@ -474,8 +489,8 @@ setInterval(() => {
   if(lastSelFp === ''){ lastSelFp = fp; renderAll(); return; } // 首轮只记录基线：showcase 自动选中首片段不算「用户选片段」，开页仍落「全部」视图（M1 语义）
   if(fp !== lastSelFp){
     lastSelFp = fp;
-    // 批次D2-6a：时间轴选中片段 → 媒体架自动切「片段」视图（全取消自动回「全部」；顶行钮手动切换不受影响）
-    if(selArr.length && S.src !== 'clip') S.src = 'clip';
+    // 仅当选中片段有 AI 生成输入引用（genRefs）时才自动切「引用」页；无引用不切，全取消回「全部」
+    if(selArr.length && hasSelectedRefs() && S.src !== 'clip') S.src = 'clip';
     else if(!selArr.length && S.src === 'clip') S.src = 'all';
     document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
     renderAll();
@@ -491,7 +506,7 @@ document.addEventListener('click', (e) => {
     const cel = e.target && e.target.closest ? e.target.closest('[class*="clip"],[class*="seg"]') : null;
     if(!cel || !cel.closest('.timeline')) return; // 时间轴窗(class .timeline——面板无 id="timeline"，e 脚本实证)；提示词窗 tab-clip 不在时间轴窗内，天然排除
     setTimeout(() => {
-      const hasSel = S.clips.concat(S.clips2).some(c => c.sel) || S.auds.some(a => a.sel);
+      const hasSel = hasSelectedRefs();
       if(hasSel && S.src !== 'clip'){
         S.src = 'clip';
         lastSelFp = S.clips.concat(S.clips2, S.auds).filter(x => x.sel).map(x => x.id).join(',') + '|' + S.clips.length + '/' + S.clips2.length + '/' + S.auds.length;

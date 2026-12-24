@@ -1,5 +1,29 @@
 'use strict';
 /* ================= 运行（真实生成 · 异步任务 + 监视器实时预览/进度倒计时/取消） ================= */
+/* 收集本次 AI 生成实际引用的参考素材（首尾帧图 / 驱动音频 / 多参参考图 / 视频转视频原视频）。
+   与「是否加入时间轴」无关，只记真正喂给模型的输入素材，写进同名 JSON 侧车与片段 genRefs。 */
+function collectGenRefs(c, g){
+  const out = [], seen = new Set();
+  const put = (url, name, kind) => {
+    if(!url || seen.has(url)) return;
+    seen.add(url);
+    const hit = (S.all || []).find(a => a.url === url || (name && a.name === name));
+    out.push({ id: hit ? hit.id : (name || url), url, name: name || (hit && hit.name) || '',
+      kind: kind || (hit && hit.kind) || 'img' });
+  };
+  if(c){
+    if(c.headSlot && c.headSlot.img) put(c.headSlot.img, c.headSlot.name || '首帧图', 'img');
+    if(c.tailSlot && c.tailSlot.img) put(c.tailSlot.img, c.tailSlot.name || '尾帧图', 'img');
+    if(c.driveAudio && c.driveAudio.url) put(c.driveAudio.url, c.driveAudio.name, 'aud');
+    (c.refs || []).forEach(r => put(r.url, r.name, r.kind || 'img'));
+  }
+  const rq = (g && g.request) || {};
+  if(rq.firstFrame) put(rq.firstFrame, '', 'img');
+  if(rq.lastFrame) put(rq.lastFrame, '', 'img');
+  if(Array.isArray(rq.reference_images)) rq.reference_images.forEach(u => put(typeof u === 'string' ? u : (u && u.url), '', 'img'));
+  if(rq.source_video) put(rq.source_video, '', 'vid');
+  return out;
+}
 $('btnRun').onclick = async () => {
   if(S.running) return;
   const GI = (window.GenInfo = window.GenInfo || {});
@@ -47,11 +71,14 @@ $('btnRun').onclick = async () => {
     }
   } catch (e) { toast('首尾帧自动截帧出错：' + String((e && e.message) || e) + '（保持空占位继续生成）'); }
   const g = (window.ensureGenParams && c) ? window.ensureGenParams(c) : (c && c.genParams) || {};
+  const genRefs = collectGenRefs(c, g);
+  if(c) c.genRefs = genRefs; // 片段上同步保存，供媒体架「引用」页识别
   const payload = {
     action: 'render',
     prompt,
     title: g.title || '',
     shotType: g.shotType || 'video',
+    references: genRefs,
     engine: g.engine, profile: g.profile, request: g.request
   };
   S.running = true;
@@ -86,6 +113,7 @@ $('btnRun').onclick = async () => {
     if(c){
       c.versions = [url]; c.cur = 0; c.gen = true;
       c.srcId = j.file; c.mediaKind = 'vid'; c.name = j.file.replace(/\.mp4$/i, '');
+      if(Array.isArray(j.references)) c.genRefs = j.references;
       if(j.dur){ c.dur = Math.round(j.dur * 24) / 24; c.srcDur = j.dur; }
       if(window.packMain) window.packMain();
       if(window.renderClips) renderClips();
