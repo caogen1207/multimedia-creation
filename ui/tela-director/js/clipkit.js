@@ -188,13 +188,13 @@
       out += row('接帧', '<select data-act="clipjoin"><option value="39">◆ 39 帧</option><option value="24">◆ 24 帧</option><option value="0">◆ 0 帧</option></select>', 'join');
       out += row('种子', '<span class="val-txt">' + S.seed + '（全局 · 二采锁定）</span>');
       out += rng('gpscale', '缩放', 'scale', 20, 300, 1, '%');
-      out += row('等比缩放', '<input type="checkbox" data-act="gpratio"' + (p.keepRatio !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">锁定宽高比，改缩放时不变形</span>');
-      out += row('背景填充', '<select data-act="gpbg"><option value="blur"' + ((p.bgFill || 'blur') === 'blur' ? ' selected' : '') + '>模糊铺底</option><option value="dark"' + (p.bgFill === 'dark' ? ' selected' : '') + '>深色留边</option><option value="white"' + (p.bgFill === 'white' ? ' selected' : '') + '>白色留边</option><option value="stretch"' + (p.bgFill === 'stretch' ? ' selected' : '') + '>拉伸铺满</option></select>');
+      out += row('等比缩放', '<input type="checkbox" data-act="gpratio"' + (p.keepRatio !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">勾选 = 等比（宽高一起放大不变形）；取消 = 只横向拉伸填满</span>');
+      out += row('背景填充', '<select data-act="gpbg"><option value="blur"' + ((p.bgFill || 'blur') === 'blur' ? ' selected' : '') + '>模糊铺底（图片真实模糊）</option><option value="dark"' + (p.bgFill === 'dark' ? ' selected' : '') + '>深色留边</option><option value="white"' + (p.bgFill === 'white' ? ' selected' : '') + '>白色留边</option><option value="stretch"' + (p.bgFill === 'stretch' ? ' selected' : '') + '>拉伸铺满</option></select>');
       out += row('蒙版', '<select data-act="gpmask"><option value="none"' + ((p.mask || 'none') === 'none' ? ' selected' : '') + '>无</option><option value="rect"' + (p.mask === 'rect' ? ' selected' : '') + '>矩形</option><option value="round"' + (p.mask === 'round' ? ' selected' : '') + '>圆角</option><option value="ellipse"' + (p.mask === 'ellipse' ? ' selected' : '') + '>椭圆</option><option value="fade"' + (p.mask === 'fade' ? ' selected' : '') + '>柔和渐隐</option></select>');
       out += rng('gpbeauty', '美颜', 'beauty', 0, 100, 1, '%');
       out += rng('gpbody', '美体', 'body', 0, 100, 1, '%');
       out += row('导出本段', '<button type="button" class="btn" data-act="export">⤓ 导出</button>');
-      out += '<div class="pf-note">画面参数按片段存 genParams.pic，缩放/背景/蒙版/美颜在缩略图与监视器预览实时生效；AI 重绘级美体需后端渲染。</div>';
+      out += '<div class="pf-note">画面参数按片段存 genParams.pic（随快照保存）。缩放/等比/蒙版/美颜与背景色在缩略图与监视器预览实时生效；「模糊铺底」对图片素材用自身画面做真模糊，视频片段暂无静帧底时退回暗色渐变底（如实说明）；美体属 AI 重绘，只存参数待后端。</div>';
     } else if(videoTab === 'audio'){
       const a = g.audio || (g.audio = {});
       const rng = (act, label, key, min, max, step, unit) => row(label,
@@ -210,7 +210,7 @@
       out += rng('gapitch', '变调', 'pitch', -12, 12, 1, ' 半音');
       out += rng('gapan', '立体声平衡', 'pan', -100, 100, 5, '%');
       out += row('生成声音', '<input type="checkbox" data-act="gasound"' + (g.sound !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">不勾选 = 不生成声音（胶囊显示🔇）</span>');
-      out += '<div class="pf-note">音量/淡入淡出/平衡在预览播放时生效；响度统一/声道分离/人声美化/变调存片段参数，真正音频重算需后端。</div>';
+      out += '<div class="pf-note">音量 = 预览音量；淡入/淡出 = 播放头在本段内位置做增益包络；立体声平衡走 WebAudio 声道 pan（第一次设平衡且已点 ▶ 播放后接入，浏览器自动播放策略要求先有点击手势，故未点播放前预览保持静音）。响度统一/声道分离/人声美化/变调只存片段参数，真正音频重算需后端。</div>';
     } else if(videoTab === 'speed'){
       const sp = window.TelaFx ? window.TelaFx.clipSpeed(c) : (c.speed || 1);
       out += '<div class="pf-row"><label>升格倍率</label>' + ['1', '0.5', '0.25'].map(v => '<button type="button" class="btn' + (String(sp) === v ? ' primary' : '') + '" data-act="gspeed" data-v="' + v + '">' + v + '×</button>').join('') + '</div>';
@@ -513,9 +513,24 @@
         const y = (ev.clientY - r.top) / r.height * curveCv.height;
         return { i: Math.max(0, Math.min(4, Math.round(x / curveCv.width * 4))), v: Math.max(0, Math.min(1, 1 - y / curveCv.height)) };
       };
-      curveCv.onpointerdown = ev => { const p = ptAt(ev); dragIdx = p.i; curveCv.setPointerCapture && curveCv.setPointerCapture(ev.pointerId); const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; const pts = g.adjust.curve || (g.adjust.curve = [0, 0.25, 0.5, 0.75, 1]); pts[dragIdx] = Math.round(p.v * 100) / 100; drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c); } };
-      curveCv.onpointermove = ev => { if(dragIdx < 0) return; const p = ptAt(ev); const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.adjust.curve[dragIdx] = Math.round(p.v * 100) / 100; drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c); } };
-      curveCv.onpointerup = () => { dragIdx = -1; };
+      const curveInit = (c) => { const g = window.ensureGenParams(c); g.adjust = g.adjust || {}; if(!Array.isArray(g.adjust.curve) || g.adjust.curve.length !== 5) g.adjust.curve = [0, 0.25, 0.5, 0.75, 1]; return g.adjust.curve; };
+      /* 返修④：曲线拖拽健壮性——setPointerCapture 失败（合成指针/不支持）不得中断写值；拖动前先初始化控制点 */
+      curveCv.onpointerdown = ev => {
+        const p = ptAt(ev); dragIdx = p.i;
+        try { if(curveCv.setPointerCapture) curveCv.setPointerCapture(ev.pointerId); } catch (e) { }
+        const c = selectedClip(); if(!c) return;
+        curveInit(c)[dragIdx] = Math.round(p.v * 100) / 100;
+        drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c);
+      };
+      curveCv.onpointermove = ev => {
+        if(dragIdx < 0) return;
+        const p = ptAt(ev); const c = selectedClip(); if(!c) return;
+        curveInit(c)[dragIdx] = Math.round(p.v * 100) / 100;
+        drawAdCurve(); if(window.applyClipVisual) window.applyClipVisual(c);
+      };
+      curveCv.onpointerup = ev => { try { if(curveCv.releasePointerCapture && ev && ev.pointerId != null) curveCv.releasePointerCapture(ev.pointerId); } catch (e) { } dragIdx = -1; };
+      curveCv.onpointercancel = () => { dragIdx = -1; };
+      curveCv.onpointerleave = () => { if(dragIdx >= 0) { /* 拖出画布不中断：靠 pointerup 收尾 */ } };
     }
     pf.querySelectorAll('[data-tone]').forEach(dot => {
       const c = selectedClip();

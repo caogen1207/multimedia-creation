@@ -364,6 +364,7 @@ function renderTrackClips(v, list, numBase, tkKey){
     d.innerHTML = inner;
     const tbMedia = d.querySelector('.clip-body img, .clip-body video');
     if(tbMedia) applyMediaTransform(tbMedia, c); // U2b：缩略图同步镜像/裁剪视觉
+    clipBgFillInto(d.querySelector('.clip-body'), tbMedia, (((c.genParams || {}).pic) || {}).bgFill || 'blur'); // 返修③：模糊铺底真实化（每次渲染都重建）
     d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
     if(window.getClipGenMode){
       const gm = window.getClipGenMode(c);
@@ -776,6 +777,7 @@ function renderPreviewAt(t){
     };
     try { v.playbackRate = clipSpeed(c); } catch { } // U2b：升格慢放倍率（0.5×/0.25×）
     applyMediaTransform(v, c); // U2b：镜像/裁剪视觉
+    applyClipAudioFx(v, c, Math.max(0, Math.min(Number(c.dur) || 0, S.playT - c.start))); // 返修①：音频页「音量/淡入淡出/立体声平衡」真实作用到预览播放
     if(!srcChanged && v.readyState >= 1) applySeek();
     else if(!_pvTailing){ _pvTailing = true; const once = () => { _pvTailing = false; applySeek(); }; v.addEventListener('loadedmetadata', once, { once: true }); v.addEventListener('canplay', once, { once: true }); }
   } else {
@@ -1713,6 +1715,46 @@ function clipSourceTime(c, local){
   const l = Math.max(0, Math.min(Number(c && c.dur) || 0, local));
   return c && c.reversed ? inP + (c.dur - l) * sp : inP + l * sp;
 }
+/* ===== W2b 返修①：音频页参数真实作用到预览播放 =====
+   音量 = media.volume；淡入/淡出 = 按播放头在本段内的位置做增益包络；立体声平衡 = WebAudio StereoPanner（懒接线，
+   仅当已点 ▶ 播放解除静音且平衡≠0 时才接；接不上如实退回：音量/淡入淡出仍生效，平衡只存参数）。
+   边界如实：响度统一 / 声道分离 / 人声美化 / 变调 需后端音频重算，这里只存片段参数。 */
+const _pvAudio = new WeakMap();
+let _pvAudioCtx = null, _pvAudioFailed = false;
+function clipAudioGainAt(c, local){
+  const a = ((c && c.genParams) || {}).audio || {};
+  let g = a.vol != null ? Math.max(0, Math.min(2, Number(a.vol) / 100)) : 1;
+  const fi = Math.max(0, Number(a.fi) || 0), fo = Math.max(0, Number(a.fo) || 0), dur = Number(c && c.dur) || 0;
+  if(fi > 0 && local < fi) g *= local / fi;
+  if(fo > 0 && dur - local < fo) g *= Math.max(0, (dur - local) / fo);
+  return Math.max(0, Math.min(2, g));
+}
+function applyClipAudioFx(el, c, local){
+  if(!el || !c || el.tagName !== 'VIDEO') return;
+  const g = c.genParams || {}, a = g.audio || {};
+  const noSound = g.sound === false;
+  const vol = a.vol != null ? Number(a.vol) : 100;
+  /* 浏览器自动播放策略：无用户手势时预览保持静音；点过 ▶ 播放（S.playing 为真）后才真正出声 */
+  const audible = !noSound && vol > 0 && !!S.playing;
+  try { el.muted = !audible; } catch { }
+  try { el.volume = Math.max(0, Math.min(1, clipAudioGainAt(c, local))); } catch { }
+  const pan = audible ? Math.max(-1, Math.min(1, (Number(a.pan) || 0) / 100)) : 0;
+  if(!audible || _pvAudioFailed) return;
+  try {
+    let node = _pvAudio.get(el);
+    if(!node && pan !== 0){
+      if(!_pvAudioCtx) _pvAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(_pvAudioCtx.state === 'suspended' && _pvAudioCtx.resume) _pvAudioCtx.resume();
+      const src = _pvAudioCtx.createMediaElementSource(el);
+      const panner = _pvAudioCtx.createStereoPanner();
+      src.connect(panner); panner.connect(_pvAudioCtx.destination);
+      node = { src: src, pan: panner };
+      _pvAudio.set(el, node);
+    }
+    if(node && node.pan) node.pan.pan.value = pan;
+  } catch (e) { _pvAudioFailed = true; }
+}
+window.applyClipAudioFx = applyClipAudioFx; window.clipAudioGainAt = clipAudioGainAt;
 function applyMediaTransform(el, c){
   if(!el || !c) return;
   const mir = c.mirrored ? ' scaleX(-1)' : '';
@@ -1720,9 +1762,11 @@ function applyMediaTransform(el, c){
   const g = c.genParams || {};
   const pic = g.pic || {}, ad = g.adjust || {};
   const scalePct = Math.max(20, Math.min(300, Number(pic.scale) || 100)) / 100;
+  const keepRatio = pic.keepRatio !== false; // 返修②：等比缩放真起作用——勾选=等比，取消=只横向拉伸（不再锁定宽高比）
+  const scaleTxt = (s) => keepRatio ? 'scale(' + s + ')' : 'scale(' + s + ', 1)';
   const transOverlay = transitionStyleAt(c);
   if(!crop || !crop.ratio || crop.ratio === 'free'){
-    el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + (scalePct !== 1 ? ' scale(' + scalePct + ')' : '') + (transOverlay ? ' ' + transOverlay.transform : '');
+    el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + (scalePct !== 1 ? ' ' + scaleTxt(scalePct) : '') + (transOverlay ? ' ' + transOverlay.transform : '');
     el.style.clipPath = transOverlay ? transOverlay.clipPath : maskClipPath(pic.mask, ad.mask, ad.feather || 0);
     el.style.opacity = transOverlay ? transOverlay.opacity : '';
     el.style.filter = visualFilter(c);
@@ -1733,13 +1777,13 @@ function applyMediaTransform(el, c){
   const a = (nat[0] || 16) / (nat[1] || 9);
   const RZ = { '1:1': 1, '16:9': 16 / 9, '9:16': 9 / 16, '4:3': 4 / 3 };
   const rz = RZ[crop.ratio];
-  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' scale(' + scalePct + ')'; el.style.clipPath = ''; el.style.filter = visualFilter(c); return; }
+  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' ' + scaleTxt(scalePct); el.style.clipPath = ''; el.style.filter = visualFilter(c); return; }
   const fr = a > rz ? (rz / a) : (a / rz);
   let iv = 0, ih = 0;
   if(a > rz) ih = (1 - fr) * 50; else iv = (1 - fr) * 50;
   const z = Math.max(1, Math.min(3, Number(crop.zoom) || 1));
   el.style.clipPath = transOverlay ? transOverlay.clipPath : 'inset(' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '% ' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '%)';
-  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' scale(' + (z * scalePct) + ')' + (transOverlay ? ' ' + transOverlay.transform : '');
+  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' ' + scaleTxt(z * scalePct) + (transOverlay ? ' ' + transOverlay.transform : '');
   el.style.opacity = transOverlay ? transOverlay.opacity : '';
   el.style.filter = visualFilter(c);
 }
@@ -1817,6 +1861,32 @@ function transitionStyleAt(c){
   return null;
 }
 /* W2b：参数面板改完重新渲染该片段缩略图与监视器预览 */
+/* ===== W2b 返修③：「模糊铺底」真实化 =====
+   图片素材片段：用片段自身画面做模糊底（真实模糊，缩略图 letterbox 区可见）。
+   视频素材片段：仅带 poster 时能做静帧模糊底，否则退回暗色渐变底——界面如实标注，不假称真模糊。 */
+function clipBgFillInto(body, media, bg){
+  if(!body) return false;
+  let fillSrc = '';
+  if(media){
+    if(media.tagName === 'IMG' && media.getAttribute('src')) fillSrc = media.getAttribute('src');
+    else if(media.tagName === 'VIDEO'){ const po = media.getAttribute('poster') || ''; if(po) fillSrc = po; }
+  }
+  let fill = null;
+  body.querySelectorAll(':scope > div.clip-bgfill').forEach(x => { fill = x; });
+  if(bg === 'blur' && fillSrc){
+    if(!fill){
+      fill = document.createElement('div');
+      fill.className = 'clip-bgfill';
+      fill.setAttribute('aria-hidden', 'true');
+      body.insertBefore(fill, body.firstChild);
+    }
+    if(fill.dataset.src !== fillSrc){ fill.dataset.src = fillSrc; fill.style.backgroundImage = 'url("' + fillSrc + '")'; }
+    return true;
+  }
+  if(fill) fill.remove();
+  return false;
+}
+window.clipBgFillInto = clipBgFillInto;
 function applyClipVisual(c){
   if(!c) return;
   const g = c.genParams || {}, pic = g.pic || {};
@@ -1826,9 +1896,17 @@ function applyClipVisual(c){
     const body = d.querySelector('.clip-body'); if(body) body.style.background = bgCss;
     d.style.background = bgCss;
     const m = d.querySelector('.clip-body img, .clip-body video'); if(m) applyMediaTransform(m, c);
+    clipBgFillInto(body, m, bg);
   });
   const p = document.getElementById('stage');
-  if(p){ p.style.background = bgCss; if(_pvEl && findFrameClipAt(S.playT) === c) applyMediaTransform(_pvEl, c); }
+  if(p){
+    p.style.background = bgCss;
+    if(_pvEl && findFrameClipAt(S.playT) === c){
+      applyMediaTransform(_pvEl, c);
+      applyClipAudioFx(_pvEl, c, Math.max(0, Math.min(Number(c.dur) || 0, S.playT - c.start)));
+      if(getComputedStyle(p).position !== 'static') clipBgFillInto(p, _pvEl, bg);
+    }
+  }
 }
 window.applyClipVisual = applyClipVisual;
 /* 从视频片段截取指定片内时刻的一帧 → JPEG dataURL（倒放片段按反向映射取源帧）。
