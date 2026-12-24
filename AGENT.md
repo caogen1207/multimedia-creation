@@ -39,6 +39,7 @@
 
 ## 五、常见任务与坑
 - **字段持久化**：新增/改界面字段要同时改 `collectCfg()`、`cfgFromBackend()`、`applyCfg()` 及三个写回后端的 values 对象（`cfgValuesObj`、`schedulePendingSync`、`syncBackendConfig`）。曾漏 `imgModelPreset` 致下拉框不保存。后端 `studio-config-set` 的 keep 正则 `/^(img|vid|mus|voice)[A-Z]|.../` 已放行 img* 字段，通常无需改后端。
+- **全局参数配置总账（硬规则）**：`config/params-manifest.json` 是整个界面所有参数配置的**唯一总账**，由 `lib/params-manifest.js` 生成，后端在每次参数落盘后自动同步（创作页 `studio-save-config` / `studio-config-set`、导演台 `tela-director-state.json` 保存）。**今后界面只要新增或修改任何参数配置，必须同步更新 `lib/params-manifest.js` 的 `SOURCES`（新增页面/配置文件时）与 `PARAM_LABELS`（新增字段中文说明），然后重新生成总账并确认 `unknownFields` 为空**；未登记的新字段会被总账 `unknownFields` 列出作为告警。总账本身勿手工改值，它是各配置文件的实时快照。
 - **字段显隐**：`#panel-image .field{display:flex}` 会压过 `hidden` 属性；隐藏字段要用行内 `style.display`，或加 `#id[hidden]{display:none!important}`。模式显隐走 `data-show` + `applyShow()`。
 - **模式联动**：`setImgMode()` → `applyShow()`（按 `data-show` 显隐）+ `syncRefModeUi()` 等；初始加载走 `setImgMode(localStorage 保存的模式)`。多图参考的"参考方式"固定为 edit（该字段已隐藏，内部仍 `sel.value='edit'`）。
 - **包自引用陷阱（最高优先级隐患）**：凡 `import ... from "dsh-qwen-studio/video-host"` / `"film-host"` 在改名 `-custom` 包里会解析到 profile 里另一个纯净插件 → 同名工具冲突 → fiber 加载失败（表现为**侧栏入口消失**）。必须用相对路径 `../video/index.js` / `../film/index.js`。**`dev\src\index.ts` L32-33 当前又是自引用，下次构建前必先改回。**
