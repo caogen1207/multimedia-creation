@@ -25,7 +25,7 @@
     '.ovf-dd button{display:block; text-align:left; border:none; background:transparent; color:#ccd4e2; font-size:12px; padding:6px 9px; border-radius:6px; cursor:pointer}',
     '.ovf-dd button:hover{background:rgba(108,140,255,.16); color:#fff}',
     // P21：提示词窗内参数面
-    '.pface{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:9px; padding:10px 12px}',
+    '.pface{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:9px; padding:4px 3px}',
     '.pface[hidden]{display:none}',
     '.pf-group{border:1px solid var(--line); border-radius:9px; background:#101014; flex:none}',
     '.pf-hd{display:flex; align-items:center; gap:7px; padding:7px 11px; font-size:12px; font-weight:600; color:#c6cfdc; cursor:pointer; user-select:none}',
@@ -50,7 +50,7 @@
     '.tab-clip{color:var(--cyan) !important}',
     '.pf-tabs .ovf-btn{flex:none}',
     // 5 大分类按钮默认宽度全部可见零收纳（预算紧凑：内边距/间距收紧，窄窗仍由 OverflowBar ▾ 收纳）
-    '.pf-tabs{gap:2px;padding:3px 4px}',
+    '.pf-tabs{gap:2px;padding:2px 2px}',
     '.pf-tab{padding:1px 4px 2px;gap:2px}',
     // 小肥猴 H3-tela 三页：通俗分组小标题 + 一行短提示 + 无折叠分组
     '.pf-sec{font-size:11px;font-weight:700;color:var(--cyan);padding:7px 2px 3px;margin-top:4px;border-bottom:1px dashed #2a2f3d;letter-spacing:.3px}',
@@ -70,10 +70,10 @@
     '.pf-main .pf-row.pf-row-comp select,.pf-main .pf-row.pf-row-comp input[type=text],.pf-main .pf-row.pf-row-comp input[type=number]{flex:1 1 auto;min-width:0;max-width:100%;margin-left:auto;height:22px;padding:0 5px;font-size:11px}',
     '.pf-main .pf-row.pf-row-comp .btn,.pf-main .pf-row.pf-row-comp .browse-btn{flex:none}',
     '.pf-main .pf-row.pf-row-comp .pf-help{margin-left:0}',
-    '.pf-main .pf-comp-group{border:1px solid rgba(56,189,248,.16);border-radius:8px;background:rgba(56,189,248,.04);padding:3px 8px;margin:2px 0 4px}',
+    '.pf-main .pf-comp-group{border:1px solid rgba(56,189,248,.16);border-radius:8px;background:rgba(56,189,248,.04);padding:2px 3px;margin:2px 0 3px}',
     '.pf-secbox .pf-comp-group{border:none;background:transparent;padding:0;margin:0}', // 性能组已在外层 .pf-secbox 卡片内：去掉重复边框/底色
     // 提示词页：同款淡青卡片包裹 + 标题行(字数/粘贴/清空/恢复) + 舒展易读文本框
-    '.pf-main.pf-prompt-main .pf-prompt-card{flex:1; min-height:0; display:flex; flex-direction:column; margin:3px 4px 2px; padding:2px 8px 4px}',
+    '.pf-main.pf-prompt-main .pf-prompt-card{flex:1; min-height:0; display:flex; flex-direction:column; margin:2px 0 1px; padding:2px 2px 3px}',
     '.pf-main.pf-prompt-main .pf-prompt-head{display:flex; align-items:center; gap:6px; flex:none; padding-bottom:3px; margin-bottom:4px; border-bottom:1px dashed #23232a}',
     '.pf-main.pf-prompt-main .pf-prompt-head .pf-sec{border:none; margin:0; padding:2px 0; font-size:11.5px}',
     '.pf-main.pf-prompt-main .pf-prompt-meta{margin-left:auto; display:flex; align-items:center; gap:4px}',
@@ -104,8 +104,8 @@
     '.pf-help:hover,.pf-help.open{color:var(--cyan)}',
     '.pf-tip[hidden]{display:none}',
     // 排版 v2：分组卡片框 + LoRA 表格式（列头与每行同一 grid 模板，五列上下对齐）
-    '.pf-secbox{border:1px solid rgba(56,189,248,.16);border-radius:9px;background:rgba(56,189,248,.05);padding:2px 8px 7px;margin:6px 0}',
-    '.lobe-card{border:1px solid #232a38;border-radius:8px;background:#0d1015;padding:4px 7px 5px;margin:5px 0}',
+    '.pf-secbox{border:1px solid rgba(56,189,248,.16);border-radius:9px;background:rgba(56,189,248,.05);padding:2px 3px 5px;margin:4px 0}',
+    '.lobe-card{border:1px solid #232a38;border-radius:8px;background:#0d1015;padding:3px 3px 4px;margin:4px 0}',
     '.lobe-head{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);padding:1px 0}',
     '.lobe-head label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.lobe-head .btn{flex:none;font-size:11px;padding:2px 8px}',
@@ -177,13 +177,13 @@
   /* ================= 参数面板两级结构：顶 5 大按钮 + 左竖子菜单 + 内容区 =================
      内容渲染函数尽量原样复用（genParams 落盘、滑杆↔数字联动、标签库仅提示词页存在、⏎/复位等）。 */
   const VIDEO_GROUPS = [
-    ['gen', 'AI生成', '✦', [['prompt', '提示词', '✎'], ['sample', '采样', '⚙'], ['engine', '引擎', '▣'], ['model', '模型', '◈']]],
+    ['gen', 'AI生成', '✦', [['prompt', '提示词', '✎'], ['sample', '采样', '⚙'], ['engine', '引擎', '▣'], ['model', '模型', '◈'], ['info', '生成信息', '▤']]],
     ['edit', '视频编辑', '✂', [['pic', '画面', '▤'], ['audio', '音频', '♪'], ['speed', '变速', '⏩'], ['anim', '动画', '✨'], ['adjust', '调整', '◐']]],
     ['replace', '人物替换', '👤', []],
     ['upscale', '超分', '⬆', []],
 ['ai', 'AI导演', '✧', []], // 需求⑥：图标与「AI导演」文字不重复（原 'AI' 拼出「AIAI导演」）
   ];
-  const VIDEO_TABS = [['prompt', '提示词'], ['sample', '采样'], ['engine', '引擎'], ['model', '模型'], ['ai', 'AI导演'], ['pic', '画面'], ['audio', '音频'], ['speed', '变速'], ['anim', '动画'], ['adjust', '调整']];
+  const VIDEO_TABS = [['prompt', '提示词'], ['sample', '采样'], ['engine', '引擎'], ['model', '模型'], ['info', '生成信息'], ['ai', 'AI导演'], ['pic', '画面'], ['audio', '音频'], ['speed', '变速'], ['anim', '动画'], ['adjust', '调整']];
   let videoGroup = 'gen', videoTab = 'prompt';
   /* —— 小肥猴 H3-tela Studio 本机真实预填（与 lib/tela-director-gen.js DEFAULTS 一致） —— */
   const TELA_MODELS_ROOT = 'D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models';
@@ -407,8 +407,6 @@
       out += pfCompRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc((c.tailSlot && c.tailSlot.img) || r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '与时间轴上的「尾帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
       out += pfCompRow('负面词（可选）', '<input type="text" data-act="gneg" value="' + esc(g.neg || '') + '" placeholder="不希望出现的元素，如 模糊、畸变、水印">', '写上不想出现的东西；留空即可，不懂不用填。');
       out += '</div>';
-      out += '<div class="pf-row" style="margin-top:6px"><button type="button" class="btn" data-act="gcmd">查看真实命令</button><button type="button" class="btn primary" data-act="grun">用这套参数生成</button></div>'
-        + '<div class="pf-note" id="genCmdBox" hidden></div>';
     } else if(videoTab === 'engine'){
       const e = g.engine;
       out += '<div class="pf-secbox">';
@@ -460,6 +458,8 @@
       if(miss.length) out += '<div class="pf-warn">' + miss.map(esc).join('<br>') + '</div>';
       else out += '<div class="pf-tip" style="color:#4ec9b0">✓ 本机必需配套模型齐全，打开即可用。</div>';
       out += '</div>';
+    } else if(videoTab === 'info'){
+      out += '<div id="genInfoBody">' + genInfoFace() + '</div>';
     } else if(videoTab === 'ai'){
       out += '<div class="ai-dir-wrap">'
         + '<div class="ai-dir-hd"><b>AI 导演 · harness agent</b><span class="ai-dir-state" id="aiDirState">通道未接通</span></div>'
@@ -634,6 +634,7 @@
     const html = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
     pf.innerHTML = html;
     bindFace(pf);
+    if(videoTab === 'info' && typeof window.renderGenInfo === 'function') window.renderGenInfo();
     if(window.OverflowBar){
       const bar = pf.querySelector('#pfGroups');
       if(bar){
@@ -673,7 +674,7 @@
         if(g.prompt) sb.value = g.prompt;
         else if(sb.value) g.prompt = sb.value;
         S.scriptText = sb.value;
-        const sync = () => { g.prompt = sb.value; S.scriptText = sb.value; };
+        const sync = () => { g.prompt = sb.value; S.scriptText = sb.value; if(window.GenInfo) window.GenInfo.prompt = sb.value; };
         sb.oninput = sync; sb.onchange = sync;
       }
       /* 提示词卡片头部：字数统计 · 粘贴 / 清空 / 恢复（清空先存一份，可一键找回，不影响原有 M2 落盘） */
@@ -892,10 +893,6 @@
         };
         return;
       }
-      if(act === 'gcmd' || act === 'grun'){
-        el.onclick = () => tellaGenerate(act === 'grun', pf);
-        return;
-      }
       if(act === 'lobe-add'){ el.onclick = () => { const g = gp(); if(!Array.isArray(g.profile.loras)) g.profile.loras = []; g.profile.loras.push({ path: '', strength: 1, on: true }); g.lobes = g.profile.loras; renderFace(); }; return; }
       if(act === 'gavol'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { vol: Math.max(0, Math.min(200, parseInt(el.value, 10) || 100)) }); } }; return; }
       if(act === 'gafi'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { fi: Math.max(0, Math.min(10, parseFloat(el.value) || 0)) }); } }; return; }
@@ -1090,35 +1087,38 @@
     inp.click();
     setTimeout(() => { if(inp.parentNode) inp.remove(); }, 60000);
   }
-  /* 真接线：组装并调用后端 /api/qwen-studio/tela-gen；file:// 下诚实提示并展示完整命令，不做假生成 */
-  async function tellaGenerate(doRun, pf){
-    const g = gp();
-    const c = selectedClip();
-    const payload = {
-      action: doRun ? 'render' : 'command',
-      prompt: (c && c.genParams && c.genParams.prompt) || ($id('scriptBox') || {}).value || '',
-      engine: g.engine, profile: g.profile, request: g.request
-    };
-    const box = pf.querySelector('#genCmdBox');
-    if(location.protocol === 'file:'){
-      if(box){ box.hidden = false; box.textContent = '当前以 file:// 直接打开，无法调用本机生成后端；请在 DSH 插件网页中打开导演台后运行「用这套参数生成」。'; }
-      toast('file:// 下无生成后端，请从插件网页打开'); return;
-    }
-    try {
-      const r = await fetch('/api/qwen-studio/tela-gen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-      const j = await r.json();
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
-      const plan = j.plan || (j.cmd ? { serveCmd: j.cmd } : null);
-      if(box && plan){
-        box.hidden = false;
-        box.textContent = '启动命令：' + (plan.serveCmd || []).join(' ') + '\n请求参数：' + JSON.stringify(plan.request || {});
-      }
-      toast(doRun ? ('已提交真实生成任务 · ' + (plan && plan.request ? plan.request.size + ' / ' + plan.request.frames + ' 帧' : '执行中')) : '已按三页参数组装真实启动命令与请求');
-    } catch(e){
-      if(box){ box.hidden = false; box.textContent = '后端调用失败：' + String(e && e.message || e); }
-      toast('生成后端不可用：' + String(e && e.message || e));
-    }
+  /* ================= 生成信息（「AI生成 → 生成信息」二级菜单） =================
+   * 原「查看真实命令」「用这套参数生成」两按钮退役，其信息全部集中在此页；
+   * 真实生成由时间轴顶行「▶ 运行」触发（run.js），状态写到 window.GenInfo 后由本页实时展示。 */
+  window.GenInfo = window.GenInfo || {
+    status: 'idle', prompt: '', cmd: [], request: null, log: '', out: '', sidecar: '', dur: null, wallMs: null, updatedAt: ''
+  };
+  function genInfoFace(){
+    const gi = window.GenInfo;
+    const statusTxt = { idle: '空闲 · 等待运行', running: '运行中 · 真实生成中，请稍候…', done: '完成 · 视频已落盘并更新当前片段', error: '失败 · 见下方错误' }[gi.status] || gi.status;
+    const statusCls = gi.status === 'done' ? '#4ec9b0' : gi.status === 'error' ? '#f87171' : gi.status === 'running' ? '#fbbf24' : 'var(--dim)';
+    const rowTxt = (label, val) => '<div class="pf-row"><label>' + label + '</label><span class="val-txt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(val || '') + '">' + esc(val || '—') + '</span></div>';
+    let out = '<div class="pf-secbox"><div class="pf-sec">生成状态</div>'
+      + '<div class="pf-row"><label>状态</label><span class="val-txt" id="genInfoStatus" style="color:' + statusCls + '">' + esc(statusTxt) + '</span></div>'
+      + rowTxt('输出路径', gi.out)
+      + rowTxt('同名 JSON', gi.sidecar)
+      + rowTxt('视频时长', gi.dur != null ? (Number(gi.dur).toFixed(2) + ' 秒') : '')
+      + rowTxt('耗时', gi.wallMs != null ? ((Number(gi.wallMs) / 1000).toFixed(1) + ' 秒') : '')
+      + '<div class="pf-note">点时间轴顶行「▶ 运行」开始真实生成：提示词以「提示词」页当前内容为准，生成结果落素材库总路径下的「视频」文件夹，并原地更新当前时间轴片段、刷新媒体架。</div>'
+      + '</div>';
+    out += '<div class="pf-secbox"><div class="pf-sec">启动命令</div>'
+      + '<pre id="genInfoCmd" style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--dim);max-height:150px;overflow:auto">' + esc((gi.cmd || []).join(' ') || '运行后显示真实启动命令') + '</pre></div>';
+    out += '<div class="pf-secbox"><div class="pf-sec">请求参数</div>'
+      + '<pre id="genInfoReq" style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--dim);max-height:170px;overflow:auto">' + esc(gi.request ? JSON.stringify(gi.request, null, 1) : '运行后显示真实请求参数') + '</pre></div>';
+    out += '<div class="pf-secbox"><div class="pf-sec">运行日志</div>'
+      + '<pre id="genInfoLog" style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--dim);max-height:200px;overflow:auto">' + esc(gi.log || '暂无日志') + '</pre></div>';
+    return out;
   }
+  window.renderGenInfo = function(){
+    const pf = $id('paramFace');
+    const box = pf && pf.querySelector('#genInfoBody');
+    if(box) box.innerHTML = genInfoFace();
+  };
   /* W2a：浏览…（列目录选文件）——HTTP 走后端 exact 路由 /api/qwen-studio/tela-fs；file:// 无后端如实提示手动输入 */
   function browseFsPath(kind, onPick){
     if(location.protocol === 'file:') return toast('file:// 打开时无后端列目录，请手动粘贴路径（插件网页可用「浏览…」）');
