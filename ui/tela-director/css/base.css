@@ -236,14 +236,16 @@ select,input[type=text],input[type=number]{
 /* ---- 通用工具栏溢出收纳（需求①④：菜单栏放不下 → 最右 ▾ 占位按钮 + 下拉收纳） ---- */
 .ovf-btn{background:#1c1c22;border:1px solid var(--line);color:#aab3c5;min-width:22px;height:22px;
   border-radius:5px;font-size:11px;cursor:pointer;padding:0 4px;display:inline-flex;
-  align-items:center;justify-content:center;flex:none;margin-left:2px}
+  align-items:center;justify-content:center;flex:none;margin-left:auto}
 .ovf-btn:hover{color:#fff;border-color:var(--dim2)}
 .ovf-drop{position:fixed;z-index:65;min-width:150px;max-width:300px;background:#181d23;
   border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;
   gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .ovf-drop .tb-group{border-right:none;padding-right:0}
-/* 搜索框收缩态：只露"搜索"短宽度 */
-.m-search .sbox.ovf-shrink{flex:0 0 56px;min-width:56px}
+.ovf-drop .m-sep{display:none}
+.ovf-drop select{background:#1c1c22;border:1px solid var(--line);color:#cfe3ea;font-size:11px;border-radius:5px;padding:4px 6px;cursor:pointer}
+/* 搜索框收缩态：完整露出放大镜 +「搜索」二字 */
+.m-search .sbox.ovf-shrink{flex:0 0 92px;min-width:92px}
 .m-search .sbox.ovf-shrink input{padding-left:24px;font-size:11px}
 /* 需求②：时间线顶栏「时间线1 / 1/5段 净… / 0帧 / 总帧数」读数彻底移出菜单栏（时间线列表并入第一个按钮下拉） */
 .tl-a .tl-prio{display:none!important}
