@@ -632,10 +632,21 @@ function previewAsset(a){
     if(window.clearAssetPreview) window.clearAssetPreview(); // 图片/音频不是视频预览态，恢复时间轴 ▶
   } else {
     const au = document.createElement('audio');
-    au.src = a.url; au.controls = false; au.preload = 'metadata'; au.style.maxWidth = '86%';
+    // 点素材库音频卡 → 播放区自动有声播放（与视频预览同款 _assetPreview + 底栏播放键；不显原生 controls）
+    au.src = a.url; au.controls = false; au.preload = 'auto'; au.muted = false;
+    au.style.maxWidth = '86%'; au.style.display = 'none';
     st.appendChild(au);
-    if(window.clearAssetPreview) window.clearAssetPreview();
-    toast('音频素材：' + a.name);
+    const P = { active: true, el: au, a, kind: 'aud', playing: true };
+    window._assetPreview = P;
+    const b = $('btnPlay');
+    if(b){ b.innerHTML = '&#10074;&#10074;'; b.title = '暂停音频预览'; }
+    const pr = au.play();
+    if(pr && pr.catch) pr.catch(() => {
+      P.playing = false;
+      if(b) b.innerHTML = '&#9654;';
+      toast('浏览器阻止了自动播放，请点中间播放键');
+    });
+    au.addEventListener('ended', () => { if(window._assetPreview === P && window.clearAssetPreview) window.clearAssetPreview(); });
   }
 }
 window.previewAsset = previewAsset;

@@ -52,6 +52,26 @@ function clipFileLabel(c, fallbackIdx){
 }
 window.clipFileLabel = clipFileLabel;
 const VideoClipPeaks = {}, VideoPseudoPeaks = {}, VideoPeakState = {};
+/* 后端 ffmpeg 真峰值缓存（按源 URL 键；real=真波形，noaudio=无音轨/提取失败，不画假波纹） */
+const RealPeaks = {}, RealPeakState = {};
+function telaFfmpegPath(){
+  const c = selectedClip(); const ff = c && c.genParams && c.genParams.engine && c.genParams.engine.ffmpegPath;
+  return ff || 'D:\\AI\\ffmpeg\\ffmpeg-master-latest-win64-gpl-shared\\bin\\ffmpeg.exe';
+}
+function telaRealPeaks(src, bins){
+  if(!src || /^data:/i.test(src) || RealPeakState[src]) return RealPeaks[src] || null;
+  if(location.protocol === 'file:') return null; // 无后端：由 WebAudio 解码兜底
+  RealPeakState[src] = 'loading';
+  fetch('/api/qwen-studio/tela-peaks', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ path: src, bins: bins || 96, ffmpegPath: telaFfmpegPath() }) })
+    .then(r => r.json()).then(j => {
+      if(j && j.ok && Array.isArray(j.peaks) && j.peaks.length){
+        RealPeaks[src] = Float32Array.from(j.peaks); RealPeakState[src] = 'real';
+      } else RealPeakState[src] = 'noaudio';
+      drawWave(); drawClipWaves();
+    }).catch(() => { RealPeakState[src] = 'failed'; });
+  return null;
+}
 function hashStr(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function videoWavePeaks(c){
   const src = c.versions && c.versions[c.cur]; if(!src) return null;
@@ -63,6 +83,7 @@ function videoWavePeaks(c){
 }
 function requestVideoPeaks(c){
   const src = c.versions && c.versions[c.cur]; if(!src || /^data:/i.test(src) || VideoPeakState[src]) return;
+  if(telaRealPeaks(src, 128)){ VideoClipPeaks[src] = RealPeaks[src]; VideoPeakState[src] = 'ok'; drawClipWaves(); return; }
   VideoPeakState[src] = 'loading';
   try {
     if(!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -88,12 +109,18 @@ function drawClipWaves(){
     const isDrive = !!(c.driveAudio && c.driveAudio.url); // U3：音频驱动空占位符的波形来自 driveAudio
     const src = isDrive ? c.driveAudio.url : (c.versions && c.versions[c.cur]);
     const peakSrc = isDrive ? { versions: [c.driveAudio.url], cur: 0 } : c;
-    const peaks = VideoClipPeaks[src] || videoWavePeaks(peakSrc); if(!peaks) return;
-    if(!VideoClipPeaks[src]) requestVideoPeaks(peakSrc);
+    const real = RealPeaks[src] || VideoClipPeaks[src];
+    if(!real){
+      if(RealPeakState[src] === 'noaudio' || RealPeakState[src] === 'failed'){ cv.dataset.peaks = 'none'; g.clearRect(0, 0, w, h); return; } // 无音轨/提取失败：不画假波纹
+      if(RealPeakState[src] === 'loading' || VideoPeakState[src] === 'loading'){ cv.dataset.peaks = 'pending'; return; }
+      if(src && /^file:|^https?:|^\//i.test(src)){ telaRealPeaks(src, 128); requestVideoPeaks(peakSrc); cv.dataset.peaks = 'pending'; return; }
+    }
+    const peaks = real || videoWavePeaks(peakSrc); if(!peaks) return;
+    if(!real) requestVideoPeaks(peakSrc);
     const grad = g.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, 'rgba(24,32,38,.88)'); grad.addColorStop(1, 'rgba(8,18,16,.92)');
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     const N = Math.min(peaks.length, Math.max(8, Math.floor(w / 3))), bw = w / N, mid = h / 2;
-    g.fillStyle = VideoClipPeaks[src] ? 'rgba(110,231,183,.85)' : 'rgba(148,197,180,.52)';
+    g.fillStyle = real ? 'rgba(110,231,183,.85)' : 'rgba(148,197,180,.52)';
     // U3：音频驱动波形按 inPoint/dur 切片（裁剪后只画留下的区间）
     const sDur = Math.max(0.001, isDrive ? (Number(c.driveAudio.dur) || c.dur) : 0);
     const f0 = isDrive ? Math.max(0, Math.min(1, (Number(c.inPoint) || 0) / sDur)) : 0;
@@ -103,7 +130,7 @@ function drawClipWaves(){
       const amp = Math.max(1, p * (h * 0.44));
       g.fillRect(i * bw + Math.max(0, bw * 0.15), mid - amp, Math.max(1, bw * 0.7), amp * 2);
     }
-    cv.dataset.peaks = VideoClipPeaks[src] ? 'real' : 'synthetic';
+    cv.dataset.peaks = real ? (RealPeaks[src] ? 'real' : 'decoded') : 'synthetic';
   });
 }
 let _waveRaf = 0;
@@ -438,6 +465,9 @@ function updateToolStates(){
 const ClipPeaks = {}; // 峰值缓存（按 aud id）
 let _actx = null;
 function requestPeaks(a){
+  const rp = telaRealPeaks(a.url, 96);
+  if(rp){ ClipPeaks[a.id] = rp; drawWave(); return; }
+  if(RealPeakState[a.url] === 'noaudio' || RealPeakState[a.url] === 'failed'){ drawWave(); return; }
   try {
     if(!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
     fetch(a.url).then(r => r.arrayBuffer())
@@ -450,7 +480,7 @@ function requestPeaks(a){
           for(let j = s0; j < s1; j++){ const v = Math.abs(ch[j]); if(v > m) m = v; }
           pk[i] = m;
         }
-        ClipPeaks[a.id] = pk;
+        ClipPeaks[a.id] = pk; RealPeaks[a.url] = pk; RealPeakState[a.url] = 'real';
         drawWave();
       })
       .catch(() => { }); // 解不了就留着合成伪波形，不报错打断界面
@@ -495,7 +525,10 @@ function drawWave(){
     const rnd = mulberry32(a.seedn);
     const x0 = a.start * S.zoom, x1 = (a.start + a.dur) * S.zoom;
     g.fillStyle = muted ? 'rgba(148,163,184,.30)' : 'rgba(52,211,153,.85)';
-    const pk = ClipPeaks[a.id];
+    const pk = RealPeaks[a.url] || ClipPeaks[a.id];
+    if(!pk && a.url && RealPeakState[a.url] === 'loading'){ cv.dataset.peaks = 'pending'; }
+    else if(!pk && a.url && (RealPeakState[a.url] === 'noaudio' || RealPeakState[a.url] === 'failed')){ cv.dataset.peaks = 'none'; }
+    else cv.dataset.peaks = pk ? (RealPeaks[a.url] ? 'real' : 'synthetic') : 'synthetic';
     if(pk){
       // U1：裁剪/入点后只画 [inPoint, inPoint+dur) 的真实峰值切片（总长度取素材原始 srcDur）
       const srcDur = Math.max(Number(a.srcDur) || Number(a.dur) || 1, 0.001);
@@ -510,6 +543,7 @@ function drawWave(){
         g.fillRect(x0 + (x1 - x0) * i / N, mid - amp, bw, amp * 2);
       }
     } else {
+      if(a.url && (RealPeakState[a.url] === 'noaudio' || RealPeakState[a.url] === 'failed')) return; // 无音轨/提取失败：不画伪随机波形冒充
       for(let x = x0; x < x1; x += 3){
         const env = Math.sin((x - x0) / Math.max(x1 - x0, 1) * Math.PI);
         const amp = (0.2 + rnd() * 0.8) * env * half;
@@ -985,8 +1019,20 @@ window._mt = { videos: [], audios: [], active: false };
 
 function _mtStage(){ return $('stage'); }
 
-function _mtFindActive(t){
+function _mtFindActive(t, includeDrive){
   const videos = [], audios = [];
+  if(includeDrive && S.clips && S.clips.length && !tkHidden('v1') && !tkMuted('v1'))
+    for(const c of S.clips){
+      if(c.disabled || !c.ph || !c.driveAudio || !c.driveAudio.url) continue;
+      if(t < c.start - 1e-6 || t >= c.start + c.dur - 1e-6) continue;
+      const av = c.genParams && c.genParams.audio && c.genParams.audio.vol;
+      audios.push({
+        id: 'drive-' + c.id, url: c.driveAudio.url, start: c.start, dur: c.dur,
+        inPoint: Number(c.inPoint) || 0,
+        vol: av != null ? Math.max(0, Math.min(1, Number(av) / 100)) : 1,
+        drive: true
+      });
+    }
   if(S.clips && S.clips.length && !tkHidden('v1'))
     for(const c of S.clips)
       if(!c.disabled && c.gen && t >= c.start - 1e-6 && t < c.start + c.dur - 1e-6)
@@ -1060,7 +1106,7 @@ function _mtSetup(t, playing){
   const st = _mtStage();
   const ph = $('stagePh'); if(ph) ph.style.display = 'none';
   const meta = $('stageMeta');
-  const { videos, audios } = _mtFindActive(t);
+  const { videos, audios } = _mtFindActive(t, playing);
   for(const v of videos){ const item = _mtMakeVideo(v, t, playing); if(item) M.videos.push(item); }
   for(const a of audios){ const item = _mtMakeAudio(a, t, playing); if(item) M.audios.push(item); }
   M.active = true;
@@ -1096,7 +1142,7 @@ function _mtResume(t){
 
 function _mtUpdate(t){
   const M = window._mt;
-  const { videos, audios } = _mtFindActive(t);
+  const { videos, audios } = _mtFindActive(t, S.playing);
   const activeVids = new Set(videos.map(v => v.clip.id));
   const activeAuds = new Set(audios.map(a => a.id));
   /* 移除已结束的 */
@@ -1106,6 +1152,7 @@ function _mtUpdate(t){
   });
   M.audios = M.audios.filter(a => {
     if(!activeAuds.has(a.aud.id)){ try{ a.el.pause(); }catch{} a.el.remove(); return false; }
+    if(S.playing && a.el.paused){ const p = a.el.play(); if(p && p.catch) p.catch(()=>{}); } // 首帧 loadedmetadata 后 play 被瞬态策略拦时自动补播
     return true;
   });
   /* 添加新入的 */
@@ -1400,8 +1447,11 @@ function startClipTrim(c, tkKey, edge, e){
   const arr = tkKey === 'v2' ? S.clips2 : S.clips, isMain = arr === S.clips;
   const snapBefore = tlSnapshot();
   const sx = e.clientX, origStart = c.start, origDur = c.dur, origIn = Number(c.inPoint) || 0;
-  const minD = 2 / FPS, maxDur = clipMaxTimelineDur(c);
-  let moved = false;
+  const isDrive = !!c.driveAudio;
+  const minD = 2 / FPS, maxDur = isDrive ? Math.min(origDur, (Number(c.driveAudio.dur) || origDur) - origIn) : clipMaxTimelineDur(c);
+  const DRIVE_TIP = '音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）';
+  let moved = false, driveWarned = false;
+  const warnDrive = () => { if(!driveWarned){ driveWarned = true; toast(DRIVE_TIP); } };
   const isTimed = !!(c.mediaKind === 'vid' || isClipVideoMedia(c) || c.driveAudio);
   const onMove = ev => {
     const dx = (ev.clientX - sx) / S.zoom;
@@ -1409,13 +1459,19 @@ function startClipTrim(c, tkKey, edge, e){
     if(!moved) return;
     if(edge === 'tail'){
       let nd = Math.round((origDur + dx) * FPS) / FPS;
+      if(isDrive && nd > origDur + 0.005){ warnDrive(); nd = origDur; }
       nd = Math.max(minD, Math.min(maxDur, nd));
       c.dur = Math.round(nd * 1000) / 1000;
     } else {
       let d = dx;
       if(d > 0) d = Math.min(d, origDur - minD); // 向右裁前框变短
-      else { const maxLeft = Math.min(isTimed ? origIn : 3600, maxDur - origDur, isMain ? 1e9 : origStart); d = Math.max(d, -Math.max(0, maxLeft)); }
+      else {
+        if(isDrive) warnDrive(); // 音频驱动左边缘向外=延长，禁止
+        const maxLeft = isDrive ? 0 : Math.min(isTimed ? origIn : 3600, maxDur - origDur, isMain ? 1e9 : origStart);
+        d = Math.max(d, -Math.max(0, maxLeft));
+      }
       let nd = Math.round((origDur - d) * FPS) / FPS;
+      if(isDrive) nd = Math.min(origDur, nd);
       nd = Math.max(minD, Math.min(maxDur, nd));
       const actualDelta = origDur - nd; // 正=裁掉头部；负=向左延长
       c.dur = Math.round(nd * 1000) / 1000;
@@ -1468,6 +1524,13 @@ function splitClipAtTime(c, t){
     versions: (c.versions || []).slice(), tags: (c.tags || []).slice(), sel: false
   });
   right.inPoint = Math.round(((c.inPoint || 0) + durL * clipSpeed(c)) * 1000) / 1000;
+  if(c.driveAudio){ // 分割后两段仍各自对应合法音频区间，不越界
+    const adur = Number(c.driveAudio.dur) || 0;
+    if(adur > 0){
+      right.dur = Math.min(right.dur, Math.max(minD, adur - right.inPoint));
+      c.dur = Math.min(c.dur, Math.max(minD, adur - (c.inPoint || 0)));
+    }
+  }
   right.headSlot = null; right.tailSlot = oldTail;
   c.dur = durL; c.tailSlot = null; c.dur = Math.round(durL * 1000) / 1000;
   [S.clips, S.clips2].forEach(a => a.forEach(x => { x.sel = false; }));
@@ -2803,9 +2866,9 @@ function genPopHtml(c){
     + '<div class="gp-sec">比例</div><div class="gp-grid cols4">' + ratioBtns + '</div>'
     + '<div class="gp-custom" data-gp-custom hidden><input type="text" data-gp="cratio" placeholder="如 16:9" value="' + esc(g.ratio) + '"><button type="button" class="gp-btn" data-gp="apply-ratio">应用</button></div>'
     + '<div class="gp-sec">分辨率<span class="gp-val">短边 ' + short + '</span></div><div class="gp-grid cols4">' + shortBtns + '</div>'
-    + '<div class="gp-sec">时长<span class="gp-val">秒</span></div>'
-    + '<div class="gp-dur"><input type="range" data-gp="secRange" min="1" max="60" step="0.1" value="' + sec + '"><input type="number" data-gp="secNum" min="1" max="60" step="0.1" value="' + sec + '"></div>'
-    + '<div class="gp-ticks">' + GEN_TICKS.map(t => '<button type="button" data-gp="tick" data-v="' + t + '">' + t + 's</button>').join('') + '</div>'
+    + '<div class="gp-sec">时长<span class="gp-val">' + (c.driveAudio ? '音频驱动·只能缩短' : '秒') + '</span></div>'
+    + '<div class="gp-dur"><input type="range" data-gp="secRange" min="1" max="' + (c.driveAudio ? sec.toFixed(2) : 60) + '" step="0.1" value="' + sec + '"><input type="number" data-gp="secNum" min="1" max="' + (c.driveAudio ? sec.toFixed(2) : 60) + '" step="0.1" value="' + sec + '"></div>'
+    + '<div class="gp-ticks">' + GEN_TICKS.map(t => '<button type="button" data-gp="tick" data-v="' + t + '"' + (c.driveAudio && t > sec + 0.05 ? ' disabled' : '') + '>' + t + 's</button>').join('') + '</div>'
     + '<div class="gp-frames">生成 <b>' + frames + '</b> 帧（按 5+17k 规律取整，' + (frames / 24).toFixed(2) + 's）</div>'
     + '<div class="gp-sec">声音</div><div class="gp-grid">' + snd + '</div>';
 }
