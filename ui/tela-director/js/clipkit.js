@@ -1465,6 +1465,33 @@
       }
       set('gaudio', r.audio); set('gfirst', (c.headSlot && c.headSlot.img) || ''); set('glast', (c.tailSlot && c.tailSlot.img) || '');
     },
+    applyGenPatch: (patch, c) => { // 胶囊浮窗 → 单一数据源统一写入，并同步时间轴/胶囊/采样页/浮窗
+      c = c || selectedClip(); if(!c) return;
+      const g = gp(), r = g.request;
+      if(patch.reset){
+        c.genParams = {}; const fresh = gp();
+        Object.assign(r, fresh.request);
+        g.ratio = fresh.ratio; g.width = fresh.width; g.height = fresh.height; g.sound = fresh.sound;
+      }
+      if(patch.ratio){
+        const map = window.TELA_GEN_BASE || {};
+        const list = map[patch.ratio] || [String(patch.ratio).replace(':', 'x')];
+        r.size = list[0]; // 换比例→合法画幅首档
+      }
+      if(patch.size) r.size = patch.size;
+      if(patch.seconds != null){
+        const sec = Math.max(1, Math.min(60, Number(patch.seconds) || 5));
+        r.frames = 5 + 17 * Math.ceil((sec * 24 - 5) / 17); // 5+17k 帧规律
+      }
+      if(patch.audio !== undefined){
+        if(c.driveAudio) r.audio = 'none';
+        else if(patch.audio === 'forced' && !canForcedAudio(c)){ r.audio = 'generate'; toast('没有参考视频，原声用不了，已自动改为生成声音'); }
+        else r.audio = patch.audio;
+      }
+      syncClipFromGen(c); // c.dur / headSlot / tailSlot / renderClips / updateGenChip / markDirty
+      if(face === 'video' && videoGroup === 'gen' && videoTab === 'sample') renderFace();
+      if(window.updateGenPop) window.updateGenPop(c);
+    },
     fitRows: fitRows,
     deleteSelected: deleteSelected, // T1②/T2：统一删除入口（主轨波纹 / 音频 / 字幕）
     // D1：轨道头状态变化后，若当前面依赖的选中对象已被清掉，则退回时间轴属性面

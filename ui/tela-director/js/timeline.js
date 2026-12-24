@@ -2739,22 +2739,161 @@ function updateGenChip(){
   if(!el){
     el = document.createElement('span');
     el.id = 'genChip'; el.className = 'gen-chip tl-prio';
-    el.title = '当前片段生成参数摘要（只显示 · 修改请去右侧「AI生成→采样」页）';
+    el.title = '点击快捷设置：比例 · 短边 · 时长 · 声音（与采样页同步）';
     const host = (runBtn && runBtn.parentElement) || document.querySelector('.tl-a');
     if(host){ if(runBtn && runBtn.parentElement === host) host.insertBefore(el, runBtn); else host.appendChild(el); }
+    el.addEventListener('click', e => { e.stopPropagation(); toggleGenPop(); });
   }
   const c = selectedClip() || (typeof findFrameClipAt === 'function' ? findFrameClipAt(S.playT) : null);
-  if(!c){ el.classList.add('off'); el.innerHTML = '<span class="gc-none">未选中</span>'; return; }
+  if(!c){ el.classList.add('off'); el.innerHTML = '<span class="gc-none">未选中</span>'; closeGenPop(); return; }
   el.classList.remove('off');
   const g = ensureGenParams(c);
   const SND = { generate: ['🔊', '生成声音'], none: ['🔇', c.driveAudio ? '无声（音频驱动）' : '无声'], forced: ['🎵', '原声（沿用参考视频原片声音）'] };
   const [ic, tip] = SND[g.request.audio] || SND.generate;
-  el.innerHTML = '<b>' + esc(g.ratio) + '</b> · ' + g.width + '×' + g.height
+  const shortSide = Math.min(g.width, g.height);
+  el.innerHTML = '<b>' + esc(g.ratio) + '</b> · ' + shortSide + ' · ' + Number(c.dur).toFixed(1) + 's'
     + ' <span class="spk' + (g.request.audio === 'none' ? ' mute' : '') + '" title="声音：' + esc(tip) + '">' + ic + '</span>';
   if(window.ClipKit && window.ClipKit.syncSampleFromClip) window.ClipKit.syncSampleFromClip(c);
+  if(window.updateGenPop) window.updateGenPop(c);
 }
 window.ensureGenParams = ensureGenParams;
 window.updateGenChip = updateGenChip;
+
+/* ================= 胶囊快捷设置浮窗（深色主题 · 胶囊正上方 · 不挤压布局 · 三者联动） ================= */
+const GEN_RATIOS = ['9:16', '3:4', '1:1', '4:3', '16:9', '21:9'];
+const GEN_BASE = {
+  '9:16': ['480x832', '720x1280'], '3:4': ['480x640', '960x1280'], '1:1': ['640x640', '960x960'],
+  '4:3': ['640x480', '1280x960'], '16:9': ['864x480', '1280x720', '1920x1080'], '21:9': ['1280x548', '1920x822']
+};
+window.TELA_GEN_BASE = GEN_BASE;
+const GEN_SHORT_TIERS = [480, 544, 640, 720, 736, 864, 1080, 1088];
+const GEN_TICKS = [5, 10, 15, 20, 30, 45, 60];
+function genShortOptions(ratio){
+  const [a, b] = String(ratio || '16:9').split(':').map(Number);
+  const map = new Map();
+  (GEN_BASE[ratio] || []).forEach(s => { const [w, h] = s.split('x').map(Number); map.set(Math.min(w, h), s); });
+  if(a && b) GEN_SHORT_TIERS.forEach(short => {
+    if(map.has(short)) return;
+    const long = Math.round((short * Math.max(a, b) / Math.min(a, b)) / 32) * 32;
+    map.set(short, a >= b ? (long + 'x' + short) : (short + 'x' + long));
+  });
+  return [...map.entries()].sort((x, y) => x[0] - y[0]); // [[short, 'WxH'], ...]
+}
+function genFramesForSec(sec){
+  const s = Math.max(1, Math.min(60, Number(sec) || 5));
+  return 5 + 17 * Math.ceil((s * 24 - 5) / 17);
+}
+function genCanForced(c){
+  if(!c || c.driveAudio || c.ph) return false;
+  const f = c.file || c.cfile || (c.versions && c.versions[c.cur]) || '';
+  return c.mediaKind === 'vid' || /\.(mp4|mov|webm|m4v)$/i.test(String(f));
+}
+function genPopHtml(c){
+  const g = ensureGenParams(c), r = g.request;
+  const short = Math.min(g.width, g.height), opts = genShortOptions(g.ratio);
+  const ratioBtns = GEN_RATIOS.map(k => '<button type="button" class="gp-btn' + (k === g.ratio ? ' on' : '') + '" data-gp="ratio" data-v="' + k + '">' + k + '</button>').join('')
+    + '<button type="button" class="gp-btn' + (GEN_RATIOS.indexOf(g.ratio) < 0 ? ' on' : '') + '" data-gp="custom">自定义</button>';
+  const shortBtns = opts.map(([sh, sz]) => '<button type="button" class="gp-btn' + (sh === short ? ' on' : '') + '" data-gp="short" data-v="' + sz + '" title="' + sz + '">' + sh + '</button>').join('');
+  const sec = +c.dur || 5, frames = Math.round(sec * 24);
+  const snd = [
+    ['generate', '生成声音'], ['none', c.driveAudio ? '无声（音频驱动）' : '无声'], ['forced', genCanForced(c) ? '原声' : '原声（无带声参考）']
+  ].map(([k, lb]) => '<button type="button" class="gp-btn' + (r.audio === k ? ' on' : '') + '" data-gp="audio" data-v="' + k + '"' + (k === 'forced' && !genCanForced(c) ? ' disabled' : '') + (c.driveAudio && k !== 'none' ? ' disabled' : '') + '>' + lb + '</button>').join('');
+  return '<div class="gen-pop-hd"><span>快捷生成设置</span><span class="gp-sub">' + esc(g.ratio) + ' · ' + short + '</span>'
+    + '<button type="button" class="gp-rst" data-gp="reset" title="恢复该片段默认参数">重置</button><button type="button" class="gp-x" data-gp="close" title="关闭">✕</button></div>'
+    + '<div class="gp-sec">比例</div><div class="gp-grid cols4">' + ratioBtns + '</div>'
+    + '<div class="gp-custom" data-gp-custom hidden><input type="text" data-gp="cratio" placeholder="如 16:9" value="' + esc(g.ratio) + '"><button type="button" class="gp-btn" data-gp="apply-ratio">应用</button></div>'
+    + '<div class="gp-sec">分辨率<span class="gp-val">短边 ' + short + '</span></div><div class="gp-grid cols4">' + shortBtns + '</div>'
+    + '<div class="gp-sec">时长<span class="gp-val">秒</span></div>'
+    + '<div class="gp-dur"><input type="range" data-gp="secRange" min="1" max="60" step="0.1" value="' + sec + '"><input type="number" data-gp="secNum" min="1" max="60" step="0.1" value="' + sec + '"></div>'
+    + '<div class="gp-ticks">' + GEN_TICKS.map(t => '<button type="button" data-gp="tick" data-v="' + t + '">' + t + 's</button>').join('') + '</div>'
+    + '<div class="gp-frames">生成 <b>' + frames + '</b> 帧（按 5+17k 规律取整，' + (frames / 24).toFixed(2) + 's）</div>'
+    + '<div class="gp-sec">声音</div><div class="gp-grid">' + snd + '</div>';
+}
+function closeGenPop(){
+  const pop = $('genPop'), chip = $('genChip');
+  if(pop) pop.hidden = true;
+  if(chip) chip.classList.remove('open');
+}
+function positionGenPop(){
+  const pop = $('genPop'), chip = $('genChip'); if(!pop || !chip || pop.hidden) return;
+  const cr = chip.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+  const top = cr.top - pr.height - 6 >= 8 ? cr.top - pr.height - 6 : Math.min(window.innerHeight - pr.height - 8, cr.bottom + 6);
+  const left = Math.max(8, Math.min(cr.left, window.innerWidth - pr.width - 8));
+  pop.style.top = Math.round(top) + 'px'; pop.style.left = Math.round(left) + 'px';
+}
+function openGenPop(){
+  const c = selectedClip() || (typeof findFrameClipAt === 'function' ? findFrameClipAt(S.playT) : null);
+  if(!c) return;
+  let pop = $('genPop');
+  if(!pop){ pop = document.createElement('div'); pop.id = 'genPop'; pop.className = 'gen-pop'; document.body.appendChild(pop); }
+  pop.innerHTML = genPopHtml(c);
+  pop.hidden = false;
+  const chip = $('genChip'); if(chip) chip.classList.add('open');
+  positionGenPop();
+  const range = pop.querySelector('[data-gp="secRange"]'), num = pop.querySelector('[data-gp="secNum"]');
+  const setSec = v => {
+    const sec = Math.max(1, Math.min(60, parseFloat(v) || 5));
+    if(range) range.value = sec; if(num) num.value = sec;
+    const fr = pop.querySelector('.gp-frames'); if(fr) fr.innerHTML = '生成 <b>' + genFramesForSec(sec) + '</b> 帧（按 5+17k 规律取整，' + (genFramesForSec(sec) / 24).toFixed(2) + 's）';
+  };
+  if(range) range.oninput = () => setSec(range.value);
+  if(num) num.oninput = () => setSec(num.value);
+  pop.onclick = e => {
+    const b = e.target.closest('[data-gp]'); if(!b) return;
+    e.stopPropagation();
+    const act = b.dataset.gp, val = b.dataset.v;
+    if(act === 'close'){ closeGenPop(); return; }
+    if(act === 'custom'){ const box = pop.querySelector('[data-gp-custom]'); if(box) box.hidden = !box.hidden; return; }
+    if(act === 'apply-ratio'){
+      const inp = pop.querySelector('[data-gp="cratio"]');
+      const m = /^\s*(\d+)\s*:\s*(\d+)\s*$/.exec(inp ? inp.value : '');
+      if(!m){ toast('比例格式应为 宽:高，如 16:9'); return; }
+      applyGenPop({ ratio: m[1] + ':' + m[2] }); return;
+    }
+    if(act === 'tick'){ setSec(val); applyGenPop({ seconds: +val }); return; }
+    if(act === 'ratio') applyGenPop({ ratio: val });
+    else if(act === 'short') applyGenPop({ size: val });
+    else if(act === 'audio') applyGenPop({ audio: val });
+    else if(act === 'reset') applyGenPop({ reset: true });
+  };
+  pop.addEventListener('change', e => {
+    if(e.target.matches('[data-gp="secRange"],[data-gp="secNum"]')) applyGenPop({ seconds: parseFloat(e.target.value) });
+  });
+}
+function toggleGenPop(){
+  const pop = $('genPop');
+  if(pop && !pop.hidden) closeGenPop(); else openGenPop();
+}
+function applyGenPop(patch){
+  const c = selectedClip() || (typeof findFrameClipAt === 'function' ? findFrameClipAt(S.playT) : null);
+  if(!c) return;
+  if(window.ClipKit && window.ClipKit.applyGenPatch) window.ClipKit.applyGenPatch(patch, c);
+  else { // clipkit 尚未就绪时的兜底（不依赖采样页）
+    const g = ensureGenParams(c), r = g.request;
+    if(patch.ratio){ const opts = genShortOptions(patch.ratio); r.size = opts[0] ? opts[0][1] : r.size; }
+    if(patch.size) r.size = patch.size;
+    if(patch.seconds) c.dur = Math.round((genFramesForSec(patch.seconds) / 24) * 1000) / 1000;
+    if(patch.audio !== undefined) r.audio = patch.audio;
+    if(window.layout) window.layout();
+    updateGenChip();
+  }
+}
+window.updateGenPop = function(c){
+  const pop = $('genPop'); if(!pop || pop.hidden) return;
+  if(!c) { closeGenPop(); return; }
+  const active = document.activeElement;
+  if(active && pop.contains(active) && (active.dataset.gp === 'secRange' || active.dataset.gp === 'secNum')) return; // 拖滑块中不重建 DOM
+  pop.innerHTML = genPopHtml(c);
+  positionGenPop();
+};
+window.closeGenPop = closeGenPop;
+document.addEventListener('click', e => {
+  if(!$('genPop') || $('genPop').hidden) return;
+  const chip = $('genChip');
+  if(!$('genPop').contains(e.target) && !(chip && chip.contains(e.target))) closeGenPop();
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeGenPop(); });
+window.addEventListener('resize', positionGenPop);
 updateGenChip();
 /* W2b/R4：时间轴与参数面的真实用户交互统一显式标脏给 M2 自动保存（不碰 tela-store.js）。
    仅监听真实 DOM 事件，还原/初始化不触发，故不会形成回写循环；650ms 防抖合并。 */
