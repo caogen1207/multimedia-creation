@@ -72,13 +72,39 @@ function saveFavs(){ try { localStorage.setItem(FAV_LS, JSON.stringify(Array.fro
 function isFav(a){ return !!S.favs && S.favs.has(a.id); }
 function toggleFav(a){
   if(!S.favs) S.favs = loadFavs();
+  if(!S.impFavs) S.impFavs = loadImpFavs();
   const on = !S.favs.has(a.id);
   if(on) S.favs.add(a.id); else S.favs.delete(a.id);
-  saveFavs(); renderAll();
+  if(a && a.impAbs){
+    if(on){
+      S.impFavs.set(a.id, { id: a.id, rel: a.impRel || '', name: a.name || '', kind: a.kind || 'img',
+        dur: Number.isFinite(a.dur) ? a.dur : undefined, abs: a.impAbs, dir: a.impDir || '' });
+    } else S.impFavs.delete(a.id);
+    saveImpFavs();
+  }
+  saveFavs();
+  if(S.src === 'import'){ if(window.renderImportView) renderImportView(); }
+  else renderAll();
   toast(on ? '已收藏 ★（「收藏」视图可见）' : '已取消收藏');
 }
 window.toggleFav = toggleFav; // 批次C 右键菜单将调用
 S.favs = loadFavs();
+
+/* 导入文件夹视图里收藏的素材：不在 S.all 里，单独持久化完整元数据，
+   供「收藏」页用同款卡片（makeImpCard）展示，跨刷新保留。 */
+const IMP_FAV_LS = 'qstudio.tela.favImp';
+function loadImpFavs(){
+  const m = new Map();
+  try { const a = JSON.parse(localStorage.getItem(IMP_FAV_LS) || '[]');
+    if(Array.isArray(a)) a.forEach(r => { if(r && r.id && r.abs) m.set(r.id, r); });
+  } catch { }
+  return m;
+}
+function saveImpFavs(){
+  try { localStorage.setItem(IMP_FAV_LS, JSON.stringify(Array.from((S.impFavs || new Map()).values()))); } catch { }
+  if(window.TelaStore) TelaStore.markDirty();
+}
+S.impFavs = loadImpFavs();
 
 /* —— 批次C：排序（5键×升降）+ 卡片缩放档位 + 时长徽章格式化 + 智能名称截断（保 头+…+尾+后缀） —— */
 const SORT_LS = 'qstudio.tela.sort', SORTD_LS = 'qstudio.tela.sortDir', GCELL_LS = 'qstudio.tela.gcell';
@@ -259,6 +285,17 @@ function renderAll(){
     if(q && String(a.name || '').toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
+  /* 收藏页：把导入文件夹页里收藏的素材也并入（不在 S.all 内，仍用同款 makeImpCard 渲染） */
+  if(src === 'fav' && S.impFavs && S.impFavs.size){
+    S.impFavs.forEach(rec => {
+      if(!S.favs || !S.favs.has(rec.id) || !rec.abs) return;
+      const pseudo = { id: rec.id, name: rec.name || '', kind: rec.kind || 'img', dur: rec.dur,
+        dir: rec.dir || '', rel: rec.rel || '', url: (window.impExtUrl ? window.impExtUrl(rec.abs) : ''), __impRec: rec };
+      if(!matchType(pseudo, m)) return;
+      if(q && String(pseudo.name).toLowerCase().indexOf(q) < 0) return;
+      list.push(pseudo);
+    });
+  }
   sortAssets(list); // 批次C：5 键 × 升降序
   /* 首屏限量渲染：只建前 PAGE 张卡片 DOM，滚动到底再分批追加；统计与数据仍按全量 list */
   const PAGE = window.__TELA_NO_CARD_LIMIT ? list.length : 40; // 测试全量卡片质量断言时可显式关闭限量；默认首屏 40 张
@@ -272,6 +309,11 @@ function renderAll(){
     g.appendChild(tip);
   }
   const _append = arr => arr.forEach(a => {
+    if(a && a.__impRec && window.makeImpCard){
+      const icard = window.makeImpCard(Object.assign({}, a.__impRec, { sel: a.sel }), a.__impRec.abs, a.url);
+      if(icard) g.appendChild(icard);
+      return;
+    }
     const d = document.createElement('div');
     d.className = 'card' + (isUsedAsset(a) ? ' used' : '') + (a.sel ? ' sel' : '');
     let inner;
@@ -1018,6 +1060,11 @@ function impJoin(dir, rel){
   return base + sep + r.replace(/[\\/]+/g, sep);
 }
 window.impJoin = impJoin;
+/* 本地任意文件的媒体 URL（导入文件夹视图 + 收藏页的导入收藏共用） */
+function impExtUrl(abs){
+  return '/api/qwen-studio/tela-director/__ext/' + btoa(unescape(encodeURIComponent(String(abs || '')))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+window.impExtUrl = impExtUrl;
 /* 「📁 选择文件夹」打开自绘目录选择窗（见 js/impview.js，后端列盘符/目录；不再用浏览器上传框） */
 function pickImportFolder(){ if(window.__openImpDirPicker) window.__openImpDirPicker(); }
 

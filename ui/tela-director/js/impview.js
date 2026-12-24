@@ -147,7 +147,8 @@
       });
     };
     var durOk = typeof f.dur === "number" && isFinite(f.dur) && f.dur > 0;
-    var a = { id: "imp:" + f.rel, name: f.name, kind: f.kind, url: url, dur: durOk ? f.dur : undefined, impAbs: abs, impRel: f.rel };
+    var a = { id: "imp:" + abs, name: f.name, kind: f.kind, url: url, dur: durOk ? f.dur : undefined,
+      impAbs: abs, impRel: f.rel, impDir: f.dir || "" };
     var d = document.createElement("div");
     d.className = "card" + (f.sel ? " sel" : "");
     var inner;
@@ -155,6 +156,7 @@
     else if (f.kind === "aud") inner = '<div class="aud-art">&#127925;</div>';
     else inner = '<img src="' + escFn(a.url) + '" loading="lazy" decoding="async" alt="' + escFn(a.name || "") + '">';
     var html = '<div class="thumb">' + inner + '</div>';
+    if (typeof isFav === "function" && isFav(a)) html += '<span class="favmark">\u2605</span>';
     html += (typeof nameRowHtml === "function") ? nameRowHtml(a.name)
       : '<span class="tag" title="' + escFn(a.name || "") + '">' + escFn(a.name || "") + '</span>';
     if (f.kind !== "img" && durOk) html += '<span class="mdur">' + fmtDur(f.dur) + '</span>';
@@ -164,6 +166,7 @@
     var setDur = function (dur) {
       if (!(Number.isFinite(dur) && dur > 0)) return;
       f.dur = Math.round(dur * 1000) / 1000;
+      a.dur = f.dur;
       var bd = d.querySelector(".mdur"), dt = fmtDur(f.dur);
       if (!bd && dt) { var sp = document.createElement("span"); sp.className = "mdur"; sp.textContent = dt; d.appendChild(sp); }
       else if (bd && dt) bd.textContent = dt;
@@ -185,6 +188,7 @@
       var t = ev.target;
       if (t && t.classList && t.classList.contains("del")) {
         ev.stopPropagation();
+        if (typeof S !== "undefined" && S.src === "fav" && typeof toggleFav === "function") { toggleFav(a); return; }
         try { _impFiles = _impFiles.filter(function (x) { return x !== f; }); renderImportView(); } catch (e) { }
         return;
       }
