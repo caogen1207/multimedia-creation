@@ -1112,12 +1112,30 @@
       + '<pre id="genInfoReq" style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--dim);max-height:170px;overflow:auto">' + esc(gi.request ? JSON.stringify(gi.request, null, 1) : '运行后显示真实请求参数') + '</pre></div>';
     out += '<div class="pf-secbox"><div class="pf-sec">运行日志</div>'
       + '<pre id="genInfoLog" style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--dim);max-height:200px;overflow:auto">' + esc(gi.log || '暂无日志') + '</pre></div>';
+    out += '<div class="pf-secbox"><div class="pf-sec">历史运行日志（落盘 · 参数与失败原因永久留存）</div>'
+      + '<pre id="genInfoHistory" style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--dim);max-height:220px;overflow:auto">加载中…</pre></div>';
     return out;
   }
   window.renderGenInfo = function(){
     const pf = $id('paramFace');
     const box = pf && pf.querySelector('#genInfoBody');
     if(box) box.innerHTML = genInfoFace();
+    // 落盘运行日志（每次运行的完整参数、命令、输出、错误）；失败原因可回看
+    if(location.protocol !== 'file:'){
+      fetch('/api/qwen-studio/tela-gen', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ action:'runlog', limit:10 }) })
+        .then(r => r.ok ? r.json() : null).then(j => {
+          const el = $id('genInfoHistory'); if(!el || !j || !j.ok) return;
+          const rows = j.rows || [];
+          el.textContent = rows.length ? rows.map((x, i) => {
+            const tag = x.ok ? '成功' : '失败';
+            const head = '#' + (i + 1) + ' [' + (x.ts || '') + '] ' + tag + ' · ' + (x.wallMs != null ? ((x.wallMs / 1000).toFixed(1) + 's') : '');
+            const lines = [head, '提示词：' + String(x.prompt || '').slice(0, 180), '输出：' + (x.outputPath || '—')];
+            if(x.error) lines.push('错误：' + x.error);
+            if(x.stderr) lines.push('stderr：' + String(x.stderr).slice(-400));
+            return lines.join('\n');
+          }).join('\n\n') : '暂无运行记录（点「▶ 运行」后自动写入 config/tela-director-runlog.jsonl）';
+        }).catch(() => { const el = $id('genInfoHistory'); if(el) el.textContent = '运行日志读取失败（后端可能未重载）'; });
+    }
   };
   /* W2a：浏览…（列目录选文件）——HTTP 走后端 exact 路由 /api/qwen-studio/tela-fs；file:// 无后端如实提示手动输入 */
   function browseFsPath(kind, onPick){
@@ -1295,6 +1313,10 @@
       { ic: '⛶', t: '裁剪（比例 / 缩放）', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); selectClip(c.id); if(window.TelaFx) window.TelaFx.openCropDialog(c); } },
       { ic: '▶½', t: '升格（当前 ' + clipSpeed(c) + '× · 点击切换 1×/0.5×/0.25×）', f: () => { if(window.TelaFx) window.TelaFx.setClipSpeedStep(c); } },
       { ic: '⤓', t: '导出当前段', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，不计入导出'); selectClip(c.id); if(selectedClip() === c) $('btnExport').click(); } },
+      ...(window.TlGroups ? [
+        { ic: '♫', t: '分离音频', f: () => window.TlGroups.splitAudio(c) },
+        window.TlGroups.groupMenuItem()
+      ] : []),
       { ic: c.disabled ? '▶' : '⏸', t: c.disabled ? '启用片段' : '停用片段', f: () => toggleClipDisabled(c) }, // D2②
       { ic: '⇤', t: '闭合本轨空隙', f: () => closeGaps(key) }, // D2③
       { sep: true },

@@ -50,8 +50,13 @@ $('btnRun').onclick = async () => {
     const r = await fetch('/api/qwen-studio/tela-gen', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
     });
-    const j = await r.json();
-    if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    let j = {};
+    try { j = await r.json(); } catch { throw new Error('后端返回非 JSON（HTTP ' + r.status + '，可能未重载插件）'); }
+    if(!r.ok || !j.ok) {
+      const err = new Error(j.error || ('HTTP ' + r.status));
+      if(j.logFile) err.logFile = j.logFile;
+      throw err;
+    }
     const url = (window.TelaStore && window.TelaStore.mediaUrl)
       ? window.TelaStore.mediaUrl(j.rel || ('视频/' + j.file)) : j.url;
     // 原地更新当前片段（用户明确要求：不追加 versions、不在时间轴后面新增片段）
@@ -85,10 +90,10 @@ $('btnRun').onclick = async () => {
     $('runState').textContent = '完成 · 已更新当前片段';
     toast('生成完成：' + j.file + '（已更新当前片段与媒体架）');
   } catch(e){
-    const msg = String((e && e.message) || e);
+    const msg = String((e && e.message) || e) + (e && e.logFile ? ('\n运行日志：' + e.logFile) : '');
     Object.assign(GI, { status: 'error', log: msg, updatedAt: new Date().toISOString() });
     $('runState').textContent = '生成失败';
-    toast('生成失败：' + msg);
+    toast('生成失败：' + String((e && e.message) || e));
   } finally {
     S.running = false;
     $('btnRun').disabled = false;
