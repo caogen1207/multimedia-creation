@@ -511,3 +511,6 @@
 
 - 2026-12-25 修复：空视频素材占位符绑定音频驱动后不显示波形——timeline.js drawClipWaves() 的协议白名单只认 file:/http(s):// 开头，漏掉 DSH 桌面版 dsh-app://app/...，导致既不取后端 ffmpeg 真峰值也不走 WebAudio 解码、画布空白。改为放行所有非 data:/blob: 源（blob: 走 WebAudio、file:// 页面内自然跳过后端），实测占位符下方波形 peaks=real 完整显示；dsh-app://__media 后端 resolveSource 单测正确落盘路径。文件：ui/tela-director/js/timeline.js（仅此 hunk，其它会话在途改动未触碰）。纯前端改动，刷新页面即生效。
 - 2026-12-25 音频块拖放手感返修：①已有音频块垂直拖到最下音频轨下缘附近→新建音频轨并移入（放宽 Y 位移才算拖动 + 下缘判定 + 松手 layout 刷新新轨 DOM/轨头）；②已有音频块拖到另一块上→只让被拖块落到目标块后面（紧接其后，继续撞则继续后移），目标块与其它音频原地不动（弃用 resolveNoOverlap 推走其它块）；含他方 dsh-app:// 波形协议修复现状（L113 附近 +8/-1，未改其逻辑）。四测 smoke115/td24/audit66/shrink30 全绿。
+
+- 2026-12-25 空视频素材占位符拖边整秒吸附（B 方案，用户确认：「拖动空的视频素材时吸附到整数秒」）：startClipTrim 对 `c.ph` 占位符在拖尾/拖头时把时长按鼠标位置吸附到最近整数秒（跟手映射→最近整秒落点，不是固定 +1s 步进，也不出现小数秒；可增可减、快速拖可跨多秒）；上限向下取整到整秒（如音频驱动 5.4s → 最多 5s，不越界且仍整秒），下限 ≥1s；裁剪完成提示带「（整秒吸附）」字样。普通片段仍按 24fps 帧精度裁剪、不受影响。实测：拖尾 5→6→7→9→11→10→9→7→7s、拖头 7→6→8s，11 次拖动全部整数秒、0 JS 错误；三测 tdcdp 24/24 · audit_four 66/66 · shrink_audit 30/30 全绿。纯前端改动，刷新即生效。timeline.js 里另一会话 718 行在途 2 行与 panewins.js 在途改动本会话未暂存、未代提交。
+  - 文件：js/timeline.js（startClipTrim：isPh/snapPhCap/snapPhDur/两支 nd 吸附/toast 标注）。
