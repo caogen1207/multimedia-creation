@@ -1087,23 +1087,10 @@ async function renderImportView(){
     for(const f of files){
       const abs = impJoin(_impDir, f.rel);
       const url = extUrl(abs);
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML = '<div class="thumb">' + (f.kind === 'img'
-          ? '<img src="' + url + '" loading="lazy" decoding="async" alt="">'
-          : f.kind === 'vid' ? '<video muted preload="none" playsinline src="' + url + '"></video>'
-          : '<div class="aud-art">♪</div>') + '</div>'
-        + '<div class="tag" title="' + esc(f.name) + '">' + esc(f.name) + '</div>';
-      card.onclick = e => {
-        if(e.ctrlKey || e.metaKey || e.shiftKey){ f.sel = !f.sel; card.classList.toggle('sel', !!f.sel); }
-        else { _impFiles.forEach(x => x.sel = false); body.querySelectorAll('.card').forEach(c => c.classList.remove('sel')); f.sel = true; card.classList.add('sel'); previewAsset({ url, name: f.name, kind: f.kind }); }
-      };
-      card.oncontextmenu = e => {
-        e.preventDefault(); e.stopPropagation();
-        openCardMenu({ id: 'imp:' + f.rel, url, impAbs: abs, name: f.name, kind: f.kind }, e.clientX, e.clientY);
-      };
-      grid.appendChild(card);
+      const card = window.makeImpCard ? window.makeImpCard(f, abs, url) : null;
+      if(card) grid.appendChild(card);
     }
+    fitCardNames(grid); watchGridFit(grid); observeLazyMedia(grid);
     body.appendChild(grid);
   }
 }

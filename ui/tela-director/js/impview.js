@@ -138,4 +138,86 @@
     };
     initDrives();
   };
+
+  /* 导入页素材卡：与「全部」页完全同款卡片（缩略图/名称智能截断/时长徽章/悬停试播/点击预览/右键菜单） */
+  window.makeImpCard = function (f, abs, url) {
+    var escFn = (typeof esc === "function") ? esc : function (s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    };
+    var durOk = typeof f.dur === "number" && isFinite(f.dur) && f.dur > 0;
+    var a = { id: "imp:" + f.rel, name: f.name, kind: f.kind, url: url, dur: durOk ? f.dur : undefined, impAbs: abs, impRel: f.rel };
+    var d = document.createElement("div");
+    d.className = "card" + (f.sel ? " sel" : "");
+    var inner;
+    if (f.kind === "vid") inner = '<video muted preload="none" playsinline data-src="' + escFn(a.url) + '"></video>';
+    else if (f.kind === "aud") inner = '<div class="aud-art">&#127925;</div>';
+    else inner = '<img src="' + escFn(a.url) + '" loading="lazy" decoding="async" alt="' + escFn(a.name || "") + '">';
+    var html = '<div class="thumb">' + inner + '</div>';
+    html += (typeof nameRowHtml === "function") ? nameRowHtml(a.name)
+      : '<span class="tag" title="' + escFn(a.name || "") + '">' + escFn(a.name || "") + '</span>';
+    if (f.kind !== "img" && durOk) html += '<span class="mdur">' + fmtDur(f.dur) + '</span>';
+    html += '<span class="del">&#10005;</span>';
+    d.innerHTML = html;
+
+    var setDur = function (dur) {
+      if (!(Number.isFinite(dur) && dur > 0)) return;
+      f.dur = Math.round(dur * 1000) / 1000;
+      var bd = d.querySelector(".mdur"), dt = fmtDur(f.dur);
+      if (!bd && dt) { var sp = document.createElement("span"); sp.className = "mdur"; sp.textContent = dt; d.appendChild(sp); }
+      else if (bd && dt) bd.textContent = dt;
+    };
+    if (f.kind === "vid") {
+      var vd = d.querySelector("video");
+      if (vd) vd.addEventListener("loadedmetadata", function () {
+        if (!durOk) { durOk = true; setDur(vd.duration); }
+      }, { once: true });
+    } else if (f.kind === "aud") {
+      try {
+        var au = new Audio();
+        au.preload = "metadata";
+        au.addEventListener("loadedmetadata", function () { setDur(au.duration); }, { once: true });
+        au.src = url;
+      } catch (e) { }
+    }
+    d.onclick = function (ev) {
+      var t = ev.target;
+      if (t && t.classList && t.classList.contains("del")) {
+        ev.stopPropagation();
+        try { _impFiles = _impFiles.filter(function (x) { return x !== f; }); renderImportView(); } catch (e) { }
+        return;
+      }
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        f.sel = !f.sel;
+        d.classList.toggle("sel", !!f.sel);
+      } else {
+        _impFiles.forEach(function (x) { x.sel = false; });
+        var bodyEl = document.getElementById("impBody");
+        if (bodyEl) bodyEl.querySelectorAll(".card").forEach(function (c) { c.classList.remove("sel"); });
+        f.sel = true;
+        d.classList.add("sel");
+        try { previewAsset(a); } catch (e) { }
+      }
+    };
+    d.oncontextmenu = function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      openCardMenu(a, ev.clientX, ev.clientY);
+    };
+    d.onmouseenter = function () {
+      if (f.kind !== "vid") return;
+      var v = d.querySelector(".thumb video"); if (!v) return;
+      if (v.dataset.src && !v.src) { v.preload = "auto"; v.src = v.dataset.src; v.removeAttribute("data-src"); }
+      v.muted = true; v.loop = true; v.playsInline = true;
+      try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+    };
+    d.onmouseleave = function () {
+      if (f.kind === "vid") {
+        var v = d.querySelector(".thumb video");
+        if (v) { try { v.pause(); v.currentTime = 0; } catch (e) { } }
+      }
+      try { closeCardHover(); } catch (e) { }
+    };
+    return d;
+  };
 })();
