@@ -3424,10 +3424,9 @@ window.tlMarqueeHits = tlSelCandidates;
     if(e.target.closest && e.target.closest('.clip,.join,.clip-slot,.tl-sub-chunk,.tl-mark,.tl-drop-ghost,.tl-atrack,canvas,#playhead,.tl-ruler')) return;
     // 屏蔽 tl-group.js 旧框选，统一由本模块接管
     e.stopImmediatePropagation();
-    // 框选起点必须落在真实轨道行内：右侧超出内容的空白、最底部轨道下方的空白一律不启动框选
+    // 时间轴右侧完全空白、最底部轨道下方空白同样允许拉框；单击(<5px)只清选中、不拉框
     const inTrack = e.target.closest && e.target.closest('.tl-vtrack,.tl-vtrack2,.tl-atrack,.tl-strack');
-    if(!inTrack){ tlClearSelection(); if(window.ClipKit) window.ClipKit.onEmptySelect(); return; }
-    if(inTrack.closest('.tl-vtrack,.tl-vtrack2') && window.ClipKit) window.ClipKit.onEmptySelect();
+    if(inTrack && inTrack.closest('.tl-vtrack,.tl-vtrack2') && window.ClipKit) window.ClipKit.onEmptySelect();
     const x0 = e.clientX, y0 = e.clientY;
     const mode = (e.ctrlKey || e.metaKey) ? 'add' : e.shiftKey ? 'subtract' : 'replace';
     let active = false, box = null;
@@ -3449,7 +3448,7 @@ window.tlMarqueeHits = tlSelCandidates;
       if(!active){
         if(mode !== 'replace') return;
         tlClearSelection();
-        if(inTrack.closest('.tl-vtrack,.tl-vtrack2')) startScrub(ev);
+        if(inTrack && inTrack.closest('.tl-vtrack,.tl-vtrack2')) startScrub(ev);
         return;
       }
       const hits = tlSelCandidates({ left: Math.min(x0, ev.clientX), right: Math.max(x0, ev.clientX), top: Math.min(y0, ev.clientY), bottom: Math.max(y0, ev.clientY) });
