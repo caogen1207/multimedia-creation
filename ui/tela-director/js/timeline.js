@@ -783,19 +783,50 @@ function wireAudioLane(at, lane){
     const dl = Math.abs(e.clientX - (h.rect.left + a.start * S.zoom)), drr = Math.abs(e.clientX - (h.rect.left + (a.start + a.dur) * S.zoom));
     const mode = dl <= 8 ? 'head' : drr <= 8 ? 'tail' : 'move';
     const snapBefore = tlSnapshot(), sx = e.clientX, oS = a.start, oD = a.dur, oI = Number(a.inPoint) || 0, oE = oS + oD;
+    const oLane = audLaneOf(a);
     const minD = 2 / FPS, srcDur = Math.max(Number(a.srcDur) || (oD + oI), 0.001);
     let moved = false;
+    let newLaneTarget = -1; // 拖到最下音频轨下方 → 新建音频轨并移入
+    const audBottomY = () => {
+      const cv = $('tlCanvas'); if(!cv) return 0;
+      let b = 0;
+      cv.querySelectorAll('.tl-atrack').forEach(el => { if(el.style.display !== 'none') b = Math.max(b, el.offsetTop + el.offsetHeight); });
+      return b;
+    };
+    /* 只移动被拖的音频块：落到目标块后面（紧接其后），目标块与其它音频原地不动 */
+    const placeDraggedAudioAfter = item => {
+      const others = (S.auds || []).filter(x => x !== item && audLaneOf(x) === audLaneOf(item) && (Number(x.dur) || 0) > 0)
+                                   .sort((x, y) => x.start - y.start);
+      let s = Math.max(0, Number(item.start) || 0);
+      for(let guard = 0; guard <= others.length; guard++){
+        const clash = others.find(o => o.start + o.dur > s + 1e-6 && o.start < s + item.dur - 1e-6);
+        if(!clash) break;
+        s = Math.round((clash.start + clash.dur) * 1000) / 1000;
+      }
+      item.start = s;
+    };
     at._uDragging = true; at.style.cursor = mode === 'move' ? 'grabbing' : 'ew-resize';
     const others = laneAuds().filter(x => x !== a);
     const nextItem = () => others.filter(x => x.start >= oS + oD - 1e-6).sort((p, q) => p.start - q.start)[0];
     const prevEnd = () => others.filter(x => x.start + x.dur <= oS + 1e-6).reduce((m, x) => Math.max(m, x.start + x.dur), 0);
     const onMove = ev => {
-      const ds = (ev.clientX - sx) / S.zoom; if(Math.abs(ds) > 0.008) moved = true; if(!moved) return;
+      const ds = (ev.clientX - sx) / S.zoom, dY = ev.clientY - e.clientY;
+      if(Math.abs(ds) > 0.008 || (mode === 'move' && Math.abs(dY) > 6)) moved = true; // 垂直拖到轨下方也算拖动（新建音频轨）
+      if(!moved) return;
       if(mode === 'move'){
         let ns = Math.max(0, oS + ds);
         if(window.TLPrefs && TLPrefs.autoSnap !== false){ const sn = computeSnapStart(a, ns); if(sn){ ns = sn.start; showTlSnapLine(sn.line); } else hideTlSnapLine(); } else hideTlSnapLine();
         a.start = Math.round(ns * 1000) / 1000;
-        showTlGhostAt(at, a.start, a.dur, '音频「' + (a.name || '音频') + '」', 'aud');
+        const cv = $('tlCanvas');
+        const my = cv ? (ev.clientY - cv.getBoundingClientRect().top) : 0;
+        const below = my > audBottomY() - 8; // 布局自适应撑满，音频轨底紧贴窗口底：拖到最下轨下缘附近即视为「拖到音频轨道下方」
+        if(below){
+          newLaneTarget = audLaneMax() + 1;
+          showNewLaneGhost(a.start, a.dur, '＋ 新建音频轨 ' + (newLaneTarget + 1) + ' ｜ 松开把音频放这里');
+        } else {
+          newLaneTarget = -1;
+          showTlGhostAt(audLaneEl(audLaneOf(a)), a.start, a.dur, '音频「' + (a.name || '音频') + '」', 'aud');
+        }
       } else if(mode === 'tail'){
         hideTlSnapLine();
         const maxRemain = Math.max(minD, srcDur - oI);
@@ -820,11 +851,17 @@ function wireAudioLane(at, lane){
       hideTlSnapLine(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', finish);
       at._uDragging = false; at.style.cursor = 'default'; if(!moved) return;
       hideTlGhost();
-      if(mode === 'move'){ resolveNoOverlap(laneAuds().filter(x => x !== a), a); } // 同轨不叠加：撞上的顺延
-      if(a.start !== oS || a.dur !== oD || (Number(a.inPoint) || 0) !== oI){
+      if(mode === 'move'){
+        if(newLaneTarget >= 0){ a.lane = newLaneTarget; } // 拖到最下轨下方 → 新建音频轨并移入
+        else { placeDraggedAudioAfter(a); }              // 同轨不叠加：只让被拖块落到目标块后面，其它块不动
+        layout(); // 新轨 DOM / 轨头与最终落点即时刷新
+      }
+      if(a.start !== oS || a.dur !== oD || (Number(a.inPoint) || 0) !== oI || audLaneOf(a) !== oLane){
         pushUndo(mode === 'move' ? '拖动音频' : (mode === 'tail' ? '裁剪音频尾边框' : '裁剪音频前边框'), snapBefore);
         if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
-        toast(mode === 'move' ? '音频段已拖到 ' + fmtDur(a.start) : ('已裁剪音频' + (mode === 'tail' ? '尾部' : '头部') + '：时长 ' + a.dur.toFixed(3) + 's' + (mode === 'head' ? ' · 入点 ' + Number(a.inPoint || 0).toFixed(3) + 's' : '')));
+        toast(newLaneTarget >= 0 ? ('音频「' + (a.name || '音频') + '」已移到新建的 音频轨 ' + (newLaneTarget + 1))
+          : (mode === 'move' ? '音频段已拖到 ' + fmtDur(a.start) + '（同轨不叠加，其它音频原地不动）'
+            : ('已裁剪音频' + (mode === 'tail' ? '尾部' : '头部') + '：时长 ' + a.dur.toFixed(3) + 's' + (mode === 'head' ? ' · 入点 ' + Number(a.inPoint || 0).toFixed(3) + 's' : ''))));
       }
     };
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', finish); window.addEventListener('pointercancel', finish);
