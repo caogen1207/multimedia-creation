@@ -273,7 +273,7 @@ function renderAll(){
   }
   const _append = arr => arr.forEach(a => {
     const d = document.createElement('div');
-    d.className = 'card' + (isUsedAsset(a) ? ' used' : '');
+    d.className = 'card' + (isUsedAsset(a) ? ' used' : '') + (a.sel ? ' sel' : '');
     let inner;
     if(a.kind === 'vid') inner = '<video muted preload="none" playsinline data-src="' + esc(a.url) + '"></video>';
     else if(a.kind === 'aud') inner = '<div class="aud-art">&#127925;</div>';
@@ -298,11 +298,21 @@ function renderAll(){
     d.onclick = e => {
       if(e.target.classList.contains('del')){
         window.mediaDeleteAsset(a);
+        if(S.src === 'import' && window.renderImportView) renderImportView();
       } else {
-        S.refSrcId = a.id; // 需求②：点选素材卡记录引用源，供「引用」视图计算关联素材
-        previewAsset(a);
+        if(e.ctrlKey || e.metaKey || e.shiftKey){
+          a.sel = !a.sel; // 多选：Ctrl/Shift 点选切换选中
+          d.classList.toggle('sel', !!a.sel);
+        } else {
+          (S.all || []).forEach(x => { x.sel = false; });
+          const cards0 = document.querySelectorAll('#allGrid .card,#impBody .card');
+          cards0.forEach(c => c.classList.remove('sel'));
+          a.sel = true; d.classList.add('sel');
+          S.refSrcId = a.id; // 需求②：点选素材卡记录引用源，供「引用」视图计算关联素材
+          previewAsset(a);
+        }
       }
-      renderAll();
+      if(!(e.ctrlKey || e.metaKey || e.shiftKey) && S.src !== 'import') renderAll(); // Ctrl/Shift 多选只切 class，不重建全网格
     };
     d.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); openCardMenu(a, e.clientX, e.clientY); };
     // 悬停：不弹悬浮窗；在本卡片预览框内完整显示（CSS :hover object-fit:contain）。视频悬停静音试播，离开暂停复位
@@ -372,14 +382,15 @@ function updateStat(){
 const SRC_LABEL = { all: '全部', clip: '引用', fav: '收藏' };
 const TYPE_LABEL = { all: '全部', img: '图片', vid: '视频', mus: '音乐', voi: '语音', char: '角色', scene: '场景', prop: '道具', comp: '构图' };
 
-/* —— 顶行：来源/语境维（全部/片段/收藏 是筛选位，再点已选 = 回到全部；导入是动作位不落筛选态） —— */
+/* —— 顶行：来源/语境维（全部/引用/收藏 是筛选位，再点已选 = 回到全部；导入是独立文件夹浏览视图） —— */
 document.querySelectorAll('#mTabs .mt[data-src]').forEach(b => {
   b.onclick = () => {
     const s = b.dataset.src;
-    if(s === 'import'){ openImportMenu(b); return; }
+    if(s === 'import'){ S.src = 'import'; closeImportMenu(); syncImportView(); return; }
     S.src = (S.src === s) ? 'all' : s;
-    document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
+    document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => x.classList.toggle('on', x.dataset.src === S.src));
     closeImportMenu();
+    syncImportView();
     renderAll();
   };
 });
@@ -473,7 +484,14 @@ function openCardMenu(a, x, y){
     toast('已加入片段参考：第 ' + S.refs.length + ' 张（切「片段」视图可管理，参与 Picture 引用组）');
   };
   cardMenu.querySelector('[data-cm="preview"]').onclick = () => { closeCardMenu(); previewAsset(a); };
-  cardMenu.querySelector('[data-cm="del"]').onclick = () => { closeCardMenu(); window.mediaDeleteAsset(a); renderAll(); toast('已从媒体架移除：' + a.name); };
+  cardMenu.querySelector('[data-cm="del"]').onclick = () => {
+    closeCardMenu();
+    if(S.src === 'import' && a.impAbs){
+      _impFiles = _impFiles.filter(f => _impDir + '/' + f.rel !== a.impAbs);
+      renderImportView();
+    } else { window.mediaDeleteAsset(a); renderAll(); }
+    toast('已从列表移除：' + a.name);
+  };
   cardMenu.querySelector('[data-cm="delfile"]').onclick = async () => {
     closeCardMenu();
     if(!window.TelaStore || !window.TelaStore.isHttp()) return toast('本地删除需要在 DSH 插件内操作（file:// 无后端文件权限）');
@@ -482,11 +500,12 @@ function openCardMenu(a, x, y){
     try {
       const r = await fetch('/api/qwen-studio/tela-fs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', source: a.url })
+        body: JSON.stringify({ action: 'delete', source: a.impAbs || a.url })
       });
       const j = await r.json();
       if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
-      window.mediaDeleteAsset(a); renderAll();
+      if(S.src === 'import' && a.impAbs){ _impFiles = _impFiles.filter(f => _impDir + '/' + f.rel !== a.impAbs); renderImportView(); }
+      else { window.mediaDeleteAsset(a); renderAll(); }
       toast('已从本机删除并移出列表：' + (a.name || '素材') + (j.deleted && j.deleted.length > 1 ? '（含同名 JSON）' : ''));
     } catch(e){ toast('本地删除失败：' + e.message); }
   };
@@ -507,7 +526,7 @@ setInterval(() => {
   if(fp !== lastSelFp){
     lastSelFp = fp;
     // 仅当选中片段有 AI 生成输入引用（genRefs）时才自动切「引用」页；无引用不切，全取消回「全部」
-    if(selArr.length && hasSelectedRefs() && S.src !== 'clip') S.src = 'clip';
+    if(S.src !== 'import' && selArr.length && hasSelectedRefs() && S.src !== 'clip') S.src = 'clip';
     else if(!selArr.length && S.src === 'clip') S.src = 'all';
     document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
     renderAll();
@@ -524,7 +543,7 @@ document.addEventListener('click', (e) => {
     if(!cel || !cel.closest('.timeline')) return; // 时间轴窗(class .timeline——面板无 id="timeline"，e 脚本实证)；提示词窗 tab-clip 不在时间轴窗内，天然排除
     setTimeout(() => {
       const hasSel = hasSelectedRefs();
-      if(hasSel && S.src !== 'clip'){
+      if(S.src !== 'import' && hasSel && S.src !== 'clip'){
         S.src = 'clip';
         lastSelFp = S.clips.concat(S.clips2, S.auds).filter(x => x.sel).map(x => x.id).join(',') + '|' + S.clips.length + '/' + S.clips2.length + '/' + S.auds.length;
         document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
@@ -973,3 +992,146 @@ document.addEventListener('DOMContentLoaded', function(){
   OB.setup(document.querySelector('.tl-a'));
   OB.setup(document.querySelector('.tdm-menus'));
 });
+
+/* ================= 导入视图（文件夹浏览）+ 素材库多选（Ctrl/Shift + 框选） ================= */
+let _impDir = '', _impFiles = [], _impCollapsed = {};
+const IMP_LS = 'qstudio.tela.importDir';
+try { _impDir = localStorage.getItem(IMP_LS) || ''; } catch {}
+
+function syncImportView(){
+  const on = S.src === 'import';
+  const searchEl = document.querySelector('.m-search'), lib = $('libraryView'), imp = $('importView');
+  if(searchEl) searchEl.style.display = on ? 'none' : '';
+  if(lib) lib.style.display = on ? 'none' : '';
+  if(imp) imp.hidden = !on;
+  if(on) renderImportView();
+}
+window.syncImportView = syncImportView;
+
+function pickImportFolder(){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.webkitdirectory = true;
+  inp.style.cssText = 'position:fixed;right:8px;bottom:8px;width:1px;height:1px;opacity:.01;border:none;padding:0;z-index:5';
+  document.body.appendChild(inp);
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    let dir = f && (f.path ? f.path.slice(0, f.path.length - f.webkitRelativePath.length).replace(/[\\/]+$/, '') : '');
+    inp.remove();
+    if(!dir) dir = prompt('请输入要扫描的本地文件夹完整路径：', _impDir || 'D:\\') || '';
+    dir = String(dir || '').trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '');
+    if(dir){ _impDir = dir; try { localStorage.setItem(IMP_LS, dir); } catch {} renderImportView(); }
+  };
+  inp.click();
+}
+
+async function renderImportView(){
+  const row = $('impRootRow'), body = $('impBody');
+  if(!row || !body) return;
+  row.innerHTML = ''; body.innerHTML = '';
+  const has = !!_impDir, open = !_impCollapsed['__root'];
+  const tri = document.createElement('button');
+  tri.type = 'button'; tri.textContent = open ? '▾' : '▸';
+  tri.style.cssText = 'border:none;background:transparent;color:#9fb3c8;font-size:10px;width:14px;padding:0;cursor:pointer;line-height:16px';
+  tri.disabled = !has;
+  tri.onclick = () => { _impCollapsed['__root'] = !_impCollapsed['__root']; renderImportView(); };
+  const pathSpan = document.createElement('span');
+  pathSpan.textContent = _impDir || '选择本地文件夹…';
+  pathSpan.style.cssText = 'font-size:11px;color:#c8d6e5;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;cursor:text';
+  pathSpan.title = '点击可直接输入/修改文件夹路径';
+  pathSpan.onclick = () => { const v = prompt('请输入要扫描的本地文件夹完整路径：', _impDir || 'D:\\'); if(v != null && v.trim()){ _impDir = v.trim().replace(/[\\/]+$/, ''); try { localStorage.setItem(IMP_LS, _impDir); } catch {} renderImportView(); } };
+  const folderBtn = document.createElement('button');
+  folderBtn.type = 'button'; folderBtn.textContent = '📁'; folderBtn.title = '选择本地文件夹';
+  folderBtn.style.cssText = 'border:none;background:transparent;font-size:12px;padding:0 2px;cursor:pointer;line-height:16px';
+  folderBtn.onclick = pickImportFolder;
+  row.style.cssText = 'display:flex;align-items:center;gap:3px;height:18px;padding:1px 6px;border-bottom:1px solid var(--line,#2a2f3d)';
+  row.append(tri, pathSpan, folderBtn);
+  if(!has || !open) return;
+  if(!window.TelaStore || !TelaStore.isHttp()) return;
+  try {
+    const r = await fetch('/api/qwen-studio/tela-fs', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'scan', dir: _impDir })
+    });
+    const j = await r.json();
+    if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    _impFiles = j.files || [];
+  } catch(e){ body.textContent = '扫描失败：' + e.message; return; }
+  if(!_impFiles.length){ body.textContent = '该文件夹下没有视频/音频/图片'; return; }
+  const groups = new Map();
+  _impFiles.forEach(f => { if(!groups.has(f.dir)) groups.set(f.dir, []); groups.get(f.dir).push(f); });
+  const extUrl = abs => '/api/qwen-studio/tela-director/__ext/' + btoa(unescape(encodeURIComponent(abs))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr));gap:4px;padding:2px 6px';
+  for(const [dir, files] of groups){
+    if(dir){
+      const dep = dir.split('/').length;
+      const hr = document.createElement('div');
+      hr.style.cssText = 'grid-column:1/-1;display:flex;align-items:center;gap:3px;height:16px;padding-left:' + (6 + dep * 10) + 'px;font-size:10px;color:#8fb3d9;line-height:16px;cursor:pointer';
+      const key = 'd:' + dir, c = _impCollapsed[key];
+      hr.innerHTML = '<span style="width:12px">' + (c ? '▸' : '▾') + '</span><span>📁 ' + dir.split('/').pop() + '</span>';
+      hr.onclick = () => { _impCollapsed[key] = !c; renderImportView(); };
+      body.appendChild(hr);
+      if(c) continue;
+    }
+    for(const f of files){
+      const abs = _impDir + '/' + f.rel.split('/').join('/');
+      const url = extUrl(abs);
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.paddingLeft = (dir ? (6 + dir.split('/').length * 10) + 'px' : '');
+      card.innerHTML = '<div class="thumb">' + (f.kind === 'img'
+          ? '<img src="' + url + '" loading="lazy" decoding="async" alt="">'
+          : f.kind === 'vid' ? '<video muted preload="none" playsinline src="' + url + '"></video>'
+          : '<div class="aud-art">♪</div>') + '</div>'
+        + '<div class="tag" title="' + esc(f.name) + '">' + esc(f.name) + '</div>';
+      card.onclick = e => {
+        if(e.ctrlKey || e.metaKey || e.shiftKey){ f.sel = !f.sel; card.classList.toggle('sel', !!f.sel); }
+        else { _impFiles.forEach(x => x.sel = false); body.querySelectorAll('.card').forEach(c => c.classList.remove('sel')); f.sel = true; card.classList.add('sel'); previewAsset({ url, name: f.name, kind: f.kind }); }
+      };
+      card.oncontextmenu = e => {
+        e.preventDefault(); e.stopPropagation();
+        openCardMenu({ id: 'imp:' + f.rel, url, impAbs: abs, name: f.name, kind: f.kind }, e.clientX, e.clientY);
+      };
+      grid.appendChild(card);
+    }
+  }
+  body.appendChild(grid);
+}
+window.renderImportView = renderImportView;
+
+/* 素材库框选多选：.mediascroll 空白左键拖矩形，框到的卡片全部选中（Ctrl 叠加） */
+(function mediaMarquee(){
+  const box = () => $('libraryView');
+  let el = null, sx = 0, sy = 0, active = false;
+  document.addEventListener('pointerdown', e => {
+    if(e.button !== 0 || S.src === 'import') return;
+    const b = box(); if(!b || !b.contains(e.target) || e.target.closest('.card')) return;
+    active = true; sx = e.clientX; sy = e.clientY;
+    el = document.createElement('div');
+    el.style.cssText = 'position:fixed;z-index:80;border:1px solid #38bdf8;background:rgba(56,189,248,.14);pointer-events:none';
+    document.body.appendChild(el);
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if(!active || !el) return;
+    el.style.left = Math.min(sx, e.clientX) + 'px'; el.style.top = Math.min(sy, e.clientY) + 'px';
+    el.style.width = Math.abs(e.clientX - sx) + 'px'; el.style.height = Math.abs(e.clientY - sy) + 'px';
+  }, true);
+  document.addEventListener('pointerup', e => {
+    if(!active || !el) return;
+    active = false;
+    const x1 = Math.min(sx, e.clientX), x2 = Math.max(sx, e.clientX), y1 = Math.min(sy, e.clientY), y2 = Math.max(sy, e.clientY);
+    el.remove(); el = null;
+    if(x2 - x1 < 6 && y2 - y1 < 6) return;
+    const add = e.ctrlKey || e.metaKey;
+    const cards = document.querySelectorAll('#allGrid .card');
+    let n = 0;
+    cards.forEach(c => {
+      const r = c.getBoundingClientRect();
+      const hit = r.left < x2 && r.right > x1 && r.top < y2 && r.bottom > y1;
+      if(!hit){ if(!add) c.classList.remove('sel'); return; }
+      c.classList.add('sel'); n++;
+    });
+    if(n) toast('已框选 ' + n + ' 个素材');
+  }, true);
+})();

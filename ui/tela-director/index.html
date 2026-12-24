@@ -27,8 +27,12 @@
           <div class="m-search"><select id="mFunnelSel" class="m-funnel-sel" title="类型维：图片/视频按媒体类型；音乐/语音按推导；角色/场景/道具/构图按生成语境的分镜类型（JSON sidecar）"><option value="all">全部</option><option value="img">图片</option><option value="vid">视频</option><option value="mus">音乐</option><option value="voi">语音</option><option value="char">角色</option><option value="scene">场景</option><option value="prop">道具</option><option value="comp">构图</option></select><span class="sbox"><input id="mediaSearch" type="search" placeholder="搜索素材名…" title="检索层：按名字实时过滤"></span><span class="m-tools"><select id="matSort" title="排序键"><option value="created">创建时间</option><option value="imported">导入时间</option><option value="name">名称</option><option value="type">文件类型</option><option value="dur">时长</option></select><button type="button" class="tb-ic" id="matSortDir" title="升降序">&#8595;</button><span class="m-sep"></span><button type="button" class="tb-ic" id="gridZoomOut" title="缩小素材卡（比 90px 还低 5 档）">&#8722;</button><button type="button" class="tb-ic" id="gridZoomIn" title="放大素材卡">&#65291;</button><button type="button" class="tb-ic" id="gridLayout" title="缩略图布局：竖向 3:4 · 横向 16:9 · 方图 1:1（刷新保持）">&#9625;</button></span></div>
           <div class="m-body">
             <!-- 需求①②：左列竖排与提示行退役，.mediascroll 占满宽度，只留 #allGrid 同一套卡片渲染 -->
-            <div class="mediascroll">
+            <div class="mediascroll" id="libraryView">
               <div class="grid" id="allGrid"></div>
+            </div>
+            <div class="importview" id="importView" hidden>
+              <div class="imp-root" id="impRootRow"></div>
+              <div class="imp-body" id="impBody"></div>
             </div>
           </div>
         </div>
@@ -220,6 +224,7 @@
 <script src="js/tela-store.js"></script>
 <script src="js/media.js"></script>
 <script src="js/timeline.js"></script>
+<script src="js/h3-cases.js"></script>
 <script src="js/clipkit.js"></script>
 <script src="js/tl-group.js"></script>
 <script src="js/run.js"></script>
