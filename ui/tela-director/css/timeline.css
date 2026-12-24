@@ -359,8 +359,8 @@
 .pf-tabs{ display:flex; align-items:center; flex-wrap:nowrap; gap:3px; padding:3px 8px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
 .pf-tabs .ovf-btn{ flex:none; align-self:center; }
 .pf-tab{ flex:none; border:1px solid transparent; background:transparent; color:var(--dim); font-size:10px; line-height:1.2;
-  padding:1px 6px 2px; min-height:31px; display:inline-flex; align-items:center; gap:3px; border-radius:6px; cursor:pointer; white-space:nowrap; }
-.pf-tab .gi{ font-size:13px; line-height:1.1; }
+  padding:0 5px 1px; min-height:26px; display:inline-flex; align-items:center; gap:3px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+.pf-tab .gi{ font-size:11px; line-height:1; }
 .pf-tab:hover{ color:var(--txt); background:#16161c; }
 .pf-tab.on{ color:var(--cyan); background:rgba(56,189,248,.14); border-color:rgba(56,189,248,.38); box-shadow:none; }
 .pf-side{ width:auto; flex:none; flex-direction:row; align-items:center; gap:4px; padding:2px 6px; margin:3px 6px 0;
@@ -369,19 +369,19 @@
 .pf-side button .si{ display:none; }
 .pf-side button.on{ color:var(--cyan); background:rgba(56,189,248,.18); border:1px solid rgba(56,189,248,.36); box-shadow:none; }
 .pf-tabbody{ display:flex; min-height:0; flex:1; overflow:hidden; }
-.pf-main{ flex:1; min-width:0; min-height:0; overflow:auto; padding:4px 6px 8px; }
+.pf-main{ flex:1; min-width:0; min-height:0; overflow:auto; padding:2px 6px 6px; }
 .pf-main .lobe-row{gap:5px;} /* 排版 v2：五件套改 grid 列对齐（grid 模板见 clipkit 内联样式 .lobe-colhead/.lobe-row） */
 .pf-main .pf-row{padding-left:0; padding-right:0}
 .pf-main .lobe-row .lobe-browse{flex:none;width:30px;min-width:30px;padding:0;font-size:11px}
 .pf-main .lobe-row .lobe-str{flex:none;width:46px!important;min-width:46px}
 .pf-main .pf-group,.pf-main .pf-row,.pf-main .pf-hd,.pf-main .pf-note,.pf-main .toneDots,.pf-main .ai-dir-wrap{margin-left:0; margin-right:0;}
 .pf-main textarea.script-box{ flex:none; width:100%; height:100%; min-height:160px; margin:0; background:#101014; border:1px solid var(--line);
-  border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none; font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; }
+  border-radius:8px; color:var(--txt); padding:6px; resize:none; outline:none; font:12px/1.55 Consolas,"Microsoft YaHei",monospace; user-select:text; }
 /* 需求④：AI生成→提示词整页大文本框 + 右下角小图标菜单 + 下方快捷标签子窗 */
 .pf-main.pf-prompt-main{ display:flex; flex-direction:column; padding:0; overflow:hidden; }
-.pf-prompt-wrap{ flex:1; min-height:0; display:flex; padding:4px 6px 0; }
+.pf-prompt-wrap{ flex:1; min-height:0; display:flex; padding:2px 5px 0; }
 .pf-main.pf-prompt-main textarea.script-box{ flex:1; height:100%; min-height:0; }
-.pf-quick-bar{ display:flex; justify-content:flex-end; align-items:center; gap:4px; padding:3px 8px; flex:none; }
+.pf-quick-bar{ display:flex; justify-content:flex-end; align-items:center; gap:4px; padding:1px 6px; flex:none; }
 .pf-quick-btn{ min-width:24px; height:22px; padding:0 6px; border-radius:5px; border:1px solid var(--line); background:#1c1c22;
   color:#aab3c5; font-size:13px; cursor:pointer; }
 .pf-quick-btn:hover,.pf-quick-btn.on{ color:var(--cyan); border-color:rgba(56,189,248,.45); background:rgba(56,189,248,.12); }
@@ -409,7 +409,7 @@
 .tr-presets{ display:flex; flex-wrap:wrap; gap:4px; }
 .tr-presets .btn{ font-size:10.5px; padding:3px 7px; border-radius:5px; }
 .pf-body{ border-top:1px dashed #23232a; }
-.pf-tabbody .pf-hd{ margin-top:4px; background:#14141a; }
+.pf-tabbody .pf-hd{ margin-top:2px; background:#14141a; }
 .pf-tabbody input[type=range]{ flex:1; accent-color:var(--cyan); min-width:60px; }
 .pf-tabbody .val-txt{ min-width:44px; text-align:right; font-size:11px; }
 /* W2c：AI导演聊天 UI（通道未接通态，不做假回复） */

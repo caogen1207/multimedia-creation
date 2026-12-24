@@ -57,23 +57,23 @@ body{
 /* 批次D 打回②修复：hidden 属性的 UA 规则会被 .subhead 等 author display 规则压过——「片段参考图·当前段用」信息条曾在「全部」视图残留(lead 50/66 实拍)。全局强制：hidden 必真隐藏(同时根治 ctxm 等同族隐患) */
 [hidden]{display:none !important;}
 .subhead .add{color:var(--blue); cursor:pointer;}
-.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr)); gap:8px;} /* P9：素材列数随列宽自适应，每张卡硬底线 90px（剪映式），列再窄也不会把卡片压碎；批次C：--gcell 由媒体架 −/＋ 缩放钮控制(90/120/160/210) */
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr)); gap:6px;} /* P9：素材列数随列宽自适应，每张卡硬底线 90px（剪映式），列再窄也不会把卡片压碎；批次C：--gcell 由媒体架 −/＋ 缩放钮控制(90/120/160/210) */
 /* P2：媒体架三层漏斗——①检索框（名字实时过滤）②状态列（全部/已用/未用）③类型列（图/视频/音频），竖列不占横向阅读区 */
 /* 批次D1-3：剪映式搜索框——深色圆角矩形+左侧放大镜图标，灰 placeholder/浅色输入（废弃白底黑字） */
-.m-search{padding:6px 8px; border-bottom:1px solid var(--line); display:flex; gap:6px; align-items:center; flex-wrap:nowrap}
+.m-search{padding:2px 8px; border-bottom:1px solid var(--line); display:flex; gap:6px; align-items:center; flex-wrap:nowrap}
 .m-search .sbox{position:relative; flex:1; min-width:110px; display:flex}
-.m-search .sbox::before{content:'⌕'; position:absolute; left:9px; top:50%; transform:translateY(-50%); color:#7d8a96; font-size:13px; pointer-events:none; z-index:1}
-.m-search input{flex:1; min-width:0; width:100%; font-size:12px; padding:6px 10px 6px 27px; background:#11151b; border:1px solid #2b333d; border-radius:14px; color:#e6eef4; outline:none}
+.m-search .sbox::before{content:'⌕'; position:absolute; left:8px; top:50%; transform:translateY(-50%); color:#7d8a96; font-size:13px; pointer-events:none; z-index:1}
+.m-search input{flex:1; min-width:0; width:100%; font-size:11px; padding:3px 9px 3px 24px; background:#11151b; border:1px solid #2b333d; border-radius:14px; color:#e6eef4; outline:none}
 .m-search input:focus{border-color:var(--cyan)}
 .m-search input::placeholder{color:#77828e}
 .m-search input::-webkit-search-cancel-button{-webkit-appearance:none; appearance:none}
 .m-tools{display:flex; gap:4px; align-items:center; flex:none}
-.m-tools select{background:#1c1c22; border:1px solid var(--line); color:#cfe3ea; font-size:11px; border-radius:5px; padding:3px 4px; cursor:pointer}
+.m-tools select{background:#1c1c22; border:1px solid var(--line); color:#cfe3ea; font-size:11px; border-radius:5px; padding:2px 4px; cursor:pointer}
 .m-sep{width:1px; height:16px; background:var(--line); margin:0 2px}
 .m-body{display:flex; flex:1; min-height:0}
 /* 需求①：类型维下拉与「创建时间」#matSort 完全一致（同高/配色/圆角） */
 .m-search .m-funnel-sel{flex:none; background:#1c1c22; border:1px solid var(--line); color:#cfe3ea;
-  font-size:11px; border-radius:5px; padding:3px 4px; cursor:pointer; height:22px}
+  font-size:11px; border-radius:5px; padding:2px 4px; cursor:pointer; height:20px}
 
 /* v3：窗口顶行菜单通用件——纯图标动作钮（悬停出名）·分组竖线·计数·上图标下名字标签格（剪映式） */
 .tb-ic{ background:#1c1c22; border:1px solid var(--line); color:#aab3c5; min-width:22px; height:22px; border-radius:5px; font-size:12px; cursor:pointer; padding:0 5px; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; flex:none; }
@@ -84,14 +84,14 @@ body{
 .tb-group{ display:inline-flex; align-items:center; gap:3px; border-right:1px solid var(--line); padding-right:5px; }
 .tb-cnt{ color:var(--dim); font-size:11px; white-space:nowrap; align-self:center; }
 /* 批次D1-1：顶行四格最紧凑化（padding/字号/行高压缩，四格总高 ~36→28px，占面板比例协调） */
-.m-tabs{ display:flex; align-items:center; gap:3px; padding:3px 8px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
-.mt{ flex:none; width:44px; background:transparent; border:1px solid transparent; border-radius:6px; color:var(--dim); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:0; padding:1px 2px 2px; font-size:10px; line-height:1.2; }
-.mt .mi{ font-size:13px; line-height:1.1; }
+.m-tabs{ display:flex; align-items:center; gap:2px; padding:1px 6px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
+.mt{ flex:none; width:42px; background:transparent; border:1px solid transparent; border-radius:6px; color:var(--dim); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:0; padding:0 2px 1px; font-size:10px; line-height:1.1; }
+.mt .mi{ font-size:12px; line-height:1; }
 .mt:hover{ color:#cfe3ea; background:#1a1f24; }
 .mt.on{ background:rgba(34,211,238,.13); border-color:var(--cyan); color:var(--cyan); }
-.cbar{ display:flex; align-items:center; gap:5px; padding:6px 10px; border-bottom:1px solid var(--line); background:var(--panel); flex:none; overflow:hidden; position:relative; }
+.cbar{ display:flex; align-items:center; gap:5px; padding:3px 8px; border-bottom:1px solid var(--line); background:var(--panel); flex:none; overflow:hidden; position:relative; }
 .tb-run{ height:24px; font-size:12px; }
-.mediascroll{flex:1; min-width:0; overflow:auto; padding:10px 12px}
+.mediascroll{flex:1; min-width:0; overflow:auto; padding:6px 8px}
 /* 批次D1-5：--cardAR 由 media.js 布局三选写入（竖向 3/4 · 横向 16/9 · 方图 1/1），默认 3/4 与旧观感一致 */
 .card{ content-visibility:auto; contain-intrinsic-size:auto 200px; position:relative; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; overflow:hidden;
   background:#000; aspect-ratio:var(--cardAR,3/4); cursor:pointer; }
@@ -100,7 +100,7 @@ body{
 .card img,.card video{width:100%; height:100%; object-fit:cover; display:block;}
 /* 悬停完整预览：不再弹悬浮窗，直接在卡片自己的 .thumb 框内 contain 完整显示横竖比例（默认 cover 不变，不破坏网格布局） */
 .card:hover .thumb img,.card:hover .thumb video,.card:hover .thumb canvas{ object-fit:contain; width:100%; height:100%; background:#000; }
-.card .tag{ flex:none; box-sizing:border-box; display:block; height:17px; line-height:16px; font-size:10px;
+.card .tag{ flex:none; box-sizing:border-box; display:block; height:15px; line-height:14px; font-size:10px;
   padding:0 6px; background:rgba(0,0,0,.74); border-top:1px solid rgba(255,255,255,.07); color:#fff; text-align:center;
   white-space:nowrap; overflow:hidden; text-overflow:clip; letter-spacing:0; font-variant-numeric:tabular-nums; }
 .card .num{ position:absolute; left:4px; top:4px; background:rgba(0,0,0,.7);
