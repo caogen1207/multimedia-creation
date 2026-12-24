@@ -176,6 +176,7 @@ async function init(){
   } else {
     $('scriptBox').value = (typeof S.scriptText === 'string') ? S.scriptText : ''; // M2：还原存档里的提示词文本
   }
+  S.scriptText = $('scriptBox').value; // 参数面板「AI生成→提示词」页复用 #scriptBox：与 M2 快照 scriptText 同源（在填写默认值之后同步，防重渲染重建时读到空串）
   renderTagCats();
   renderTagChips();
   renderTagPresets();

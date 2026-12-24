@@ -203,13 +203,10 @@
       </div>
     </div>
 
-    <!-- ============ 右列：提示词窗 + 标签库（仅「提示词」页存在，切走自动让位） ============ -->
+    <!-- ============ 右列：参数面板（5 大分类 + 左竖子菜单） + 标签库（仅「提示词」页存在，切走自动让位） ============ -->
     <div class="rightcol">
       <div class="script" id="panelScript">
-        <div class="tabs" id="scriptTabs" title="页签：提示词 · ▣片段(选段时出现) · 角色 · 术语…">
-          <button class="on">提示词</button><button>我的</button><button>AI 导演</button><button>角色</button><button>术语</button>
-        </div>
-        <textarea id="scriptBox" spellcheck="false"></textarea>
+        <textarea id="scriptBox" spellcheck="false" hidden></textarea>
         <div class="pface" id="paramFace" hidden></div>
       </div>
       <div class="taglib" id="panelTags">

@@ -48,6 +48,7 @@
     '.toneDots i.on{outline:2px solid var(--cyan); outline-offset:1px}',
     '.toneDots input[type=color]{width:26px; height:22px; padding:0; border:1px solid var(--line); border-radius:5px; background:#1c1c22; cursor:pointer}',
     '.tab-clip{color:var(--cyan) !important}',
+    '.pf-tabs .ovf-btn{flex:none}',
     // P23-P25：右键菜单（共同骨架 + 快捷键列 + ▸ 子页入口）
     '.ctxm{position:fixed; z-index:72; min-width:248px; background:#14151b; border:1px solid #303647; border-radius:10px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.55); display:flex; flex-direction:column; gap:1px}',
     '.ctxm[hidden]{display:none}',
@@ -76,32 +77,17 @@
   ].join('');
   document.head.appendChild(css);
 
-  /* ================= P21：提示词窗三面换脸（窗内原位切换，不开新窗） ================= */
-  let face = 'script', curClip = null, curAud = null, curSub = null, tabClip = null;
+  /* ================= 右上角参数面板：视频素材默认 = 5 大分类 + 左侧竖向子菜单 =================
+     旧 #scriptTabs 五页签已删除；视频片段（含空视频占位符）直接进此两级结构；
+     音频/字幕/时间轴属性旧面保留兼容；标签库只在「AI生成→提示词」页显示。 */
+  let face = '', curClip = null, curAud = null, curSub = null;
 
-  function tabsInit(){
-    const tabs = $id('scriptTabs'); if(!tabs) return;
-    const bs = [...tabs.querySelectorAll('button')];
-    bs.forEach((b, i) => { b.onclick = () => { if(i === 0) showFace('script'); else { if(window.PaneWins) PaneWins.tagsVisible(false); toast('「' + b.textContent + '」页签即将上线（演示占位）'); } }; });
-    tabClip = document.createElement('button');
-    tabClip.className = 'tab-clip'; tabClip.textContent = '▣ 片段'; tabClip.style.display = 'none';
-    tabClip.onclick = () => showFace(face === 'audio' ? 'audio' : 'video');
-    tabs.insertBefore(tabClip, bs[1] || null);
-  }
-  function markTabs(){
-    const tabs = $id('scriptTabs'); if(!tabs) return;
-    const bs = [...tabs.querySelectorAll('button')];
-    const clipFace = face === 'video' || face === 'audio' || face === 'props' || face === 'subs';
-    if(tabClip) tabClip.style.display = clipFace ? '' : 'none';
-    bs.forEach(b => b.classList.remove('on'));
-    if(!clipFace) bs[0] && bs[0].classList.add('on'); else tabClip && tabClip.classList.add('on');
-  }
   function showFace(f){
-    if(window.PaneWins) PaneWins.tagsVisible(f === 'script' || (f === 'video' && videoTab === 'prompt')); // v3批次B + W2a：标签库在「提示词」页（脚本面/视频提示词面）存在，切走即收起
-    if(f === 'script'){ face = 'script'; $id('scriptBox').style.display = ''; $id('paramFace').hidden = true; markTabs(); return; }
-    curClip = f === 'video' ? (curClip || selectedClip()) : curClip;
+    if(window.PaneWins) PaneWins.tagsVisible(f === 'video' && videoGroup === 'gen' && videoTab === 'prompt'); // 标签库仅「AI生成→提示词」页存在，切走即收起（#panelTags 同级窗保留）
+    if(f === 'script') f = 'video'; // 兼容旧调用：旧「脚本面」语义归并到默认视频菜单
+    curClip = f === 'video' ? (selectedClip() || curClip) : curClip;
     face = f; renderFace();
-    $id('scriptBox').style.display = 'none'; $id('paramFace').hidden = false; markTabs();
+    const pf = $id('paramFace'); if(pf) pf.hidden = false;
   }
 
   function group(title, bodyHtml, opts){ // opts.sub=true → 整组是 ▸ 子页入口（P25 统一符号）
@@ -119,22 +105,49 @@
       + '<input type="number" data-num="' + name + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span style="color:var(--dim);font-size:11px">' + (unit || '') + '</span>';
   }
 
-  /* ================= W2：视频片段参数面板——顶部 10 菜单 =================
-     提示词｜采样｜引擎｜模型｜AI导演｜画面｜音频｜变速｜动画｜调整
-     W2a：提示词/采样/引擎/模型 全新真实页（genParams）+ 画面/音频/变速/调整（现有控件归位+genParams 音频组）；
-     动画（W2b 过渡预览）、AI导演（W2c harness 通道）控件真实存数据、效果层待后续批次，页内如实标注。 */
+  /* ================= 参数面板两级结构：顶 5 大按钮 + 左竖子菜单 + 内容区 =================
+     内容渲染函数尽量原样复用（genParams 落盘、滑杆↔数字联动、标签库仅提示词页存在、⏎/复位等）。 */
+  const VIDEO_GROUPS = [
+    ['gen', 'AI生成', '✦', [['prompt', '提示词', '✎'], ['sample', '采样', '⚙'], ['engine', '引擎', '▣'], ['model', '模型', '◈']]],
+    ['edit', '视频编辑', '✂', [['pic', '画面', '▤'], ['audio', '音频', '♪'], ['speed', '变速', '⏩'], ['anim', '动画', '✨'], ['adjust', '调整', '◐']]],
+    ['replace', '人物替换', '👤', []],
+    ['upscale', '超分', '⬆', []],
+    ['ai', 'AI导演', 'AI', []],
+  ];
   const VIDEO_TABS = [['prompt', '提示词'], ['sample', '采样'], ['engine', '引擎'], ['model', '模型'], ['ai', 'AI导演'], ['pic', '画面'], ['audio', '音频'], ['speed', '变速'], ['anim', '动画'], ['adjust', '调整']];
-  let videoTab = 'prompt';
+  let videoGroup = 'gen', videoTab = 'prompt';
+  function groupOfTab(k){ return VIDEO_GROUPS.find(g => g[3].some(t => t[0] === k)); }
+  function openVideoGroup(gk){
+    const grp = VIDEO_GROUPS.find(g => g[0] === gk) || VIDEO_GROUPS[0];
+    videoGroup = grp[0];
+    videoTab = grp[3].length ? grp[3][0][0] : (grp[0] === 'ai' ? 'ai' : '');
+    if(window.PaneWins) PaneWins.tagsVisible(face === 'video' && videoGroup === 'gen' && videoTab === 'prompt');
+    renderFace();
+  }
   function videoFace(c){
-    if(!c) return group('片段 · 参数', '<div class="pf-note">先在时间轴上点选一个视频片段。</div>');
+    // 视频素材（含空视频占位符/未生成内容）都进这套默认菜单；无 c 时仍显示五按钮+空内容区
+    const grp = VIDEO_GROUPS.find(g => g[0] === videoGroup) || VIDEO_GROUPS[0];
+    let head = '<div class="pf-tabs" id="pfGroups">';
+    VIDEO_GROUPS.forEach(([k, lb, ic]) => { head += '<button type="button" class="pf-tab' + (videoGroup === k ? ' on' : '') + '" data-pgroup="' + k + '"><span class="gi">' + ic + '</span> ' + lb + '</button>'; });
+    head += '</div><div class="pf-tabbody">';
+    if(grp[3].length){
+      head += '<div class="pf-side" data-pgroup-side="' + grp[0] + '">';
+      grp[3].forEach(([k, lb, ic]) => { head += '<button type="button" class="pf-sub' + (videoTab === k ? ' on' : '') + '" data-vtab="' + k + '"><span class="si">' + ic + '</span>' + lb + '</button>'; });
+      head += '</div>';
+    }
+    head += '<div class="pf-main">';
+    // 无选中片段时仍保持提示词页的 #scriptBox 大文本框与标签库联动（#scriptBox 不因换面/清选丢失）
+    if(!c){
+      if(videoTab === 'prompt') head += '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>';
+      else head += '<div class="pf-note">先在时间轴上点选一个视频片段。</div>';
+      head += '</div></div>'; return head;
+    }
     const g = (window.ensureGenParams ? window.ensureGenParams(c) : (c.genParams = c.genParams || {}));
-    let out = '<div class="pf-tabs">';
-    VIDEO_TABS.forEach(([k, lb]) => { out += '<button type="button" class="pf-tab' + (videoTab === k ? ' on' : '') + '" data-vtab="' + k + '">' + lb + '</button>'; });
-    out += '</div><div class="pf-tabbody">';
+    let out = head;
     if(videoTab === 'prompt'){
-      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>生视频提示词</label>'
-        + '<textarea data-act="gprompt" rows="7" style="width:100%;min-height:118px;font-size:12px" placeholder="写给 AI 生视频的提示词…">' + esc(g.prompt || '') + '</textarea></div>'
-        + '<div class="pf-note">下方「标签库」点标签直接追加进本提示词；切到其它菜单标签库自动收起。</div>';
+      // 「提示词」页 = 原「提示词」窗界面搬进来：占位由 bindFace 同步把 #scriptBox 节点搬入/重建并接好片段 genParams.prompt
+      out += '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>';
+      out += '<div class="pf-note">下方「标签库」点标签直接追加进本提示词；切到其它菜单标签库自动收起。</div>';
     } else if(videoTab === 'sample'){
       const ver = (g.engine && g.engine.version) || 'tela 0.7';
       const is07 = ver.indexOf('0.7') >= 0;
@@ -269,7 +282,8 @@
       out += '<div class="pf-row"><label>已选色</label><span class="val-txt" data-act="tone-label">' + (c.tone != null ? String(c.tone) : '无') + '</span><button type="button" class="rst" data-reset="tone" title="去掉配色">↺</button></div>';
       out += '<div class="pf-note">调色/HSL/曲线/色轮/蒙版按片段存 genParams.adjust，缩略图与监视器预览用 CSS/Canvas 实时生效——其中色轮三色是"整体色调近似"（三色相对中性灰 #808080 的偏差合成 sepia+hue-rotate），真正的阴影/中间调/高光分频段影视级调色需后端渲染。</div>';
     }
-    out += '</div>';
+    // 人物替换 / 超分：完全空白界面（连"即将上线"提示都不要）；AI导演：左竖菜单空但保留 harness 界面
+    out += '</div></div>';
     return out;
   }
   function audioFace(a){
@@ -327,20 +341,56 @@
 
   function renderFace(){
     const pf = $id('paramFace'); if(!pf) return;
-    // U4：原「⋮」参数面板 #tlMenuPanel（画布/时长/种子/1采2采/起播/角色…）挂进「时间轴属性」面原位显示，
-    // 节点原样搬移保事件绑定；其它面先救出节点再清 innerHTML，避免被连坐清掉。
-    const panel = $id('tlMenuPanel');
-    if(panel && panel.parentElement === pf) pf.removeChild(panel);
-    pf.innerHTML = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
-    if(panel){
-      if(face === 'props'){ pf.appendChild(panel); panel.hidden = false; panel.classList.add('pf-params'); }
-      else { panel.hidden = true; if(!panel.parentElement) document.body.appendChild(panel); }
-    }
+    const oldBar = pf.querySelector('#pfGroups');
+    // 清 innerHTML 前先救出大文本框节点：必须按 id 从全文档取（若已先从 pf 摘出，pf.contains 为假会漏救，导致节点被 innerHTML 连坐销毁）
+    const sb = $id('scriptBox');
+    if(sb && sb.parentElement) sb.parentElement.removeChild(sb);
+    const html = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
+    pf.innerHTML = html;
     bindFace(pf);
+    if(window.OverflowBar){
+      const bar = pf.querySelector('#pfGroups');
+      if(bar){
+        // clipkit 自洽管理 pfGroups 的 OverflowBar：每次 renderFace 重建 bar，需先拆旧 RO/drop 再挂新（不依赖 media.js 内部 API）
+        const OB = window.OverflowBar;
+        const i = OB.insts.findIndex(x => x.bar === oldBar);
+        if(i >= 0){ const o = OB.insts[i]; try { o.ro.disconnect(); } catch(e){} try { o.drop.remove(); } catch(e){} OB.insts.splice(i, 1); }
+        const inst = OB.setup(bar);
+        if(inst && inst.adjust) inst.adjust(); // 新 bar 立即按预算收纳，不等 600ms 定时器（避免重渲染后瞬间溢出）
+      }
+    }
   }
 
   /* ---------- 参数面事件绑定（滑杆↔数值双向、组折叠、编辑落数据） ---------- */
   function bindFace(pf){
+    // 同步搬入「提示词」页大文本框（#scriptBox 节点，保留 M2 快照 scriptText 与标签库联动）
+    const promptText = (typeof S !== 'undefined' && typeof S.scriptText === 'string') ? S.scriptText : '';
+    const wrap = pf.querySelector('[data-prompt-wrap]');
+    let sb = $id('scriptBox');
+    if(wrap && !sb){
+      // 非提示词页渲染时 #scriptBox 已随 pf.innerHTML 销毁：重建并回填最新文案，保住原「提示词」窗界面与数据不丢
+      sb = document.createElement('textarea');
+      sb.id = 'scriptBox'; sb.className = 'script-box'; sb.spellcheck = false;
+      sb.hidden = false; sb.style.display = '';
+      wrap.appendChild(sb);
+    }
+    if(wrap && sb){
+      if(sb.parentElement !== wrap) wrap.appendChild(sb);
+      sb.hidden = false; sb.style.display = ''; // [hidden] 真隐藏曾压过内联 display:''，必须显式清属性
+      if(!sb.value && promptText) sb.value = promptText; // 回填当前提示词（含 M2 镜像还原/用户编辑），不因切页丢失
+      // 用户编辑实时同步 S.scriptText，供 M2 快照 buildSnapshot 落盘（视频提示词页 = 原提示词窗界面，不丢）
+      sb.oninput = () => { S.scriptText = sb.value; };
+      const cc = selectedClip();
+      if(cc){
+        const g = window.ensureGenParams ? window.ensureGenParams(cc) : (cc.genParams = cc.genParams || {});
+        // 双向接好不丢：片段已有独立 prompt 时优先回填，并同步到 #scriptBox；否则沿用当前提示词文本落回片段
+        if(g.prompt) sb.value = g.prompt;
+        else if(sb.value) g.prompt = sb.value;
+        S.scriptText = sb.value;
+        const sync = () => { g.prompt = sb.value; S.scriptText = sb.value; };
+        sb.oninput = sync; sb.onchange = sync;
+      }
+    }
     pf.querySelectorAll('.pf-hd').forEach(hd => {
       hd.onclick = () => {
         const g = hd.parentElement;
@@ -360,8 +410,8 @@
       const act = el.dataset.act;
       if(act === 'clipname'){ el.onchange = () => { const c = selectedClip(); if(!c) return; c.name = el.value.trim() || null; renderClips(); toast('片段已改名'); }; return; }
       if(act === 'clipdur'){ el.onchange = () => { const c = selectedClip(); if(!c) return; applyDur(c, parseFloat(el.value) || c.dur); toast('时长已改，后续段自动顺延'); }; return; }
-      if(act === 'clipjoin'){ el.value = String((selectedClip() || { join: 39 }).join); el.onchange = () => { const c = selectedClip(); if(!c) return; c.join = parseInt(el.value, 10); renderClips(); $('selJoin').value = el.value; toast('接帧已设 ' + c.join + ' 帧'); }; return; }
-      if(act === 'clipcanvas'){ const g = $('selCanvas'); el.value = g.value; el.onchange = () => { g.value = el.value; toast('画布已同步到参数条'); }; return; }
+      if(act === 'clipjoin'){ el.value = String((selectedClip() || { join: 39 }).join); el.onchange = () => { const c = selectedClip(); if(!c) return; c.join = parseInt(el.value, 10); renderClips(); const sj = $('selJoin'); if(sj) sj.value = el.value; toast('接帧已设 ' + c.join + ' 帧'); }; return; }
+      if(act === 'clipcanvas'){ el.onchange = () => toast('画布已设为 ' + el.value + '（出片尺寸以渲染后端为准）'); return; }
       if(act === 'clipcolor'){ el.oninput = () => { const c = selectedClip(); if(!c) return; c.tone = hexHue(el.value); renderClips(); const lb = pf.querySelector('[data-act="tone-label"]'); if(lb) lb.textContent = el.value; }; return; }
       if(act === 'export'){ el.onclick = () => $('btnExport').click(); return; }
       if(act === 'audname'){ el.onchange = () => { if(!curAud) return; curAud.name = el.value.trim() || null; toast('音频已改名'); }; return; }
@@ -385,8 +435,8 @@
       if(act === 'gdur'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).durRange = Math.max(1, Math.min(15, parseInt(el.value, 10) || 5)); toast('时长档：' + window.ensureGenParams(c).durRange + ' 秒'); }; return; }
       if(act === 'gneg'){ el.oninput = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).neg = el.value; }; return; }
       if(act === 'gexe'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { exePath: el.value.trim() }); toast('引擎 exe 已记录'); }; return; }
-      if(act === 'gver'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { version: el.value }); videoTab = 'sample'; renderFace(); toast('引擎版本：' + el.value + ' · 采样字段已切换'); }; return; }
-      if(act === 'goto-engine'){ el.onclick = () => { videoTab = 'engine'; renderFace(); }; return; }
+      if(act === 'gver'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { version: el.value }); videoGroup = 'gen'; videoTab = 'sample'; renderFace(); toast('引擎版本：' + el.value + ' · 采样字段已切换'); }; return; }
+      if(act === 'goto-engine'){ el.onclick = () => { videoGroup = 'gen'; videoTab = 'engine'; renderFace(); }; return; }
       if(act === 'gshv' || act === 'gsha' || act === 'gcrf'){
         const key = act === 'gshv' ? 'shiftVideo' : act === 'gsha' ? 'shiftAudio' : 'crf';
         el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c)[key] = parseFloat(el.value) || 0; };
@@ -546,12 +596,13 @@
       if(c && String(c.tone) === dot.dataset.tone) dot.classList.add('on');
       dot.onclick = () => { const cl = selectedClip(); if(!cl) return toast('未选中片段'); cl.tone = +dot.dataset.tone; renderClips(); renderFace(); };
     });
-    /* ---- W2a：10 菜单页签切换 + Lora 多行编辑 ---- */
+    /* ---- 两级结构：顶 5 大分类 + 左竖子菜单切换 + Lora 多行编辑 ---- */
+    pf.querySelectorAll('[data-pgroup]').forEach(b => { b.onclick = () => openVideoGroup(b.dataset.pgroup); });
     pf.querySelectorAll('[data-vtab]').forEach(b => {
       b.onclick = () => {
         videoTab = b.dataset.vtab;
         renderFace();
-        if(window.PaneWins) PaneWins.tagsVisible(videoTab === 'prompt'); // 标签库只在「提示词」页
+        if(window.PaneWins) PaneWins.tagsVisible(face === 'video' && videoGroup === 'gen' && videoTab === 'prompt'); // 标签库只在「AI生成→提示词」页
       };
     });
     const ll = pf.querySelector('#lobeList');
@@ -839,7 +890,7 @@
   /* 单行裁切行（CSS 已 nowrap+overflow hidden）：各窗顶行菜单 + 分类行 / 标签条 / 提示词窗页签行。
      之前 .tagcats/.chips 是 flex-wrap 换行 —— 横向溢出永不发生，≫ 永远不挂载（lead 复核发现的失效根因）。
      v3：把手/折叠钮常驻菜单行尾部，菜单行必须纳入 ≫ 收纳，否则窄窗时把手被裁掉、窗没法折叠。 */
-  // 需求①④：所有顶部菜单栏统一由 OverflowBar 的 in-flow ▾ 下拉收纳，
+  // 需求①④：.m-tabs / .tl-a / .cbar 等顶部菜单栏统一由 OverflowBar 的 in-flow ▾ 下拉收纳，
   // 不再由 fitRows 挂悬浮 ≫（会遮住右侧按钮），此处只保留非顶栏的标签行
   const ROWS = ['.tagcats', '.chips'];
   let _fitTimer = null;
@@ -924,14 +975,14 @@
   function openKbdHelp(){
     closeMenu(); closeOvf();
     ensureKbd().hidden = false;
-    const mp = $id('tlMenuPanel'); if(mp) mp.hidden = true;
   }
   function closeKbdHelp(){ if(kbdOv) kbdOv.hidden = true; }
   function toggleKbdHelp(){ if(!kbdOv || kbdOv.hidden) openKbdHelp(); else closeKbdHelp(); }
 
   /* ================= 事件挂载 ================= */
   function boot(){
-    tabsInit();
+    // 默认视频素材菜单界面：开页参数面板即显示两级结构（#scriptBox 已原位搬入提示词页）
+    showFace('video');
     try { const nm = localStorage.getItem(TL_NAME_KEY); if(nm){ const chip = $('tlNameChip'); if(chip) chip.textContent = nm; } } catch { }
     const bShort = $id('btnShortcuts'); if(bShort) bShort.onclick = () => openKbdHelp();
 
@@ -1020,8 +1071,8 @@
     onAudSelect: selectAudById,
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
-    openVideoTab: (tab, c) => { videoTab = tab || 'prompt'; showFace('video'); if(c) curClip = c; },
-    refreshFace: () => { if(face !== 'script') renderFace(); }, // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显
+    openVideoTab: (tab, c) => { const grp = groupOfTab(tab || 'prompt'); if(grp){ videoGroup = grp[0]; videoTab = tab || 'prompt'; } showFace('video'); if(c) curClip = c; },
+    refreshFace: () => renderFace(), // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显（旧「脚本面」已删除，恒刷新）
     fitRows: fitRows,
     deleteSelected: deleteSelected, // T1②/T2：统一删除入口（主轨波纹 / 音频 / 字幕）
     // D1：轨道头状态变化后，若当前面依赖的选中对象已被清掉，则退回时间轴属性面

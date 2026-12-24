@@ -168,14 +168,11 @@ select,input[type=text],input[type=number]{
 
 /* ---------- 右列 提示词窗 ---------- */
 .script{flex:1; display:flex; flex-direction:column; min-width:0; background:var(--panel); min-height:0;}
-.script .tabs{display:flex; gap:2px; padding:6px 10px 0; overflow:hidden; position:relative;} /* P10：剪映式单行裁切，排尾 ≫ 收纳 */
-.script .tabs button{flex:none; white-space:nowrap} /* 列再窄也不把页签压扁：挤不下的走 ≫ 下拉 */
-.script .tabs button{ background:transparent; border:none; color:var(--dim); padding:6px 10px;
-  font-size:12px; cursor:pointer; border-bottom:2px solid transparent; }
-.script .tabs button.on{color:var(--txt); border-bottom-color:var(--cyan);}
 .script textarea{ flex:1; margin:10px 12px; background:#101014; border:1px solid var(--line);
   border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none;
   font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; min-height:0; }
+.script textarea[hidden]{display:none}
+.pface[hidden]{display:none}
 
 /* ---------- 快捷标签库（v3 整理：分类顶行+角标 / 已用聚类行 / 预设网格） ---------- */
 .taglib{height:200px; background:var(--panel);

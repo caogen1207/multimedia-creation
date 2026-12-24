@@ -310,12 +310,29 @@
 .pl-sc-box span{ font-size:9.5px; color:var(--dim2); letter-spacing:1px; }
 .pl-sc-box canvas{ border:1px solid var(--line); border-radius:6px; background:#0c0c11; }
 .pl-sc-note{ font-size:9.5px; color:#e8b04b; line-height:1.5; }
-/* W2：视频片段参数面板 10 菜单（提示词/采样/引擎/模型/AI导演/画面/音频/变速/动画/调整） */
-.pf-tabs{ display:flex; flex-wrap:wrap; gap:2px; padding:6px 6px 0; border-bottom:1px solid var(--line); }
-.pf-tab{ border:none; background:transparent; color:var(--dim); font-size:11px; padding:5px 8px; border-radius:6px 6px 0 0; cursor:pointer; white-space:nowrap; }
+/* 参数面板两级结构：顶 5 大分类 + 左竖子菜单 + 内容区（沿用 OverflowBar in-flow ▾ 预算收纳，窄窗零裁切） */
+.pf-tabs{ display:flex; flex-wrap:nowrap; gap:3px; padding:6px 6px 0; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
+.pf-tabs .ovf-btn{ flex:none; align-self:center; }
+.pf-tab{ flex:none; border:1px solid transparent; background:transparent; color:var(--dim); font-size:11px; padding:5px 7px; border-radius:6px; cursor:pointer; white-space:nowrap; }
 .pf-tab:hover{ color:var(--txt); background:#16161c; }
-.pf-tab.on{ color:var(--cyan); background:rgba(34,211,238,.10); box-shadow:inset 0 -2px 0 var(--cyan); }
-.pf-tabbody{ padding:2px 0 6px; }
+.pf-tab.on{ color:var(--cyan); background:rgba(34,211,238,.10); border-color:rgba(34,211,238,.28); box-shadow:inset 0 -2px 0 var(--cyan); }
+.pf-tabbody{ display:flex; min-height:0; flex:1; overflow:hidden; }
+.pf-side{ width:48px; flex:none; display:flex; flex-direction:column; gap:2px; padding:6px 2px; border-right:1px solid var(--line); background:#101014; overflow:hidden; }
+.pf-side[hidden]{display:none}
+.pf-side button{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%; flex:none;
+  border:none; background:transparent; color:var(--dim); border-radius:6px; padding:5px 2px; cursor:pointer; white-space:nowrap; font-size:10px; line-height:1.2; }
+.pf-side button .si{ font-size:13px; line-height:1; }
+.pf-side button:hover{ color:var(--txt); background:#1a1a22; }
+.pf-side button.on{ color:var(--cyan); background:rgba(34,211,238,.12); box-shadow:inset 2px 0 0 var(--cyan); }
+.pf-main{ flex:1; min-width:0; min-height:0; overflow:auto; padding:4px 6px 8px; }
+.pf-main .lobe-row{flex-wrap:nowrap; gap:2px;} /* 左竖菜单占 48px 后内容区收窄：Lora 五件套仍保持单行(rowH≤44·路径框≥100px) */
+.pf-main .pf-row{padding-left:0; padding-right:0}
+.pf-main .lobe-row .lobe-browse{flex:none;width:28px;min-width:28px;padding:0}
+.pf-main .lobe-row .lobe-str{flex:none;width:50px!important;min-width:50px}
+.pf-main .pf-group,.pf-main .pf-row,.pf-main .pf-hd,.pf-main .pf-note,.pf-main .toneDots,.pf-main .ai-dir-wrap{margin-left:0; margin-right:0;}
+.pf-main textarea.script-box{ flex:none; width:100%; height:100%; min-height:160px; margin:0; background:#101014; border:1px solid var(--line);
+  border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none; font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; }
+.pf-empty{ height:100%; min-height:80px; }
 .lobe-row{ gap:4px; border-top:1px dashed #23232a; flex-wrap:wrap; } /* G4：一行五件套（路径框·…浏览·强度·启用·✕删除）横向排，窄面板整行换行不挤散 */
 .lobe-row input[type=checkbox]{ flex:none; }
 .lobe-tag{ flex:none; min-width:14px; color:var(--dim); font-size:10px; }

@@ -227,7 +227,7 @@ buildPlayerBar();
     const _ut = window.useTag;
     if(typeof _ut === 'function' && !_ut._gpWrapped){
       const w = function(name, cat){
-        const ta = document.querySelector('[data-act="gprompt"]');
+        const ta = (document.querySelector('#paramFace [data-prompt-wrap] #scriptBox') || document.querySelector('[data-act="gprompt"]'));
         const pf = document.getElementById('paramFace');
         if(ta && pf && !pf.hidden && pf.contains(ta)){
           const c = (typeof selectedClip === 'function' && selectedClip());
