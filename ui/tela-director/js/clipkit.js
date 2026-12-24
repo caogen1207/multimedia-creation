@@ -1340,6 +1340,35 @@
     return false;
   }
   function clipMenuItems(c){
+    // 空视频占位符 + 已绑驱动音频 → 驱动音频本身就是独立音频文件，无需后端 ffmpeg 导出
+    function splitAudioFromPh(c){
+      const da = c && c.driveAudio;
+      if(!da || !da.url) return toast('先给空素材绑定音频驱动（把音频卡拖到空素材上）');
+      const lane = Math.max(0, ...(S.auds || []).map(a => Number(a.lane) || 0)) + 1;
+      const dur = (Number.isFinite(da.dur) && da.dur > 0) ? da.dur : c.dur;
+      const item = { id: uid(), start: c.start, dur, vol: 1, name: (da.name || '驱动音频') + '·分离音频',
+        url: da.url, srcId: 'split-' + c.id, srcDur: da.dur || c.dur, lane, sel: true };
+      if(window.pushUndo) pushUndo('分离音频（空素材驱动音频）');
+      S.auds.push(item);
+      // 解除驱动绑定，避免同一音频既当驱动又独立在音频轨重复发声；占位符时长保持
+      delete c.driveAudio;
+      if(window.TLEnsureAudLanes) window.TLEnsureAudLanes();
+      const gid = 'g' + String(Date.now()).slice(-8);
+      c.groupId = gid; item.groupId = gid;
+      if(window.TelaStore && TelaStore.toAssets){
+        S.all = S.all || [];
+        if(!S.all.some(a => a.url === item.url)) S.all.unshift({ id: 'split-' + c.id, kind: 'aud', name: item.name, url: item.url, dur: item.dur });
+      }
+      [S.clips, S.clips2].forEach(x => x.forEach(z => { z.sel = (z === c); }));
+      S.auds.forEach(x => { x.sel = (x === item); });
+      S.subs.forEach(x => { x.sel = false; });
+      layout();
+      if(window.TlGroups && window.TlGroups.paintGroups) window.TlGroups.paintGroups();
+      if(window.updateGenChip) window.updateGenChip();
+      renderFace();
+      if(window.TelaStore && TelaStore.markDirty) TelaStore.markDirty();
+      toast('已从空视频素材的驱动音频分离到「音频轨 ' + (lane + 1) + '」· 已解除驱动绑定并自动建组');
+    }
     const key = trackKeyOf(c);
     return [
       { ic: '✏', t: '重命名', k: 'Enter', f: () => renameClip(c) },
@@ -1355,7 +1384,9 @@
       { ic: '▶½', t: '升格（当前 ' + clipSpeed(c) + '× · 点击切换 1×/0.5×/0.25×）', f: () => { if(window.TelaFx) window.TelaFx.setClipSpeedStep(c); } },
       { ic: '⤓', t: '导出当前段', f: () => { if(tkLocked(key)) return toast(tkLockName(key)); if(c.disabled) return toast('片段已停用，不计入导出'); selectClip(c.id); if(selectedClip() === c) $('btnExport').click(); } },
       ...(window.TlGroups ? [
-        { ic: '♫', t: '分离音频', f: () => window.TlGroups.splitAudio(c) },
+        { ic: '♫', t: '分离音频',
+          dis: c.ph ? !(c.driveAudio && c.driveAudio.url) : !(c.versions && c.versions[c.cur]),
+          f: () => c.ph ? splitAudioFromPh(c) : window.TlGroups.splitAudio(c) },
         window.TlGroups.groupMenuItem()
       ] : []),
       { ic: c.disabled ? '▶' : '⏸', t: c.disabled ? '启用片段' : '停用片段', f: () => toggleClipDisabled(c) }, // D2②
