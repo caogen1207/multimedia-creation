@@ -43,6 +43,18 @@
 
   let manifestPromise = null;
   let manifestCache = null;
+  /* 清单缓存：刷新页面先用 sessionStorage 短 TTL 清单立即渲染，后台再静默拉最新，
+     消除「打开后约 1 秒才出图」；生成/导入后 reloadManifest 强制清缓存重扫。 */
+  const MF_TTL = 20000;
+  const mfKey = () => 'qstudio.tela.manifest.v1|' + (typeof DEFAULT_ROOT !== 'undefined' ? DEFAULT_ROOT : '');
+  function readMfCache(){
+    try { const raw = sessionStorage.getItem(mfKey()); if(!raw) return null;
+      const o = JSON.parse(raw); if(!o || !o.m || !Array.isArray(o.m.items) || Date.now() - o.t > MF_TTL) return null;
+      return o.m;
+    } catch { return null; }
+  }
+  function writeMfCache(m){ try { sessionStorage.setItem(mfKey(), JSON.stringify({ t: Date.now(), m })); } catch { } }
+  function clearMfCache(){ try { sessionStorage.removeItem(mfKey()); } catch { } }
   async function loadManifest() {
     let m = null;
     if (isHttp()) {
@@ -51,14 +63,27 @@
     if (!m && window.__TELA_MATERIALS__) m = window.__TELA_MATERIALS__;
     if (!m) m = { schema: 1, materialRoot: DEFAULT_ROOT, counts: { total: 0 }, items: [] };
     manifestCache = m;
+    if (isHttp() && m && (!m.__fromCache)) writeMfCache(m);
     return m;
   }
   function ready() {
-    if (!manifestPromise) manifestPromise = loadManifest().catch(() => ({ schema: 1, materialRoot: DEFAULT_ROOT, counts: { total: 0 }, items: [] }));
+    if (!manifestPromise) {
+      const cached = readMfCache();
+      if (cached) {
+        manifestCache = cached;
+        manifestPromise = Promise.resolve(cached); // 立即出图，不等后端全量扫描
+        loadManifest().then(fresh => { if (fresh && JSON.stringify(fresh.items) !== JSON.stringify(cached.items)) {
+          manifestCache = fresh; window.dispatchEvent(new CustomEvent('tela-manifest-updated', { detail: fresh }));
+        } }).catch(() => { });
+      } else {
+        manifestPromise = loadManifest().catch(() => ({ schema: 1, materialRoot: DEFAULT_ROOT, counts: { total: 0 }, items: [] }));
+      }
+    }
     return manifestPromise;
   }
   async function reloadManifest() {
     manifestPromise = null; manifestCache = null;
+    clearMfCache();
     return ready(); // 生成完重新拉 __materials，新视频/同名 JSON 立即入架
   }
   function manifest() { return manifestCache; }

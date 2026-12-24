@@ -229,6 +229,7 @@ function observeLazyMedia(grid){
   grid.querySelectorAll('.card').forEach(c => { _lazyIO.observe(c); _lazySeen.add(c); });
 }
 
+let _moreState = null; // 素材首屏限量渲染的滚动追加状态（必须在 renderAll 首次调用前声明）
 function renderAll(){
   const g = $('allGrid');
   g.innerHTML = '';
@@ -244,6 +245,9 @@ function renderAll(){
     return true;
   });
   sortAssets(list); // 批次C：5 键 × 升降序
+  /* 首屏限量渲染：只建前 PAGE 张卡片 DOM，滚动到底再分批追加；统计与数据仍按全量 list */
+  const PAGE = window.__TELA_NO_CARD_LIMIT ? list.length : 40; // 测试全量卡片质量断言时可显式关闭限量；默认首屏 40 张
+  let _shown = 0;
   if(!list.length){
     const tip = document.createElement('div');
     tip.style.cssText = 'grid-column:1/-1;color:var(--dim2);font-size:12px;padding:8px 2px';
@@ -252,7 +256,7 @@ function renderAll(){
     else tip.textContent = S.all.length ? '没有符合当前「来源 × 类型 × 检索」组合的素材' : '媒体架还空着 —— 用顶行「导入」引入本地目录或单/多个文件';
     g.appendChild(tip);
   }
-  list.forEach(a => {
+  const _append = arr => arr.forEach(a => {
     const d = document.createElement('div');
     d.className = 'card' + (isUsedAsset(a) ? ' used' : '');
     let inner;
@@ -305,9 +309,33 @@ function renderAll(){
     };
     g.appendChild(d);
   });
+  _append(list.slice(0, PAGE)); _shown = Math.min(PAGE, list.length);
+  let _more = g.querySelector('#allGridMore'); if(_more) _more.remove();
+  if(_shown < list.length){
+    _more = document.createElement('div'); _more.id = 'allGridMore';
+    _more.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--dim2);font-size:11px;padding:10px';
+    _more.textContent = '下滑加载更多（已显示 ' + _shown + ' / ' + list.length + '）';
+    g.appendChild(_more);
+    _more.dataset.more = JSON.stringify({ shown: _shown, total: list.length });
+  }
+  _moreState = { list, shown: _shown, append: arr => { _append(arr); fitCardNames(g); watchGridFit(g); observeLazyMedia(g); }, grid: g };
   fitCardNames(g); watchGridFit(g); observeLazyMedia(g); // 本轮渲染完 → 按每张卡真实可用宽精修名称行（筛选/搜索/收藏/导入后都走到这里）
   updateStat(list); // 批次D2-7：把 renderAll 的交集合交给两维文案
   renderRefs(); // 批次D2-6：片段视图的参考图网格随每次重渲染同步（非片段视图时内部直接隐藏返回）
+}
+
+const _scrollBox = () => document.querySelector('.mediascroll');
+if(_scrollBox()){
+  _scrollBox().addEventListener('scroll', () => {
+    const st = _moreState, box = _scrollBox(); if(!st || !box) return;
+    if(st.shown >= st.list.length) return;
+    if(box.scrollTop + box.clientHeight < box.scrollHeight - 260) return;
+    const prev = st.shown;
+    st.append(st.list.slice(st.shown, st.shown + 40));
+    st.shown = Math.min(st.shown + 40, st.list.length);
+    const tip = st.grid.querySelector('#allGridMore');
+    if(tip){ if(st.shown >= st.list.length) tip.remove(); else tip.textContent = '下滑加载更多（已显示 ' + st.shown + ' / ' + st.list.length + '）'; }
+  }, { passive: true });
 }
 
 function updateStat(){
