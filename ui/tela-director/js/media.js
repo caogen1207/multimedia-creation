@@ -45,7 +45,7 @@ function renderRefs(){
   add.onclick = () => pickFiles('ref');
   g.appendChild(add);
   applyGridLayout(S.layout);
-  fitCardNames(g); watchGridFit(g); // 片段视图参考卡同样一行 + 中间省略
+  fitCardNames(g); watchGridFit(g); observeLazyMedia(g); // 片段视图参考卡同样一行 + 中间省略
 }
 
 function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.srcId === a.id || x.url === a.url); } // P1：已排进时间轴的素材标"已添加"（批次B起只作角标，不再是筛选项）
@@ -187,6 +187,33 @@ function matchType(a, m){
   return true;
 }
 
+/* —— P-perf 预热优化：屏外视频缩略图首屏不抢 src ——
+   IntersectionObserver 在卡片进入视口 ±300px 时补加载（preload=metadata + src）；
+   并在卡片入视时触发一轮名称行精修（屏外卡被 content-visibility 跳过渲染，clientWidth 为 0，fitCardNames 量不到）。
+   重渲染（筛选/搜索）前先 unobserve 旧卡，避免 detached 节点累积。 */
+let _lazyIO = null;
+const _lazySeen = new Set();
+function observeLazyMedia(grid){
+  if(!grid || typeof IntersectionObserver === 'undefined') return;
+  if(!_lazyIO){
+    _lazyIO = new IntersectionObserver(entries => {
+      let needFit = false;
+      for(const en of entries){
+        if(!en.isIntersecting) continue;
+        const card = en.target;
+        _lazySeen.delete(card); _lazyIO.unobserve(card);
+        const v = card.querySelector('video[data-src]');
+        if(v && !v.src){ v.preload = 'metadata'; v.src = v.dataset.src; v.removeAttribute('data-src'); }
+        needFit = true;
+      }
+      if(needFit) scheduleFit();
+    }, { root: null, rootMargin: '300px 0px' });
+  }
+  for(const c of _lazySeen){ _lazyIO.unobserve(c); }
+  _lazySeen.clear();
+  grid.querySelectorAll('.card').forEach(c => { _lazyIO.observe(c); _lazySeen.add(c); });
+}
+
 function renderAll(){
   const g = $('allGrid');
   g.innerHTML = '';
@@ -213,7 +240,7 @@ function renderAll(){
     const d = document.createElement('div');
     d.className = 'card' + (isUsedAsset(a) ? ' used' : '');
     let inner;
-    if(a.kind === 'vid') inner = '<video src="' + esc(a.url) + '" muted preload="metadata" playsinline></video>';
+    if(a.kind === 'vid') inner = '<video muted preload="none" playsinline data-src="' + esc(a.url) + '"></video>';
     else if(a.kind === 'aud') inner = '<div class="aud-art">&#127925;</div>';
     else inner = '<img src="' + esc(a.url) + '" loading="lazy" decoding="async" alt="' + esc(a.name || '') + '">';
     // 缩略图区(.thumb) + 其下的名称行(.tag)：名称行完整名存 data-full/title/aria-label，可见文本只是显示层
@@ -247,7 +274,7 @@ function renderAll(){
     d.onmouseleave = () => { closeCardHover(); };
     g.appendChild(d);
   });
-  fitCardNames(g); watchGridFit(g); // 本轮渲染完 → 按每张卡真实可用宽精修名称行（筛选/搜索/收藏/导入后都走到这里）
+  fitCardNames(g); watchGridFit(g); observeLazyMedia(g); // 本轮渲染完 → 按每张卡真实可用宽精修名称行（筛选/搜索/收藏/导入后都走到这里）
   updateStat(list); // 批次D2-7：把 renderAll 的交集合交给两维文案
   renderRefs(); // 批次D2-6：片段视图的参考图网格随每次重渲染同步（非片段视图时内部直接隐藏返回）
 }

@@ -94,7 +94,7 @@ body{
 .tb-run{ height:24px; font-size:12px; }
 .mediascroll{flex:1; min-width:0; overflow:auto; padding:10px 12px}
 /* 批次D1-5：--cardAR 由 media.js 布局三选写入（竖向 3/4 · 横向 16/9 · 方图 1/1），默认 3/4 与旧观感一致 */
-.card{ position:relative; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+.card{ content-visibility:auto; contain-intrinsic-size:auto 200px; position:relative; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; overflow:hidden;
   background:#000; aspect-ratio:var(--cardAR,3/4); cursor:pointer; }
 .card .thumb{ position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#000; }
 .card .thumb .aud-art{ display:flex; align-items:center; justify-content:center; height:100%; color:var(--dim); }

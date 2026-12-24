@@ -389,3 +389,17 @@ async function exportStillFrame(){
     toast('后端接口不可用（' + String((e && e.message) || e) + '）· 已改为浏览器下载 PNG');
   }
 }
+
+/* —— P-perf 预热优化 · P3：播放/示波器状态不得随页面加载自动恢复 ——
+   快照 buildSnapshot 只含 zoom/playT/pass/seed/trackState/trackSolo/scriptText，不含 playing/scopes；
+   示波器仅由 ≡ 菜单 setScopes 启动（setInterval 220ms），播放 rAF 仅在 S.playing 为真时运行（timeline.js）。
+   此处为双保险：load 完成后若 S.playing 仍为真则复位为 false 并恢复 ▶ 图标。 */
+window.addEventListener('load', () => {
+  try {
+    if(typeof S !== 'undefined' && S.playing){
+      S.playing = false;
+      const b = document.getElementById('btnPlay');
+      if(b) b.innerHTML = '&#9654;';
+    }
+  } catch(e){ /* S 未就绪则忽略 */ }
+});
