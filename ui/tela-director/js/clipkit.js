@@ -74,14 +74,15 @@
     '.pf-secbox .pf-comp-group{border:none;background:transparent;padding:0;margin:0}', // 性能组已在外层 .pf-secbox 卡片内：去掉重复边框/底色
     // 提示词页：同款淡青卡片包裹 + 标题行(字数/粘贴/清空/恢复) + 舒展易读文本框
     '.pf-main.pf-prompt-main .pf-prompt-card{flex:1; min-height:0; display:flex; flex-direction:column; margin:2px 0 1px; padding:2px 2px 3px}',
-    '.pf-main.pf-prompt-main .pf-prompt-head{display:flex; align-items:center; gap:6px; flex:none; padding-bottom:3px; margin-bottom:4px; border-bottom:1px dashed #23232a}',
-    '.pf-main.pf-prompt-main .pf-prompt-head .pf-sec{border:none; margin:0; padding:2px 0; font-size:11.5px}',
-    '.pf-main.pf-prompt-main .pf-prompt-meta{margin-left:auto; display:flex; align-items:center; gap:4px}',
-    '.pf-main.pf-prompt-main .pf-prompt-count{font-size:10px; color:var(--dim2); font-variant-numeric:tabular-nums}',
-    '.pf-main.pf-prompt-main .pf-mini-btn{border:1px solid var(--line); background:#1c1c22; color:var(--dim); border-radius:5px; font-size:10px; line-height:1.2; padding:2px 6px; cursor:pointer}',
+    '.pf-main.pf-prompt-main .pf-prompt-head{display:flex; align-items:center; gap:4px; flex:none; padding-bottom:1px; margin-bottom:2px; border-bottom:1px dashed #23232a; min-height:19px}',
+    '.pf-main.pf-prompt-main .pf-prompt-head .pf-sec{border:none; margin:0; padding:0; font-size:11.5px; line-height:1.2}',
+    '.pf-main.pf-prompt-main .pf-prompt-meta{margin-left:auto; display:flex; align-items:center; gap:2px}',
+    '.pf-main.pf-prompt-main .pf-prompt-count{font-size:10px; color:var(--dim2); font-variant-numeric:tabular-nums; margin-right:3px}',
+    // 头部三按钮改小图标（与底部快捷标签图标同 13px 字号），省掉文字宽度与行高
+    '.pf-main.pf-prompt-main .pf-mini-btn{border:1px solid transparent; background:transparent; color:var(--dim); border-radius:4px; font-size:13px; line-height:1; width:20px; height:18px; padding:0; display:inline-flex; align-items:center; justify-content:center; cursor:pointer}',
     '.pf-main.pf-prompt-main .pf-mini-btn:hover{color:var(--cyan); border-color:rgba(56,189,248,.5); background:rgba(56,189,248,.1)}',
     '.pf-main.pf-prompt-main .pf-prompt-wrap{flex:1; min-height:0; padding:2px 0 0}',
-    '.pf-main.pf-prompt-main .pf-tags-dock{height:230px; margin:0 4px 2px; border-radius:8px}',
+    '.pf-main.pf-prompt-main .pf-tags-dock{height:230px; margin:0 0 2px; border-radius:8px}',
     '.pf-main.pf-prompt-main textarea.script-box{flex:1; height:100%; width:100%; min-height:118px; margin:0; padding:10px 11px; line-height:1.6; font-size:12.5px; border-radius:8px; background:#0f1014; border:1px solid rgba(56,189,248,.25); resize:vertical; caret-color:var(--cyan)}',
     '.pf-main.pf-prompt-main textarea.script-box:focus{outline:none; border-color:rgba(56,189,248,.55); box-shadow:0 0 0 1px rgba(56,189,248,.18)}',
     '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar{width:6px;height:6px}',
@@ -329,16 +330,18 @@
   /* 需求④：AI生成→提示词界面 = 整页大文本框 + 右下角小图标按钮菜单 + 可调整高度的快捷标签子窗 */
   let _promptTagsOpen = false, _promptTagsH = 230; // 默认略收提示词区，把高度让给下方标签库（约多显示 2 行预设）
   function promptUi(){
+    // 快捷标签子窗放在 .pf-quick-bar 之前（同卡片内）：打开时按钮始终固定在卡片最底部、窗口从按钮上方弹出
     return '<div class="pf-secbox pf-prompt-card">'
       + '<div class="pf-prompt-head"><span class="pf-sec">提示词</span>'
       + '<span class="pf-prompt-meta"><span class="pf-prompt-count" data-prompt-count>0 字</span>'
-      + '<button type="button" class="pf-mini-btn" data-act="prompt-paste" title="把剪贴板文字追加到提示词末尾">粘贴</button>'
-      + '<button type="button" class="pf-mini-btn" data-act="prompt-clear" title="清空提示词（可点「恢复」找回）">清空</button>'
-      + '<button type="button" class="pf-mini-btn" data-act="prompt-restore" title="恢复为清空前的提示词">恢复</button></span></div>'
+      + '<button type="button" class="pf-mini-btn" data-act="prompt-paste" title="粘贴：把剪贴板文字追加到提示词末尾">⧉</button>'
+      + '<button type="button" class="pf-mini-btn" data-act="prompt-clear" title="清空提示词（可点「↺」找回）">✕</button>'
+      + '<button type="button" class="pf-mini-btn" data-act="prompt-restore" title="恢复：找回清空前的提示词">↺</button></span></div>'
       + '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>'
-      + '<div class="pf-quick-bar"><button type="button" class="pf-quick-btn" data-act="quick-tags" title="快捷输入标签（从下方弹出标签库）">&#9737;</button></div>'
+      + '<div class="pf-tags-dock" id="pfTagsDock" hidden><div class="pf-tags-handle" id="pfTagsHandle" title="上下拖动调整快捷标签窗口高度"></div></div>'
+      + '<div class="pf-quick-bar"><button type="button" class="pf-quick-btn" data-act="quick-tags" title="快捷输入标签（在按钮上方弹出标签库）">&#9737;</button></div>'
       + '</div>'
-      + '<div class="pf-tags-dock" id="pfTagsDock" hidden><div class="pf-tags-handle" id="pfTagsHandle" title="上下拖动调整快捷标签窗口高度"></div></div>';
+      ;
   }
   function videoFace(c){
     // 视频素材（含空视频占位符/未生成内容）都进这套默认菜单；无 c 时仍显示五按钮+空内容区
