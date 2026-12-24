@@ -52,6 +52,17 @@
     // 5 大分类按钮默认宽度全部可见零收纳（预算紧凑：内边距/间距收紧，窄窗仍由 OverflowBar ▾ 收纳）
     '.pf-tabs{gap:2px;padding:3px 4px}',
     '.pf-tab{padding:1px 4px 2px;gap:2px}',
+    // 小肥猴 H3-tela 三页：通俗分组小标题 + 一行短提示 + 无折叠分组
+    '.pf-sec{font-size:11px;font-weight:700;color:var(--cyan);padding:7px 2px 3px;margin-top:4px;border-bottom:1px dashed #2a2f3d;letter-spacing:.3px}',
+    '.pf-tip{font-size:10px;color:var(--dim2);line-height:1.35;padding:1px 0 5px 2px}',
+    '.pf-warn{background:rgba(232,176,75,.12);border:1px solid rgba(232,176,75,.45);color:#f3c677;border-radius:6px;padding:6px 8px;font-size:10.5px;line-height:1.5;margin:5px 0}',
+    '.pf-main .pf-row{flex-wrap:wrap;gap:4px;padding:2px 0}',
+    '.pf-main .pf-row label{width:100%;flex:none;font-size:11px;color:var(--dim)}',
+    '.pf-main .pf-row input[type=text],.pf-main .pf-row input[type=number],.pf-main .pf-row select{flex:1 1 120px;min-width:0;max-width:100%}',
+    '.pf-main .pf-row .btn{flex:none}',
+    '.pf-main .lobe-row{flex-wrap:nowrap;gap:2px}',
+    '.pf-main .lobe-row .lobe-browse{flex:none;width:28px;min-width:28px;padding:0}',
+    '.pf-main .lobe-row .lobe-str{flex:none;width:50px!important;min-width:50px}',
     // P23-P25：右键菜单（共同骨架 + 快捷键列 + ▸ 子页入口）
     '.ctxm{position:fixed; z-index:72; min-width:248px; background:#14151b; border:1px solid #303647; border-radius:10px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.55); display:flex; flex-direction:column; gap:1px}',
     '.ctxm[hidden]{display:none}',
@@ -119,6 +130,59 @@
   ];
   const VIDEO_TABS = [['prompt', '提示词'], ['sample', '采样'], ['engine', '引擎'], ['model', '模型'], ['ai', 'AI导演'], ['pic', '画面'], ['audio', '音频'], ['speed', '变速'], ['anim', '动画'], ['adjust', '调整']];
   let videoGroup = 'gen', videoTab = 'prompt';
+  /* —— 小肥猴 H3-tela Studio 本机真实预填（与 lib/tela-director-gen.js DEFAULTS 一致） —— */
+  const TELA_MODELS_ROOT = 'D:\\AI\\ComfyUI-aki-v3\\ComfyUI\\models';
+  const TELA_DEFAULTS = {
+    engine: {
+      exePath: 'D:\\AI\\小肥猴H3-tela Studio\\bin\\tela.exe', modelsDir: TELA_MODELS_ROOT,
+      port: 8765, vramBudget: 'auto', spark: 'on', preview: 'on', preloadCodecs: 'auto',
+      textQuant: 'int8', cacheDir: '', gpuIndex: '', crf: 12, encoder: 'libx264', extraArgs: ''
+    },
+    profile: {
+      checkpoint: TELA_MODELS_ROOT + '\\diffusion_models\\Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors',
+      loras: [{ path: TELA_MODELS_ROOT + '\\loras\\pika_h3_flex_turbo_8step_hd_ref2va.safetensors', strength: 1, on: true }],
+      textEncoder: TELA_MODELS_ROOT + '\\text_encoders\\qwen3vl_32b_minimax_h3_int8_convrot.safetensors',
+      videoVae: TELA_MODELS_ROOT + '\\vae\\minimax_h3_video_vae_int8_convrot.safetensors',
+      audioVae: TELA_MODELS_ROOT + '\\vae\\minimax_h3_audio_vae_fp32.safetensors'
+    },
+    request: {
+      preset: 'turbo8', sampler: 'euler', steps: 8, cfg: 1,
+      knots: '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0',
+      shiftVideo: 6, shiftAudio: 3, guidance: '', slg: '', seed: 42,
+      size: '864x480', frames: 125, audio: 'generate', crf: 12
+    },
+    presets: {
+      turbo8:  { label: 'Turbo 8 步（快，常用）', sampler: 'euler', steps: 8,  cfg: 1,   knots: '1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0', shiftVideo: 6,  shiftAudio: 3, guidance: '', slg: '' },
+      tela:    { label: 'tela 默认（均衡）',      sampler: 'euler', steps: 25, cfg: 1,   knots: '', shiftVideo: 12, shiftAudio: 3, guidance: '', slg: '' },
+      std25:   { label: '标准 25 步（慢，最稳）',  sampler: 'euler', steps: 25, cfg: 1.5, knots: '', shiftVideo: 6,  shiftAudio: 3, guidance: '3.0', slg: '' }
+    },
+    required: [
+      ['textEncoder', 'text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors'],
+      ['videoVae', 'vae/minimax_h3_video_vae_int8_convrot.safetensors'],
+      ['audioVae', 'vae/minimax_h3_audio_vae_fp32.safetensors']
+    ]
+  };
+  let telaModelsCache = null; // 扫描到的真实模型列表（file:// 下用内置预填，HTTP 下向后端扫）
+  function gp(){ // 统一返回片段 genParams，并自动预填本机真实路径/参数（打开即可用，不覆盖用户已有值）
+    const c = selectedClip();
+    const g = window.ensureGenParams ? window.ensureGenParams(c) : (c && (c.genParams = c.genParams || {})) || {};
+    const d = TELA_DEFAULTS;
+    g.engine = g.engine || {};
+    Object.keys(d.engine).forEach(k => { if(g.engine[k] === undefined) g.engine[k] = d.engine[k]; });
+    g.profile = g.profile || {};
+    Object.keys(d.profile).forEach(k => { if(g.profile[k] === undefined) g.profile[k] = d.profile[k]; });
+    if(!Array.isArray(g.profile.loras)) g.profile.loras = d.profile.loras.map(x => Object.assign({}, x));
+    g.request = g.request || {};
+    Object.keys(d.request).forEach(k => { if(g.request[k] === undefined) g.request[k] = d.request[k]; }); // 空串是合法值（如 knots 留空=自动），不当缺失覆盖
+    // 兼容旧字段：把旧 g.sampler/g.steps/g.cfg/g.res/g.shiftVideo 等迁入 request，避免参数倒退丢失
+    const alias = { sampler: 'sampler', steps: 'steps', cfg: 'cfg', neg: 'neg', shiftVideo: 'shiftVideo', shiftAudio: 'shiftAudio', crf: 'crf', res: 'size', durRange: 'durRange' };
+    Object.keys(alias).forEach(k => { if(g[k] != null && g.request[alias[k]] == null) g.request[alias[k]] = g[k]; });
+    return g;
+  }
+  function pfRow(label, ctrl, tip){ return row(label, ctrl) + (tip ? '<div class="pf-tip">' + tip + '</div>' : ''); }
+  function pfSec(t){ return '<div class="pf-sec">' + t + '</div>'; }
+  function optList(list, cur){ return list.map(([v, lb]) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>').join(''); }
+  function browseBtn(act, title){ return '<button type="button" class="btn" data-act="' + act + '" title="' + esc(title || '打开本机文件选择框') + '">浏览…</button>'; }
   function groupOfTab(k){ return VIDEO_GROUPS.find(g => g[3].some(t => t[0] === k)); }
   function openVideoGroup(gk){
     const grp = VIDEO_GROUPS.find(g => g[0] === gk) || VIDEO_GROUPS[0];
@@ -127,66 +191,100 @@
     if(window.PaneWins) PaneWins.tagsVisible(face === 'video' && videoGroup === 'gen' && videoTab === 'prompt');
     renderFace();
   }
+  /* 需求④：AI生成→提示词界面 = 整页大文本框 + 右下角小图标按钮菜单 + 可调整高度的快捷标签子窗 */
+  let _promptTagsOpen = false, _promptTagsH = 180;
+  function promptUi(){
+    return '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>'
+      + '<div class="pf-quick-bar"><button type="button" class="pf-quick-btn" data-act="quick-tags" title="快捷输入标签（从下方弹出标签库）">&#9737;</button></div>'
+      + '<div class="pf-tags-dock" id="pfTagsDock" hidden><div class="pf-tags-handle" id="pfTagsHandle" title="上下拖动调整快捷标签窗口高度"></div></div>';
+  }
   function videoFace(c){
     // 视频素材（含空视频占位符/未生成内容）都进这套默认菜单；无 c 时仍显示五按钮+空内容区
     const grp = VIDEO_GROUPS.find(g => g[0] === videoGroup) || VIDEO_GROUPS[0];
     let head = '<div class="pf-tabs" id="pfGroups">';
     VIDEO_GROUPS.forEach(([k, lb, ic]) => { head += '<button type="button" class="pf-tab' + (videoGroup === k ? ' on' : '') + '" data-pgroup="' + k + '"><span class="gi">' + ic + '</span>' + lb + '</button>'; });
-    head += '</div><div class="pf-tabbody">';
+    head += '</div>';
+    // 需求⑦：二级菜单横排，显示在顶部一级菜单下面、浅色包裹容器、纯文字无图标
     if(grp[3].length){
       head += '<div class="pf-side" data-pgroup-side="' + grp[0] + '">';
-      grp[3].forEach(([k, lb, ic]) => { head += '<button type="button" class="pf-sub' + (videoTab === k ? ' on' : '') + '" data-vtab="' + k + '"><span class="si">' + ic + '</span>' + lb + '</button>'; });
+      grp[3].forEach(([k, lb]) => { head += '<button type="button" class="pf-sub' + (videoTab === k ? ' on' : '') + '" data-vtab="' + k + '">' + lb + '</button>'; });
       head += '</div>';
     }
-    head += '<div class="pf-main">';
+    const isPrompt = videoGroup === 'gen' && videoTab === 'prompt';
+    head += '<div class="pf-tabbody"><div class="pf-main' + (isPrompt ? ' pf-prompt-main' : '') + '">';
     // 无选中片段时仍保持提示词页的 #scriptBox 大文本框与标签库联动（#scriptBox 不因换面/清选丢失）
     if(!c){
-      if(videoTab === 'prompt') head += '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>';
+      if(isPrompt) head += promptUi();
       else head += '<div class="pf-note">先在时间轴上点选一个视频片段。</div>';
       head += '</div></div>'; return head;
     }
-    const g = (window.ensureGenParams ? window.ensureGenParams(c) : (c.genParams = c.genParams || {}));
+    const g = gp(); // 三页统一预填本机真实路径/参数，打开即可用
     let out = head;
-    if(videoTab === 'prompt'){
-      // 「提示词」页 = 原「提示词」窗界面搬进来：占位由 bindFace 同步把 #scriptBox 节点搬入/重建并接好片段 genParams.prompt
-      out += '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>';
-      out += '<div class="pf-note">下方「标签库」点标签直接追加进本提示词；切到其它菜单标签库自动收起。</div>';
+    if(isPrompt){
+      // 需求④：AI生成→提示词整页只显示 #scriptBox 大文本框 + 右下角小图标菜单 + 快捷标签子窗
+      out += promptUi();
     } else if(videoTab === 'sample'){
-      const ver = (g.engine && g.engine.version) || 'tela 0.7';
-      const is07 = ver.indexOf('0.7') >= 0;
-      const res = g.res || 'turbo480';
-      const isQuality = /quality/i.test(res) || /quality/i.test((g.model && g.model.modelPath) || '');
-      const samplers = is07 ? ['lcm', 'euler', 'euler_a', 'ddim', 'dpm++'] : ['lcm', 'euler', 'ddim'];
-      out += row('引擎版本', '<span class="val-txt">' + esc(ver) + '</span><button type="button" class="btn" data-act="goto-engine">去引擎页切换</button>');
-      out += row('采样器', '<select data-act="gsampler">' + samplers.map(s => '<option' + ((g.sampler || 'lcm') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
-      out += row('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + (g.steps != null ? g.steps : (is07 ? 6 : 20)) + '">');
-      out += row('CFG', '<input type="number" data-act="gcfg" min="0" max="30" step="0.5" value="' + (g.cfg != null ? g.cfg : 1) + '">');
-      out += row('分辨率档', '<select data-act="gres">' + (is07 ? ['turbo480', 'turbo768', 'quality480', 'quality768'] : ['turbo480', 'quality480']).map(s => '<option' + (res === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>');
-      out += row('时长档', '<input type="number" data-act="gdur" min="1" max="15" step="1" value="' + (g.durRange != null ? g.durRange : 5) + '"><span style="color:var(--dim);font-size:11px">秒</span>');
-      if(is07){
-        out += row('shiftVideo', '<input type="number" data-act="gshv" min="0" max="30" step="0.5" value="' + (g.shiftVideo != null ? g.shiftVideo : 12) + '">');
-        out += row('shiftAudio', '<input type="number" data-act="gsha" min="0" max="30" step="0.5" value="' + (g.shiftAudio != null ? g.shiftAudio : 3) + '">');
-        if(isQuality) out += row('二采加速 LoRA', '<input type="checkbox" data-act="gq2"' + (g.quality2 !== false ? ' checked' : '') + '><span style="color:var(--dim);font-size:11px">quality 档专用</span>');
-      } else {
-        out += row('CRF', '<input type="number" data-act="gcrf" min="0" max="51" step="1" value="' + (g.crf != null ? g.crf : 16) + '">');
-        out += row('文本缓存', '<select data-act="gtcache"><option>开 · 复用缓存（快）</option><option>关</option></select>');
-      }
-      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>负面词</label><textarea data-act="gneg" rows="3" style="width:100%;font-size:12px">' + esc(g.neg || '') + '</textarea></div>'
-        + '<div class="pf-note">字段随「引擎」页的版本与「模型」档位自动切换：' + esc(ver) + ' · ' + esc(res) + '（' + (isQuality ? 'quality 高质量档' : 'turbo 快速档') + '）；默认值对齐 config/视频.json。字段真实写入片段 genParams。</div>';
+      const r = g.request, P = TELA_DEFAULTS.presets;
+      // 采样预设（傻瓜下拉，选了自动填下面）
+      out += pfSec('一键选采样预设');
+      out += pfRow('采样预设', '<select data-act="gpreset">' + optList(Object.keys(P).map(k => [k, P[k].label]), r.preset || 'turbo8') + '</select>', '不知道怎么选就用「Turbo 8 步」：快、效果稳定；想更细腻再换「标准 25 步」。');
+      out += pfSec('采样细节（想微调再改）');
+      out += pfRow('采样器', '<select data-act="gsampler">' + optList([['euler','euler（最稳）'],['lcm','lcm（快）'],['piflow','piflow（快）'],['euler_ancestral','euler_ancestral（带随机）'],['res_2s','res_2s（细节）']], r.sampler) + '</select>', 'euler 最稳；lcm / piflow 出片快但细节略少；带随机的每次画面略有不同。');
+      out += pfRow('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + esc(r.steps) + '">', '步数越多画面越细、耗时越久；Turbo 8 步够用，标准 25 步更稳但慢约 3 倍。');
+      out += pfRow('CFG 贴合度', '<input type="number" data-act="gcfg" min="0" max="30" step="0.1" value="' + esc(r.cfg) + '">', '调高更听提示词的话，太高会过曝、变形；Turbo 建议 1，标准可 1.5。');
+      out += pfRow('sigma 表 knots', '<input type="text" data-act="gknots" value="' + esc(r.knots || '') + '" placeholder="留空 = tela 自动">', '控制每一步去噪节奏，一般不用改；预设切换会自动填好。');
+      out += pfRow('画面偏移 shift', '<input type="number" data-act="gshv" min="0" max="30" step="0.5" value="' + esc(r.shiftVideo) + '">', '调高画面运动幅度大、更灵活，调低更稳；常用 6（Turbo）或 12（默认）。');
+      out += pfRow('声音偏移 shift', '<input type="number" data-act="gsha" min="0" max="30" step="0.5" value="' + esc(r.shiftAudio) + '">', '调高声音变化丰富，调低更贴画面；常用 3。');
+      out += pfRow('引导方式 guidance', '<input type="text" data-act="gguidance" value="' + esc(r.guidance || '') + '" placeholder="留空 = 默认">', '只有 CFG 大于 1 时才生效，用来稳住构图；不懂就留空。');
+      out += pfRow('SLG 跳层', '<input type="text" data-act="gslg" value="' + esc(r.slg || '') + '" placeholder="留空 = 关闭">', '减轻高光过曝，数值越大抑制越强；小白留空即可。');
+      out += pfRow('种子 seed', '<input type="number" data-act="gseed" min="-1" max="2147483647" step="1" value="' + esc(r.seed) + '">', '同一个种子 + 同一套参数 = 复现同一段画面；填 -1 每次随机。');
+      // 画面与时长（用户明确：不建二级菜单，直接并进采样页）
+      out += pfSec('画面与时长（直接在这里调）');
+      out += pfRow('分辨率 / 画幅', '<select data-act="gres">' + optList([['864x480','864×480 · 16:9 快'],['1280x720','1280×720 · 16:9 高清'],['480x832','480×832 · 9:16 竖屏'],['640x640','640×640 · 1:1 方图']], r.size) + '</select>', '分辨率越高越清晰但越慢、越吃显存；横屏视频选 864×480 起步最稳。');
+      const FRAMES = [[41,'约 1.7 秒（41 帧）'],[59,'约 2.5 秒（59 帧）'],[77,'约 3.2 秒（77 帧）'],[125,'约 5.2 秒（125 帧）'],[173,'约 7.2 秒（173 帧）'],[221,'约 9.2 秒（221 帧）']];
+      out += pfRow('时长 / 帧数', '<select data-act="gdur">' + optList(FRAMES, r.frames) + '</select>', 'H3 帧数按 5+17k 的规律生成，选时长自动换帧数；越长越慢越吃显存。');
+      out += pfRow('声音模式', '<select data-act="gaudio">' + optList([['generate','生成声音（配乐/台词）'],['none','无声（更快）'],['forced','用原片声音']], r.audio) + '</select>', '「生成声音」自动配乐台词；「无声」最快；「原片声音」仅在参考视频带声音时可用。');
+      out += pfRow('首帧图（可选）', '<input type="text" data-act="gfirst" value="' + esc(r.firstFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-first', '选首帧图片'), '指定第一帧画面时，新视频会从这张图开始长出来。');
+      out += pfRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc(r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '指定最后一帧，让视频过渡到这张图。');
+      out += pfRow('负面词（可选）', '<textarea data-act="gneg" rows="2" style="width:100%;font-size:11px" placeholder="不希望出现的元素，如 模糊、畸变、水印">' + esc(g.neg || '') + '</textarea>', '写上不想出现的东西；留空即可，不懂不用填。');
+      out += '<div class="pf-row" style="margin-top:6px"><button type="button" class="btn" data-act="gcmd">查看真实命令</button><button type="button" class="btn primary" data-act="grun">用这套参数生成</button></div>'
+        + '<div class="pf-note" id="genCmdBox" hidden></div>';
     } else if(videoTab === 'engine'){
-      const e = g.engine || (g.engine = {});
-      out += row('引擎 exe', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela 引擎可执行文件路径"><button type="button" class="btn" data-act="browse-exe">浏览…</button>');
-      out += row('引擎版本', '<select data-act="gver">' + ['tela 0.7', 'tela 0.6（旧）'].map(v => '<option' + ((e.version || 'tela 0.7') === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>');
-      out += '<div class="pf-note">引擎详细配置后续扩展；「浏览…」走插件后端列目录（file:// 打开时请手动粘贴路径）。</div>';
+      const e = g.engine;
+      out += pfSec('引擎与目录');
+      out += pfRow('引擎程序', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela.exe 路径">' + browseBtn('browse-exe', '选 tela.exe'), '点「浏览…」选本机 tela.exe；换引擎版本时改这里。');
+      out += pfRow('模型目录', '<input type="text" data-act="gmodelsDir" value="' + esc(e.modelsDir || '') + '" placeholder="ComfyUI models 目录">' + browseBtn('browse-modelsdir', '选模型根目录'), '主模型/LoRA/编码器/VAE 都放在这个目录下；点「浏览…」选文件夹。');
+      out += pfRow('缓存目录', '<input type="text" data-act="gcache" value="' + esc(e.cacheDir || '') + '" placeholder="留空 = 默认">' + browseBtn('browse-cache', '选缓存文件夹'), '模型缓存放这里；路径建议全英文，留空用默认位置。');
+      out += pfSec('性能与启动开关');
+      out += pfRow('显存上限', '<select data-act="gvram">' + optList([['auto','自动（推荐，留余量给桌面）'],['unlimited','不限（可能占满显存）'],['80','用约 80% 显存'],['90','用约 90% 显存']], e.vramBudget) + '</select>', '自动最稳；选「不限」出片可能更快，但桌面和其他程序会卡。');
+      out += pfRow('Spark 加速', '<select data-act="gspark">' + optList([['on','开（快，推荐）'],['off','关（慢一点，显存省一点）']], e.spark) + '</select>', '开启后出片明显更快；显存不够或画面异常时先关掉试试。');
+      out += pfRow('采样预览', '<select data-act="gpreview">' + optList([['on','开（能看到进度预览）'],['off','关（省一点显存）']], e.preview) + '</select>', '开着能早点看到大致画面；省显存可关。');
+      out += pfRow('预加载编解码器', '<select data-act="gpreload">' + optList([['auto','自动（推荐）'],['on','开（启动略慢、出片快）'],['off','关（启动快）']], e.preloadCodecs) + '</select>', '自动让程序自己决定；不懂保持自动。');
+      out += pfRow('文本量化精度', '<select data-act="gtextquant">' + optList([['int8','int8（推荐，省显存）'],['w4a8','w4a8（更省、略损画质）'],['nvfp4a8','nvfp4a8（新卡）'],['auto','默认']], e.textQuant) + '</select>', 'int8 画质和显存最均衡；显存紧再降 w4a8。');
+      out += pfRow('显卡编号', '<select data-act="ggpu">' + optList([['','自动（第 0 块）'],['0','第 0 块'],['1','第 1 块'],['2','第 2 块'],['3','第 3 块']], e.gpuIndex || '') + '</select>', '只有一块显卡就选「自动」；多卡时选要跑生成的那块。');
+      out += pfSec('服务与成片');
+      out += pfRow('服务端口', '<input type="number" data-act="gport" min="1024" max="65535" value="' + esc(e.port) + '">', '本地服务端口号，默认 8765；被占用时换一个（如 8766）。');
+      out += pfRow('成片画质 CRF', '<input type="number" data-act="gcrf" min="0" max="51" value="' + esc(e.crf) + '">', '数字越小画质越好、文件越大；12 接近无损，18 是常用清晰档。');
+      out += pfRow('编码方式', '<select data-act="gencoder">' + optList([['libx264','libx264（通用，推荐）'],['nvenc','nvenc（N 卡硬件编码，快）']], e.encoder) + '</select>', '通用选 libx264；N 显卡想更快导出可选 nvenc。');
+      out += pfRow('额外启动参数', '<input type="text" data-act="gextra" value="' + esc(e.extraArgs || '') + '" placeholder="例如 --spark-reblock-reuse on">', '高级选项，一般留空；填的内容会原样加到启动命令末尾。');
     } else if(videoTab === 'model'){
-      const m = g.model || (g.model = {});
-      out += row('模型文件', '<input type="text" data-act="gmodel" value="' + esc(m.modelPath || '') + '" placeholder="*.safetensors / *.gguf"><button type="button" class="btn" data-act="browse-model">浏览…</button>');
-      out += row('python', '<input type="text" data-act="gpython" value="' + esc(m.pythonPath || '') + '"><button type="button" class="btn" data-act="browse-python">浏览…</button>');
-      out += row('VAE', '<input type="text" data-act="gvae" value="' + esc(m.vaePath || '') + '"><button type="button" class="btn" data-act="browse-vae">浏览…</button>');
-      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>Lora（多行）</label><div id="lobeList"></div>'
-        + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 Lora</button>'
-        + '<div class="pf-note lobe-note">每行 Lora = 路径框 · 「…」浏览 · 强度(0~2) · 启用开关 · ✕删除，按片段存进 genParams.lobes（改名/切段/重开页都在）；真正加载 Lora 出片需模型后端读取这些参数。</div></div>'
-        + '<div class="pf-note">每行 Lora = 路径 + 强度 + 开关，真实存片段 genParams.lobes[]，随快照保存。</div>';
+      const p = g.profile;
+      out += pfSec('主模型与 LoRA');
+      const ckList = telaModelsCache && telaModelsCache.diffusion_models ? telaModelsCache.diffusion_models : [p.checkpoint];
+      if(ckList.indexOf(p.checkpoint) < 0) ckList.unshift(p.checkpoint);
+      out += pfRow('主模型（必须剪枝版）', '<select data-act="gmodel">' + optList(ckList.map(x => [x, x.split(/[\\/]/).pop()]), p.checkpoint) + '</select>' + browseBtn('browse-model', '选主模型文件'), '下拉列出模型目录里真实存在的主模型；必须带 pruned 剪枝字样，否则 tela 读不了。');
+      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>LoRA（加速 / 风格，可多行）</label><div id="lobeList"></div>'
+        + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 LoRA</button>'
+        + '<div class="pf-note lobe-note">每行 = 路径框 · 「…」浏览 · 强度(0~2) · 启用开关 · ✕删除，真实写进 genParams.lobes / genParams.profile.loras，并传给后端启动参数；强度调高风格更明显，1 为标准；真正加载 LoRA 出片需模型后端读取这些参数。</div></div>';
+      out += pfSec('必需配套模型（缺一不可）');
+      out += pfRow('文本编码器', '<input type="text" data-act="gte" value="' + esc(p.textEncoder || '') + '">' + browseBtn('browse-te', '选文本编码器'), '放 text_encoders 目录：qwen3vl_32b_minimax_h3_int8_convrot.safetensors');
+      out += pfRow('视频 VAE', '<input type="text" data-act="gvae" value="' + esc(p.videoVae || '') + '">' + browseBtn('browse-vvae', '选视频 VAE'), '放 vae 目录：minimax_h3_video_vae_int8_convrot.safetensors');
+      out += pfRow('音频 VAE', '<input type="text" data-act="gavae" value="' + esc(p.audioVae || '') + '">' + browseBtn('browse-avae', '选音频 VAE'), '放 vae 目录：minimax_h3_audio_vae_fp32.safetensors');
+      const miss = [];
+      if(!/pruned/i.test(p.checkpoint || '')) miss.push('主模型必须带 pruned 剪枝版 → diffusion_models/');
+      TELA_DEFAULTS.required.forEach(([k, rel]) => { if(!p[k]) miss.push('缺少 ' + rel + ' → ' + rel.split('/')[0] + ' 目录'); });
+      if(miss.length) out += '<div class="pf-warn">' + miss.map(esc).join('<br>') + '</div>';
+      else out += '<div class="pf-tip" style="color:#4ec9b0">✓ 本机必需配套模型齐全，打开即可用。</div>';
     } else if(videoTab === 'ai'){
       out += '<div class="ai-dir-wrap">'
         + '<div class="ai-dir-hd"><b>AI 导演 · harness agent</b><span class="ai-dir-state" id="aiDirState">通道未接通</span></div>'
@@ -348,6 +446,13 @@
     // 清 innerHTML 前先救出大文本框节点：必须按 id 从全文档取（若已先从 pf 摘出，pf.contains 为假会漏救，导致节点被 innerHTML 连坐销毁）
     const sb = $id('scriptBox');
     if(sb && sb.parentElement) sb.parentElement.removeChild(sb);
+    // 需求④：标签库若正搬在提示词子窗 #pfTagsDock 内，先救出避免被 pf.innerHTML 连坐销毁
+    const pt = $id('panelTags');
+    if(pt && pt.parentElement && pt.parentElement.id === 'pfTagsDock'){
+      const rc = document.querySelector('.rightcol');
+      if(rc) rc.appendChild(pt);
+      else document.body.appendChild(pt);
+    }
     const html = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
     pf.innerHTML = html;
     bindFace(pf);
@@ -394,6 +499,41 @@
         sb.oninput = sync; sb.onchange = sync;
       }
     }
+    // 需求④：右下角「快捷输入标签」图标 → 从提示词面板下方弹起标签库子窗（面板内、高度可拖、可收起）
+    const qBtn = pf.querySelector('[data-act="quick-tags"]'), dock = pf.querySelector('#pfTagsDock');
+    if(qBtn && dock){
+      const renderDock = () => {
+        const pt = $id('panelTags');
+        if(_promptTagsOpen && pt){
+          if(window.PaneWins) window.PaneWins.tagsVisible(false); // 收起独立标签窗与拖线，统一由提示词子窗托管
+          if(pt.parentElement !== dock) dock.appendChild(pt);
+          pt.style.display = ''; dock.hidden = false;
+          dock.style.height = _promptTagsH + 'px';
+          qBtn.classList.add('on');
+        } else {
+          dock.hidden = true; qBtn.classList.remove('on');
+          if(pt && pt.parentElement === dock){
+            const rc = document.querySelector('.rightcol');
+            if(rc) rc.appendChild(pt);
+            pt.style.display = 'none';
+          }
+        }
+      };
+      qBtn.onclick = () => { _promptTagsOpen = !_promptTagsOpen; renderDock(); };
+      renderDock();
+      const handle = dock.querySelector('#pfTagsHandle');
+      if(handle) handle.onpointerdown = ev => {
+        ev.preventDefault();
+        const y0 = ev.clientY, h0 = dock.getBoundingClientRect().height;
+        const mv = e => {
+          const maxH = Math.max(80, Math.round(pf.getBoundingClientRect().height * 0.8));
+          _promptTagsH = Math.max(80, Math.min(maxH, Math.round(h0 + y0 - e.clientY)));
+          dock.style.height = _promptTagsH + 'px';
+        };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      };
+    }
     pf.querySelectorAll('.pf-hd').forEach(hd => {
       hd.onclick = () => {
         const g = hd.parentElement;
@@ -429,36 +569,67 @@
       if(act === 'subcolor'){ el.oninput = () => { if(curSub){ curSub.color = el.value; renderSubs(); } }; return; }
       if(act === 'subadd'){ el.onclick = () => { if(addSub()) renderFace(); }; return; }
       if(act === 'subdel'){ el.onclick = () => { if(tkLocked('sub')) return toast(tkLockName('sub')); if(!curSub) return; if(window.pushUndo) window.pushUndo('删除字幕'); S.subs = S.subs.filter(x => x !== curSub); curSub = null; layout(); if(face === 'subs') showFace(S.subs.some(x => x.sel) ? 'subs' : 'props'); toast('已删除该字幕' + (S.subs.length ? '' : ' · 字幕轨已空，自动隐藏')); }; return; }
-      /* ---- W2a：视频片段 genParams 参数控件（全部真实落 c.genParams，随 S 快照持久化） ---- */
-      if(act === 'gprompt'){ el.oninput = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).prompt = el.value; }; return; }
-      if(act === 'gsampler'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).sampler = el.value; toast('采样器：' + el.value); }; return; }
-      if(act === 'gsteps'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).steps = Math.max(1, Math.min(100, parseInt(el.value, 10) || 6)); toast('步数：' + window.ensureGenParams(c).steps); }; return; }
-      if(act === 'gcfg'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).cfg = Math.max(0, Math.min(30, parseFloat(el.value) || 1)); toast('CFG：' + window.ensureGenParams(c).cfg); }; return; }
-      if(act === 'gres'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).res = el.value; renderFace(); toast('分辨率档：' + el.value + '（采样字段已联动）'); }; return; }
-      if(act === 'gdur'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).durRange = Math.max(1, Math.min(15, parseInt(el.value, 10) || 5)); toast('时长档：' + window.ensureGenParams(c).durRange + ' 秒'); }; return; }
-      if(act === 'gneg'){ el.oninput = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).neg = el.value; }; return; }
-      if(act === 'gexe'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { exePath: el.value.trim() }); toast('引擎 exe 已记录'); }; return; }
-      if(act === 'gver'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).engine = Object.assign(window.ensureGenParams(c).engine || {}, { version: el.value }); videoGroup = 'gen'; videoTab = 'sample'; renderFace(); toast('引擎版本：' + el.value + ' · 采样字段已切换'); }; return; }
-      if(act === 'goto-engine'){ el.onclick = () => { videoGroup = 'gen'; videoTab = 'engine'; renderFace(); }; return; }
-      if(act === 'gshv' || act === 'gsha' || act === 'gcrf'){
-        const key = act === 'gshv' ? 'shiftVideo' : act === 'gsha' ? 'shiftAudio' : 'crf';
-        el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c)[key] = parseFloat(el.value) || 0; };
+      /* ---- 小肥猴 H3-tela 三页参数：全部真实落 c.genParams（request/engine/profile），随 S 快照持久化 ---- */
+      if(act === 'gprompt'){ el.oninput = () => { const c = selectedClip(); if(c) gp().prompt = el.value; }; return; }
+      // 采样预设一键自动填下面全部采样字段
+      if(act === 'gpreset'){
+        el.onchange = () => { const g = gp(), P = TELA_DEFAULTS.presets[el.value]; if(!P) return;
+          Object.assign(g.request, { preset: el.value, sampler: P.sampler, steps: P.steps, cfg: P.cfg, knots: P.knots, shiftVideo: P.shiftVideo, shiftAudio: P.shiftAudio, guidance: P.guidance, slg: P.slg });
+          renderFace(); toast('已套用「' + P.label + '」'); };
         return;
       }
-      if(act === 'gq2'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).quality2 = el.checked; }; return; }
-      if(act === 'gtcache'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).textCache = el.value; }; return; }
-      if(act === 'gmodel'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { modelPath: el.value.trim() }); toast('模型文件已记录'); }; return; }
-      if(act === 'gpython'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { pythonPath: el.value.trim() }); }; return; }
-      if(act === 'gvae'){ el.onchange = () => { const c = selectedClip(); if(c) window.ensureGenParams(c).model = Object.assign(window.ensureGenParams(c).model || {}, { vaePath: el.value.trim() }); }; return; }
-      if(act === 'browse-exe' || act === 'browse-model' || act === 'browse-python' || act === 'browse-vae'){
+      // 字段到 genParams 的统一映射：目标对象 + 键名 + 数值类型
+      const GP_MAP = {
+        gsampler: ['request','sampler',0], gsteps: ['request','steps',1], gcfg: ['request','cfg',2],
+        gknots: ['request','knots',0], gshv: ['request','shiftVideo',2], gsha: ['request','shiftAudio',2],
+        gguidance: ['request','guidance',0], gslg: ['request','slg',0], gseed: ['request','seed',1],
+        gres: ['request','size',0], gdur: ['request','frames',1], gaudio: ['request','audio',0],
+        gfirst: ['request','firstFrame',0], glast: ['request','lastFrame',0], gneg: ['', 'neg', 0],
+        gexe: ['engine','exePath',0], gmodelsDir: ['engine','modelsDir',0], gcache: ['engine','cacheDir',0],
+        gvram: ['engine','vramBudget',0], gspark: ['engine','spark',0], gpreview: ['engine','preview',0],
+        gpreload: ['engine','preloadCodecs',0], gtextquant: ['engine','textQuant',0], ggpu: ['engine','gpuIndex',0],
+        gport: ['engine','port',1], gcrf: ['engine','crf',1], gencoder: ['engine','encoder',0], gextra: ['engine','extraArgs',0],
+        gmodel: ['profile','checkpoint',0], gte: ['profile','textEncoder',0], gvae: ['profile','videoVae',0], gavae: ['profile','audioVae',0]
+      };
+      if(GP_MAP[act]){
+        const [box, key, num] = GP_MAP[act];
+        const write = () => {
+          const g = gp();
+          let v = el.value;
+          if(num === 1) v = parseInt(v, 10); else if(num === 2) v = parseFloat(v);
+          if(num && !Number.isFinite(v)) v = null;
+          if(box) g[box][key] = v; else g[key] = v;
+          // 同步旧字段别名，兼容已有老断言/老读法
+          const OLD = { gsampler:'sampler', gsteps:'steps', gcfg:'cfg', gres:'res', gdur:'durRange', gshv:'shiftVideo', gsha:'shiftAudio', gcrf:'crf', gmodel:'modelPath', gvae:'vaePath', gexe:'exePath' };
+          if(OLD[act]) g[OLD[act]] = v;
+          if(window.TelaStore) TelaStore.markDirty();
+        };
+        el.onchange = write;
+        if(el.tagName === 'TEXTAREA' || el.type === 'text') el.oninput = write;
+        if(act === 'gmodel') el.onchange = () => { write(); renderFace(); };
+        return;
+      }
+      // 真实文件/目录选择框（运行时创建 input 并 click；不依赖任何死元素）
+      const BROWSE_MAP = {
+        'browse-exe': ['file', 'gexe'], 'browse-modelsdir': ['dir', 'gmodelsDir'], 'browse-cache': ['dir', 'gcache'],
+        'browse-model': ['file', 'gmodel'], 'browse-te': ['file', 'gte'], 'browse-vvae': ['file', 'gvae'],
+        'browse-avae': ['file', 'gavae'], 'browse-first': ['file', 'gfirst'], 'browse-last': ['file', 'glast']
+      };
+      if(BROWSE_MAP[act]){
         el.onclick = () => {
-          const kind = act.replace('browse-', '');
-          const input = kind === 'exe' ? 'gexe' : kind === 'model' ? 'gmodel' : kind === 'python' ? 'gpython' : 'gvae';
-          browseFsPath(kind, p => { const t = pf.querySelector('[data-act="' + input + '"]'); if(t){ t.value = p; t.onchange && t.onchange(); } });
+          const [kind, target] = BROWSE_MAP[act];
+          openNativePicker(kind, path => {
+            const t = pf.querySelector('[data-act="' + target + '"]');
+            if(t){ t.value = path; t.dispatchEvent(new Event('change', { bubbles: true })); }
+          });
         };
         return;
       }
-      if(act === 'lobe-add'){ el.onclick = () => { const c = selectedClip(); if(!c) return; const g = window.ensureGenParams(c); g.lobes = g.lobes || []; g.lobes.push({ path: '', strength: 1, on: true }); renderFace(); }; return; }
+      if(act === 'gcmd' || act === 'grun'){
+        el.onclick = () => tellaGenerate(act === 'grun', pf);
+        return;
+      }
+      if(act === 'lobe-add'){ el.onclick = () => { const g = gp(); if(!Array.isArray(g.profile.loras)) g.profile.loras = []; g.profile.loras.push({ path: '', strength: 1, on: true }); g.lobes = g.profile.loras; renderFace(); }; return; }
       if(act === 'gavol'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { vol: Math.max(0, Math.min(200, parseInt(el.value, 10) || 100)) }); } }; return; }
       if(act === 'gafi'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { fi: Math.max(0, Math.min(10, parseFloat(el.value) || 0)) }); } }; return; }
       if(act === 'gafo'){ el.onchange = () => { const c = selectedClip(); if(c){ const g = window.ensureGenParams(c); g.audio = Object.assign(g.audio || {}, { fo: Math.max(0, Math.min(10, parseFloat(el.value) || 0)) }); } }; return; }
@@ -600,20 +771,22 @@
       dot.onclick = () => { const cl = selectedClip(); if(!cl) return toast('未选中片段'); cl.tone = +dot.dataset.tone; renderClips(); renderFace(); };
     });
     /* ---- 两级结构：顶 5 大分类 + 左竖子菜单切换 + Lora 多行编辑 ---- */
-    pf.querySelectorAll('[data-pgroup]').forEach(b => { b.onclick = () => openVideoGroup(b.dataset.pgroup); });
+    pf.querySelectorAll('[data-pgroup]').forEach(b => { b.onclick = () => { if(b.dataset.pgroup !== 'gen') _promptTagsOpen = false; openVideoGroup(b.dataset.pgroup); }; });
     pf.querySelectorAll('[data-vtab]').forEach(b => {
       b.onclick = () => {
+        _promptTagsOpen = (b.dataset.vtab === 'prompt');
         videoTab = b.dataset.vtab;
         renderFace();
-        if(window.PaneWins) PaneWins.tagsVisible(face === 'video' && videoGroup === 'gen' && videoTab === 'prompt'); // 标签库只在「AI生成→提示词」页
+        if(window.PaneWins) window.PaneWins.tagsVisible(false); // 标签库由提示词子窗统一托管，不另开独立窗
       };
     });
     const ll = pf.querySelector('#lobeList');
     if(ll){
-      const c = selectedClip();
-      const g = c && window.ensureGenParams ? window.ensureGenParams(c) : null;
       ll.innerHTML = '';
-      (g && g.lobes ? g.lobes : []).forEach((lobe, i) => {
+      const g = gp();
+      if(!Array.isArray(g.profile.loras)) g.profile.loras = [];
+      g.lobes = g.profile.loras; // 兼容老字段读法
+      g.profile.loras.forEach((lobe, i) => {
         const r = document.createElement('div');
         r.className = 'pf-row lobe-row';
         /* G4 返修：Lora 行控件此前只有 data-lobe-* 属性（按 [data-act] 扫 = 0 命中）；现补 data-act 别名 + 类名 + 行序标签，
@@ -626,11 +799,57 @@
           + '<button type="button" class="rst lobe-del" data-act="lobe-del-' + i + '" data-lobe-del="' + i + '" title="删除这行 Lora">✕</button>';
         ll.appendChild(r);
       });
-      ll.querySelectorAll('[data-lobe]').forEach(inp => { const commit = () => { g.lobes[+inp.dataset.lobe].path = inp.value.trim(); }; inp.oninput = commit; inp.onchange = commit; });
-      ll.querySelectorAll('[data-lobe-browse]').forEach(b => { b.onclick = () => browseFsPath('lora', p => { g.lobes[+b.dataset.lobeBrowse].path = p; renderFace(); }); });
-      ll.querySelectorAll('[data-lobe-str]').forEach(inp => { const commit = () => { g.lobes[+inp.dataset.lobeStr].strength = Math.max(0, Math.min(2, parseFloat(inp.value) || 1)); }; inp.oninput = commit; inp.onchange = commit; });
-      ll.querySelectorAll('[data-lobe-on]').forEach(inp => { inp.onchange = () => { g.lobes[+inp.dataset.lobeOn].on = inp.checked; }; });
-      ll.querySelectorAll('[data-lobe-del]').forEach(b => { b.onclick = () => { g.lobes.splice(+b.dataset.lobeDel, 1); renderFace(); }; });
+      ll.querySelectorAll('[data-lobe]').forEach(inp => { const commit = () => { g.profile.loras[+inp.dataset.lobe].path = inp.value.trim(); }; inp.oninput = commit; inp.onchange = commit; });
+      ll.querySelectorAll('[data-lobe-browse]').forEach(b => { b.onclick = () => openNativePicker('file', p => { g.profile.loras[+b.dataset.lobeBrowse].path = p; renderFace(); }); });
+      ll.querySelectorAll('[data-lobe-str]').forEach(inp => { const commit = () => { g.profile.loras[+inp.dataset.lobeStr].strength = Math.max(0, Math.min(2, parseFloat(inp.value) || 1)); }; inp.oninput = commit; inp.onchange = commit; });
+      ll.querySelectorAll('[data-lobe-on]').forEach(inp => { inp.onchange = () => { g.profile.loras[+inp.dataset.lobeOn].on = inp.checked; }; });
+      ll.querySelectorAll('[data-lobe-del]').forEach(b => { b.onclick = () => { g.profile.loras.splice(+b.dataset.lobeDel, 1); renderFace(); }; });
+    }
+  }
+  /* 运行时创建原生 input[type=file] / webkitdirectory 并 click——真开系统文件/目录选择框，不依赖死元素 */
+  function openNativePicker(kind, onPick){
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    if(kind === 'dir') inp.setAttribute('webkitdirectory', '');
+    else inp.accept = '.exe,.bat,.cmd,.safetensors,.gguf,.pt,.png,.jpg,.jpeg,.webp';
+    inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(inp);
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0];
+      const p = f ? (f.path || (kind === 'dir' ? (f.webkitRelativePath ? f.webkitRelativePath.split('/')[0] : '') : f.name)) : '';
+      if(p) onPick(kind === 'dir' && !f.path ? prompt('目录选择框仅返回相对名，请粘贴完整目录路径：', p) || p : p);
+      inp.remove();
+    };
+    inp.click();
+    setTimeout(() => { if(inp.parentNode) inp.remove(); }, 60000);
+  }
+  /* 真接线：组装并调用后端 /api/qwen-studio/tela-gen；file:// 下诚实提示并展示完整命令，不做假生成 */
+  async function tellaGenerate(doRun, pf){
+    const g = gp();
+    const c = selectedClip();
+    const payload = {
+      action: doRun ? 'render' : 'command',
+      prompt: (c && c.genParams && c.genParams.prompt) || ($id('scriptBox') || {}).value || '',
+      engine: g.engine, profile: g.profile, request: g.request
+    };
+    const box = pf.querySelector('#genCmdBox');
+    if(location.protocol === 'file:'){
+      if(box){ box.hidden = false; box.textContent = '当前以 file:// 直接打开，无法调用本机生成后端；请在 DSH 插件网页中打开导演台后运行「用这套参数生成」。'; }
+      toast('file:// 下无生成后端，请从插件网页打开'); return;
+    }
+    try {
+      const r = await fetch('/api/qwen-studio/tela-gen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      const j = await r.json();
+      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      const plan = j.plan || (j.cmd ? { serveCmd: j.cmd } : null);
+      if(box && plan){
+        box.hidden = false;
+        box.textContent = '启动命令：' + (plan.serveCmd || []).join(' ') + '\n请求参数：' + JSON.stringify(plan.request || {});
+      }
+      toast(doRun ? ('已提交真实生成任务 · ' + (plan && plan.request ? plan.request.size + ' / ' + plan.request.frames + ' 帧' : '执行中')) : '已按三页参数组装真实启动命令与请求');
+    } catch(e){
+      if(box){ box.hidden = false; box.textContent = '后端调用失败：' + String(e && e.message || e); }
+      toast('生成后端不可用：' + String(e && e.message || e));
     }
   }
   /* W2a：浏览…（列目录选文件）——HTTP 走后端 exact 路由 /api/qwen-studio/tela-fs；file:// 无后端如实提示手动输入 */
@@ -986,6 +1205,8 @@
   function boot(){
     // 默认视频素材菜单界面：开页参数面板即显示两级结构（#scriptBox 已原位搬入提示词页）
     showFace('video');
+    if(location.protocol !== 'file:') fetch('/api/qwen-studio/tela-gen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'models' }) })
+      .then(r => r.json()).then(j => { if(j && j.ok && j.models) telaModelsCache = j.models; }).catch(() => {});
     try { const nm = localStorage.getItem(TL_NAME_KEY); if(nm){ const chip = $('tlNameChip'); if(chip) chip.textContent = nm; } } catch { }
     const bShort = $id('btnShortcuts'); if(bShort) bShort.onclick = () => openKbdHelp();
 
