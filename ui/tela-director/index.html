@@ -49,6 +49,12 @@
               <div class="bar"><i id="ovBar"></i></div>
               <div class="log" id="ovLog"></div>
             </div>
+            <!-- 异步真生成：采样预览播放器由 run.js 仅在生成中动态创建/移除（不干扰 #stage video 选择器）；右上角紧凑进度/倒计时 + 取消 -->
+            <span id="genPreviewTag" hidden></span>
+            <div id="genProgress" hidden>
+              <div id="genProgressText"></div>
+              <button type="button" id="genCancelBtn">✕ 取消生成</button>
+            </div>
           </div>
         </div>
       </div>

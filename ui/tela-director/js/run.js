@@ -1,5 +1,5 @@
 'use strict';
-/* ================= 运行（真实生成，替换原本地模拟） ================= */
+/* ================= 运行（真实生成 · 异步任务 + 监视器实时预览/进度倒计时/取消） ================= */
 $('btnRun').onclick = async () => {
   if(S.running) return;
   const GI = (window.GenInfo = window.GenInfo || {});
@@ -10,6 +10,29 @@ $('btnRun').onclick = async () => {
     toast('file:// 下无生成后端，请在 DSH 插件网页中打开导演台后运行');
     return;
   }
+  const post = (obj) => fetch('/api/qwen-studio/tela-gen', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj)
+  }).then(async r => {
+    let j = {}; try { j = await r.json(); } catch { throw new Error('后端返回非 JSON（HTTP ' + r.status + '，可能未重载插件）'); }
+    if(!r.ok || !j.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); if(j.logFile) e.logFile = j.logFile; throw e; }
+    return j;
+  });
+  // 启用条件：必须选中空视频素材；生成帧数=选中空素材时长（钳 1..360 帧，模型最长 15 秒）
+  if(!c || !c.ph){ toast('请先在时间轴选中一个空视频素材'); return; }
+  const g0 = (window.ensureGenParams && c) ? window.ensureGenParams(c) : (c && c.genParams) || {};
+  g0.request = g0.request || {};
+  g0.request.frames = Math.max(1, Math.min(360, Math.round((Number(c.dur) || 0) * 24)));
+  const payloadCheck = {
+    action: 'render', prompt, title: g0.title || '', shotType: g0.shotType || 'video',
+    engine: g0.engine, profile: g0.profile, request: g0.request
+  };
+  try {
+    const v = await post(Object.assign({ action: 'gen-validate' }, payloadCheck));
+    if(v.missing && v.missing.length){
+      alert('生成参数未配置完整，请逐项检查：\n- ' + v.missing.join('\n- '));
+      return;
+    }
+  } catch(e){ toast('参数校验失败：' + e.message); return; }
   // T10：真正开始生成之前，先给空的首/尾帧图片占位符自动截取「前面紧邻视频」的最后一帧（保留原逻辑）
   try {
     if(window.TelaSlots && typeof window.TelaSlots.fillEmptySlotsByRun === 'function'){
@@ -35,47 +58,46 @@ $('btnRun').onclick = async () => {
   $('btnRun').disabled = true;
   const rb1 = $('runBadge'); if(rb1){ rb1.textContent = '运行中'; rb1.style.color = 'var(--amber)'; }
   $('runState').textContent = '运行中…';
-  $('overlay').classList.add('show');
-  $('ovBar').style.width = '8%';
-  $('ovLog').innerHTML = '';
-  { const e = $('stageSteps'); if(e) e.style.display = 'block'; }
+  // 异步真生成：不再显示全屏遮罩，监视器大窗展示实时采样预览与小字进度
   Object.assign(GI, {
-    status: 'running', prompt, cmd: [], request: (g.request || null),
+    status: 'running', prompt: '', cmd: [], request: (g.request || null),
     log: '正在调用本机 tela 引擎真实生成（一次一镜），请稍候…', out: '', sidecar: '', dur: null, wallMs: null,
     updatedAt: new Date().toISOString()
   });
   if(window.renderGenInfo) window.renderGenInfo();
-  try {
-    const r = await fetch('/api/qwen-studio/tela-gen', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
-    });
-    let j = {};
-    try { j = await r.json(); } catch { throw new Error('后端返回非 JSON（HTTP ' + r.status + '，可能未重载插件）'); }
-    if(!r.ok || !j.ok) {
-      const err = new Error(j.error || ('HTTP ' + r.status));
-      if(j.logFile) err.logFile = j.logFile;
-      throw err;
-    }
+  const progEl = $('genProgress'), progTxt = $('genProgressText'), cancelBtn = $('genCancelBtn');
+  const pvTag = $('genPreviewTag');
+  let pv = null; // 独立采样预览播放器：仅生成中动态创建，结束后移除，不干扰 #stage video 选择器
+  let pollTimer = null, pvTimer = null, pvStep = '', pvUrl = '', pvDead = false, stopped = false;
+  const stopUi = () => {
+    stopped = true;
+    clearInterval(pollTimer); clearInterval(pvTimer);
+    if(progEl) progEl.hidden = true;
+    if(cancelBtn) cancelBtn.hidden = true;
+    if(pv){ try { pv.pause(); pv.removeAttribute('src'); } catch(e){} if(pv.parentNode) pv.parentNode.removeChild(pv); pv = null; }
+    if(pvTag) pvTag.hidden = true;
+    if(pvUrl){ try { URL.revokeObjectURL(pvUrl); } catch(e){} pvUrl = ''; }
+    pvStep = '';
+  };
+  const finish = async (j) => {
     const url = (window.TelaStore && window.TelaStore.mediaUrl)
-      ? window.TelaStore.mediaUrl(j.rel || ('视频/' + j.file)) : j.url;
-    // 原地更新当前片段（用户明确要求：不追加 versions、不在时间轴后面新增片段）
+      ? window.TelaStore.mediaUrl(j.rel || ('视频/' + j.file)) : (j.url || '');
+    // 原地更新当前片段（不追加 versions、不在时间轴后面新增片段）
     if(c){
       c.versions = [url]; c.cur = 0; c.gen = true;
       c.srcId = j.file; c.mediaKind = 'vid'; c.name = j.file.replace(/\.mp4$/i, '');
       if(j.dur){ c.dur = Math.round(j.dur * 24) / 24; c.srcDur = j.dur; }
-      if(window.packMain) window.packMain(); // 后续段顺延、不重叠
+      if(window.packMain) window.packMain();
       if(window.renderClips) renderClips();
       if(window.updateInfo) updateInfo();
       if(window.TelaStore && typeof window.TelaStore.markDirty === 'function') window.TelaStore.markDirty();
     }
-    // 刷新媒体架（新视频 + 同名 JSON 已落盘）
     try { if(window.mediaReloadAssets) await window.mediaReloadAssets(); } catch(e){ }
-    // 监视器预览新结果
     try {
       if(window.previewAsset) window.previewAsset({ kind: 'vid', url, name: c ? c.name : j.file });
       else {
         const st = $('stage');
-        st.querySelectorAll('img,video,audio').forEach(n => n.remove());
+        st.querySelectorAll('img,video,audio').forEach(n => { if(n.id !== 'genPreview') n.remove(); });
         const v = document.createElement('video'); v.src = url; v.muted = true; v.playsInline = true; v.controls = false;
         st.appendChild(v);
       }
@@ -88,14 +110,76 @@ $('btnRun').onclick = async () => {
     });
     $('runState').textContent = '完成 · 已更新当前片段';
     toast('生成完成：' + j.file + '（已更新当前片段与媒体架）');
-  } catch(e){
+  };
+  const fail = (e) => {
     const msg = String((e && e.message) || e) + (e && e.logFile ? ('\n运行日志：' + e.logFile) : '');
     Object.assign(GI, { status: 'error', log: msg, updatedAt: new Date().toISOString() });
     $('runState').textContent = '生成失败';
     toast('生成失败：' + String((e && e.message) || e));
+  };
+  try {
+    const started = await post(payload);
+    const jobId = started.jobId;
+    if(progEl){ progEl.hidden = false; progTxt.textContent = '加载模型…'; }
+    if(cancelBtn) cancelBtn.hidden = false;
+    if(cancelBtn) cancelBtn.onclick = async () => {
+      try { await post({ action: 'gen-cancel', jobId }); toast('已取消生成'); } catch(e){ toast('取消失败：' + e.message); }
+    };
+    await new Promise((resolve) => {
+      const tick = async () => {
+        if(stopped) return;
+        let st;
+        try { st = await post({ action: 'gen-status', jobId }); } catch(e){ return; }
+        if(stopped) return;
+        if(progTxt){
+          const est = st.estimatedText ? ('预计 ' + st.estimatedText) : '首次运行，暂无预估';
+          const tail = st.status === 'done' ? '完成'
+            : st.status === 'error' ? (st.canceled ? '已取消' : '失败')
+            : (st.slow ? '比预计的慢，还在跑' : (st.etaText ? '约剩 ' + st.etaText : '计算中…'));
+          progTxt.textContent = [st.stage + (st.pct != null ? ' ' + st.pct + '%' : ''),
+            '已用 ' + (st.elapsedText || '00:00') + ' · ' + est, tail].join('\n');
+        }
+        if(st.status === 'done' || st.status === 'error'){
+          stopUi();
+          if(st.status === 'done'){ try { await finish(st); } catch(e){ fail(e); } }
+          else fail(st);
+          resolve();
+        }
+      };
+      const pvTick = async () => {
+        if(stopped || pvDead) return;
+        try {
+          const r = await fetch('/api/qwen-studio/tela-gen', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'gen-preview', jobId, have: pvStep })
+          });
+          if(stopped) return;
+          if(r.status === 404){ pvDead = true; return; } // tela 无预览能力：优雅降级
+          if(r.status !== 200) return;
+          const step = r.headers.get('x-step') || '', steps = r.headers.get('x-steps') || '?';
+          const blob = await r.blob();
+          if(stopped) return;
+          pvStep = step;
+          if(pvUrl){ try { URL.revokeObjectURL(pvUrl); } catch(e){} }
+          pvUrl = URL.createObjectURL(blob);
+          if(!pv || !pv.isConnected){
+            pv = document.createElement('video');
+            pv.id = 'genPreview'; pv.muted = true; pv.loop = true; pv.playsInline = true; pv.preload = 'none';
+            const stEl = $('stage'); if(stEl) stEl.appendChild(pv);
+          }
+          pv.src = pvUrl; pv.play().catch(() => {});
+          if(pvTag){ pvTag.hidden = false; pvTag.textContent = '采样预览 · 第 ' + (step || '?') + '/' + steps + ' 步'; }
+        } catch(e){ }
+      };
+      pollTimer = setInterval(tick, 1200); tick();
+      pvTimer = setInterval(pvTick, 2500); pvTick();
+    });
+  } catch(e){
+    stopUi(); fail(e);
   } finally {
+    stopUi();
     S.running = false;
-    $('btnRun').disabled = false;
+    if(window.updateGenChip) window.updateGenChip(); else $('btnRun').disabled = false;
     const rb2 = $('runBadge'); if(rb2){ rb2.textContent = '空闲'; rb2.style.color = ''; }
     $('overlay').classList.remove('show');
     if(window.renderGenInfo) window.renderGenInfo();

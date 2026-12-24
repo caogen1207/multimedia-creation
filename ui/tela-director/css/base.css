@@ -144,6 +144,18 @@ select,input[type=text],input[type=number]{
   background:rgba(0,0,0,.5); padding:2px 8px; border-radius:6px; }
 .stage .steps{ position:absolute; right:12px; top:10px; color:var(--dim); font-size:12px;
   background:rgba(0,0,0,.5); padding:2px 8px; border-radius:6px; }
+/* 异步真生成：监视器采样预览与右上角小字进度/倒计时（absolute 不挤压布局、不遮画面主体） */
+#stage #genPreview{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:2; }
+#stage #genPreview[hidden],#stage #genPreviewTag[hidden],#stage #genProgress[hidden]{ display:none!important; }
+#stage #genPreviewTag{ position:absolute; left:12px; top:10px; z-index:4; font-size:10px; color:#7fb4dd;
+  background:rgba(0,0,0,.62); padding:2px 8px; border-radius:5px; pointer-events:none; }
+#stage #genProgress{ position:absolute; right:10px; top:10px; z-index:5; display:flex; flex-direction:column;
+  align-items:flex-end; gap:4px; font-size:10px; line-height:1.35; color:#b7c9d8;
+  background:rgba(0,0,0,.62); padding:5px 8px; border-radius:6px; max-width:230px; text-align:right; pointer-events:auto; }
+#stage #genProgressText{ white-space:pre-line; }
+#stage #genCancelBtn{ border:1px solid rgba(248,113,113,.55); background:rgba(120,30,30,.55); color:#ffc9c9;
+  border-radius:4px; font-size:10px; padding:2px 7px; cursor:pointer; }
+#stage #genCancelBtn:hover{ background:rgba(160,40,40,.75); }
 .overlay{ position:absolute; inset:0; background:rgba(0,0,0,.78); display:none;
   flex-direction:column; align-items:center; justify-content:center; gap:12px; }
 .overlay.show{display:flex;}
