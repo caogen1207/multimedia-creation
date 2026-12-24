@@ -283,7 +283,7 @@ window.packMain = packMain;
 
 /* ---------- 总布局 ---------- */
 function layout(){
-  packMain(); // T1④：每次重排前先收拢主轨（幂等）
+  if(!S._skipPackMain) packMain(); // T1④：每次重排前先收拢主轨（幂等）；组内联动拖动时临时跳过，保证主轨成员与音频精确同步
   ensureAudLaneDom(); // 多音频轨：按 S.auds 的 lane 补齐/移除额外的音频轨行与轨头
   // U1：首次见到真实视频/音频时记下素材原始可用长度（裁剪上限）；已裁过的不覆盖
   S.clips.concat(S.clips2).forEach(c => { if(c && c.srcDur == null && c.gen && isClipVideoMedia(c)) c.srcDur = c.dur; });
