@@ -602,3 +602,106 @@ function previewAsset(a){
     toast('音频素材：' + a.name);
   }
 }
+
+/* ================= 通用工具栏溢出收纳（需求①④） =================
+   ResizeObserver 监听菜单栏宽度；放不下时最右侧出现 ▾ 按钮（占位不悬浮、不遮挡），
+   点击下拉展示溢出的按钮（保留原事件）；宽度恢复后按钮回归、▾ 消失。
+   支持 shrinkSelector：溢出时先收缩指定元素（如搜索框），仍不够再收纳。 */
+window.OverflowBar = (function(){
+  const insts = [];
+  function setup(bar, opts){
+    if(!bar || bar._ovf) return null;
+    bar._ovf = true;
+    opts = opts || {};
+    const shrinkSel = opts.shrinkSelector || null;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'ovf-btn'; btn.innerHTML = '&#9662;'; btn.title = '更多';
+    btn.style.display = 'none';
+    bar.appendChild(btn);
+    const drop = document.createElement('div');
+    drop.className = 'ovf-drop'; drop.hidden = true;
+    document.body.appendChild(drop);
+    let pool = [], timer = null;
+    function items(){
+      return [...bar.children].filter(c => {
+        if(c === btn) return false;
+        if(c.classList && c.classList.contains('tl-prio')) return false;
+        if(c.style.display === 'none') return false;
+        const cs = getComputedStyle(c);
+        if(cs.display === 'none') return false;
+        if(parseFloat(cs.flexGrow) > 0) return false;
+        return true;
+      });
+    }
+    function restore(){
+      while(pool.length){ const el = pool.pop(); bar.insertBefore(el, btn); }
+      if(shrinkSel){ const s = bar.querySelector(shrinkSel); if(s) s.classList.remove('ovf-shrink'); }
+    }
+    function posDrop(){
+      const r = btn.getBoundingClientRect();
+      drop.style.left = Math.max(4, Math.min(r.right - 110, window.innerWidth - 230)) + 'px';
+      drop.style.top = (r.bottom + 4) + 'px';
+    }
+    function allFit(limit){
+      return items().every(it => it.getBoundingClientRect().right <= limit);
+    }
+    function adjust(){
+      restore();
+      const barR = bar.getBoundingClientRect();
+      if(barR.width < 30) return;
+      const padR = parseFloat(getComputedStyle(bar).paddingRight) || 0;
+      const limit = barR.right - padR - 1;
+      btn.style.display = 'none';
+      // Require at least 4px overflow to trigger (avoid subpixel false positives)
+      const its0 = items();
+      const maxRight = its0.length ? Math.max(...its0.map(it => it.getBoundingClientRect().right)) : 0;
+      if(maxRight <= limit + 4){ drop.hidden = true; return; }
+      if(shrinkSel){
+        const s = bar.querySelector(shrinkSel);
+        if(s && !s.classList.contains('ovf-shrink')){
+          s.classList.add('ovf-shrink');
+          const its1 = items();
+          const mr1 = its1.length ? Math.max(...its1.map(it => it.getBoundingClientRect().right)) : 0;
+          if(mr1 <= limit + 4){ drop.hidden = true; return; }
+        }
+      }
+      btn.style.display = '';
+      const btnW = btn.getBoundingClientRect().width || 24;
+      const effLimit = limit - btnW - 4;
+      let guard = 60;
+      while(guard-- > 0){
+        const its = items();
+        if(!its.length) break;
+        const last = its[its.length - 1];
+        if(last.getBoundingClientRect().right <= effLimit) break;
+        pool.push(last); drop.appendChild(last);
+      }
+      if(!pool.length){ btn.style.display = 'none'; }
+      else if(!drop.hidden) posDrop();
+    }
+    function schedule(){ if(timer) clearTimeout(timer); timer = setTimeout(adjust, 80); }
+    btn.onclick = ev => { ev.stopPropagation(); if(drop.hidden){ posDrop(); drop.hidden = false; } else drop.hidden = true; };
+    drop.addEventListener('click', () => { setTimeout(() => { drop.hidden = true; }, 60); });
+    document.addEventListener('click', ev => { if(!drop.hidden && !drop.contains(ev.target) && ev.target !== btn) drop.hidden = true; });
+    const ro = new ResizeObserver(schedule);
+    ro.observe(bar);
+    window.addEventListener('resize', schedule);
+    setTimeout(adjust, 600);
+    setTimeout(adjust, 2000);
+    setTimeout(adjust, 4000);
+    const inst = { bar, btn, drop, adjust, ro };
+    insts.push(inst);
+    return inst;
+  }
+  return { setup, insts };
+})();
+document.addEventListener('DOMContentLoaded', function(){
+  const OB = window.OverflowBar;
+  if(!OB) return;
+  OB.setup(document.getElementById('mTabs'));
+  OB.setup(document.querySelector('.m-search'), { shrinkSelector: '.sbox' });
+  OB.setup(document.querySelector('.tl-a'));
+  OB.setup(document.querySelector('.cbar'));
+  OB.setup(document.querySelector('.tdm-menus'));
+  OB.setup(document.getElementById('scriptTabs'));
+});
