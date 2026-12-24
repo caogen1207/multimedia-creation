@@ -739,6 +739,16 @@ function hideStageMedia(keep){
    由 rAF 节流，拖动蓝线时每个动画帧最多重绘一次；无素材→空态提示。 */
 function renderPreviewAt(t){
   const st = $('stage'), ph = $('stagePh'), meta = $('stageMeta'), steps = $('stageSteps'); if(!st) return;
+  /* 多轨引擎活跃且有内容（或正在播放）时委托给多轨渲染（需求③：所有视频轨叠层 + 音频轨同步）；
+     空且未播放（清空轨道/拖到空区暂停）时拆除多轨，回退单片段/空态占位逻辑 */
+  if(window._mt && window._mt.active){
+    const _mtHas = window._mt.videos.length > 0 || window._mt.audios.length > 0;
+    if(S.playing || _mtHas){
+      if(S.playing) _mtUpdate(t);
+      return;
+    }
+    _mtTeardown();
+  }
   t = Math.max(0, Math.min(Number(S.total) || 0, t));
   const c = findFrameClipAt(t);
   if(!c){
@@ -802,13 +812,19 @@ function setPlayT(t){
   S.playT = Math.max(0, Math.min(S.total, t));
   positionPlayhead();
   updateInfo();
-  schedulePreview(); // T3：无论拖动/步进/播放/点击标尺，画面随当前时刻立即更新
+  /* 多轨活跃且非播放中（seek/拖动）：重建多轨到新位置；否则走原有单片段预览 */
+  if(window._mt && window._mt.active && !S.playing){
+    _mtSetup(S.playT, false);
+  } else {
+    schedulePreview(); // T3：无论拖动/步进/播放/点击标尺，画面随当前时刻立即更新
+  }
   if(typeof updateGenChip === 'function') updateGenChip(); // W1：播放头移动 → 回退显示播放头所在片段的参数摘要
 }
 function pausePlayback(){
   if(!S.playing) return;
   S.playing = false; cancelAnimationFrame(_raf); _raf = null;
   $('btnPlay').innerHTML = '&#9654;';
+  if(window._mt && window._mt.active) _mtPause();
   schedulePreview();
 }
 function togglePlay(){
@@ -816,12 +832,18 @@ function togglePlay(){
   S.playing = !S.playing;
   $('btnPlay').innerHTML = S.playing ? '&#10074;&#10074;' : '&#9654;';
   if(S.playing){
-    if(_pvEl && _pvEl.tagName === 'VIDEO' && _pvEl.isConnected){ if(_pvEl.paused){ const pr = _pvEl.play(); if(pr && pr.catch) pr.catch(() => { }); } }
+    /* 多轨：首次启动建立叠层+音频；暂停后恢复则同步位置继续 */
+    if(window._mt && window._mt.active){
+      _mtResume(S.playT);
+    } else {
+      _mtSetup(S.playT, true);
+    }
     _lastT = performance.now();
     _raf = requestAnimationFrame(tick);
   } else {
     cancelAnimationFrame(_raf); _raf = null;
-    if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } }
+    if(window._mt && window._mt.active) _mtPause();
+    else if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } }
     schedulePreview();
   }
 }
@@ -830,11 +852,165 @@ function tick(now){
   const dt = (now - _lastT) / 1000;
   _lastT = now;
   let t = S.playT + dt;
-  if(t >= S.total){ t = S.total; S.playing = false; $('btnPlay').innerHTML = '&#9654;'; if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } } }
-  setPlayT(t);
+  if(t >= S.total){
+    t = S.total; S.playing = false; $('btnPlay').innerHTML = '&#9654;';
+    if(window._mt && window._mt.active) _mtPause();
+    else if(_pvEl && _pvEl.tagName === 'VIDEO'){ try { _pvEl.pause(); } catch { } }
+  }
+  /* 播放中直接推进，不走 setPlayT（避免每帧重建多轨） */
+  S.playT = t;
+  positionPlayhead();
+  updateInfo();
+  if(window._mt && window._mt.active) _mtUpdate(t);
+  else schedulePreview();
+  if(typeof updateGenChip === 'function') updateGenChip();
   if(S.playing) _raf = requestAnimationFrame(tick);
 }
 $('btnPlay').onclick = togglePlay;
+$('btnPlay').onclick = togglePlay;
+
+/* ================= 多轨同时播放引擎（需求③） =================
+   点播放 → 从播放头当前位置起，所有视频轨画面叠层合成 + 音频轨同步出声。
+   视频元素 muted（声音来自音频轨 S.auds）；叠层 z-index：主轨在底、轨道2在上。
+   暂停/继续/拖动播放头均多轨同步。到总时长自动停。 */
+window._mt = { videos: [], audios: [], active: false };
+
+function _mtStage(){ return $('stage'); }
+
+function _mtFindActive(t){
+  const videos = [], audios = [];
+  if(S.clips && S.clips.length && !tkHidden('v1'))
+    for(const c of S.clips)
+      if(!c.disabled && c.gen && t >= c.start - 1e-6 && t < c.start + c.dur - 1e-6)
+        videos.push({ clip: c, z: 1 });
+  if(S.clips2 && S.clips2.length && !tkHidden('v2'))
+    for(const c of S.clips2)
+      if(!c.disabled && c.gen && t >= c.start - 1e-6 && t < c.start + c.dur - 1e-6)
+        videos.push({ clip: c, z: 2 });
+  if(S.auds && S.auds.length && !tkHidden('aud') && !tkMuted('aud'))
+    for(const a of S.auds)
+      if(t >= a.start - 1e-6 && t < a.start + a.dur - 1e-6)
+        audios.push(a);
+  return { videos, audios };
+}
+
+function _mtTeardown(){
+  const M = window._mt;
+  for(const v of M.videos){ try{ v.el.pause(); }catch{} v.el.remove(); }
+  for(const a of M.audios){ try{ a.el.pause(); }catch{} a.el.remove(); }
+  M.videos = []; M.audios = []; M.active = false;
+}
+
+function _mtMakeVideo(v, t, playing){
+  const st = _mtStage(); if(!st) return null;
+  const src = v.clip.versions && v.clip.versions[v.clip.cur];
+  if(!src) return null;
+  const isVid = isClipVideoMedia(v.clip);
+  let el;
+  if(isVid){
+    el = document.createElement('video');
+    el.muted = true; el.playsInline = true; el.preload = 'auto';
+    el.src = src;
+    const local = Math.max(0, Math.min(v.clip.dur, t - v.clip.start));
+    const srcT = clipSourceTime(v.clip, local);
+    applyClipAudioFx(el, v.clip, local); // 返修①：音频页音量/淡入淡出/立体声平衡真实作用到多轨预览视频（不再一律静音）；播放中 audible→解除静音、音量按包络
+    el.addEventListener('loadedmetadata', () => {
+      try{ el.currentTime = srcT; }catch{}
+      if(playing){ const p = el.play(); if(p&&p.catch) p.catch(()=>{}); }
+    }, { once: true });
+  } else {
+    el = document.createElement('img');
+    el.src = src;
+  }
+  el.className = 'mt-video';
+  el.style.zIndex = String(10 + v.z);
+  st.appendChild(el);
+  return { el, clip: v.clip, z: v.z };
+}
+
+function _mtMakeAudio(a, t, playing){
+  const src = a.url; if(!src) return null;
+  const el = document.createElement('audio');
+  el.style.display = 'none'; el.src = src;
+  el.volume = a.vol != null ? Math.max(0, Math.min(1, Number(a.vol))) : 1;
+  const local = Math.max(0, Math.min(a.dur, t - a.start));
+  const srcT = (Number(a.inPoint) || 0) + local;
+  el.addEventListener('loadedmetadata', () => {
+    try{ el.currentTime = srcT; }catch{}
+    if(playing){ const p = el.play(); if(p&&p.catch) p.catch(()=>{}); }
+  }, { once: true });
+  document.body.appendChild(el);
+  return { el, aud: a };
+}
+
+function _mtSetup(t, playing){
+  _mtTeardown();
+  // 切到多轨：清掉单片段预览残留的 _pvEl（它 muted 且占据 #stage 首个 video，会干扰音频参数生效与画面合成）
+  if(_pvEl){ try{ _pvEl.pause(); }catch{} _pvEl.remove(); _pvEl = null; _pvKind = ''; _pvSrc = ''; _pvTailing = false; }
+  const M = window._mt;
+  const st = _mtStage();
+  const ph = $('stagePh'); if(ph) ph.style.display = 'none';
+  const meta = $('stageMeta');
+  const { videos, audios } = _mtFindActive(t);
+  for(const v of videos){ const item = _mtMakeVideo(v, t, playing); if(item) M.videos.push(item); }
+  for(const a of audios){ const item = _mtMakeAudio(a, t, playing); if(item) M.audios.push(item); }
+  M.active = true;
+  if(meta){
+    meta.style.display = 'block';
+    meta.textContent = '▶ 多轨播放 · ' + M.videos.length + ' 视频 + ' + M.audios.length + ' 音频';
+  }
+}
+
+function _mtPause(){
+  const M = window._mt;
+  for(const v of M.videos){ try{ v.el.pause(); }catch{} }
+  for(const a of M.audios){ try{ a.el.pause(); }catch{} }
+}
+
+function _mtResume(t){
+  const M = window._mt;
+  /* 恢复前同步位置（防漂移） */
+  for(const v of M.videos){
+    if(v.el.tagName !== 'VIDEO') continue;
+    const local = Math.max(0, Math.min(v.clip.dur, t - v.clip.start));
+    const srcT = clipSourceTime(v.clip, local);
+    try{ if(Math.abs(v.el.currentTime - srcT) > 0.35) v.el.currentTime = srcT; }catch{}
+  }
+  for(const a of M.audios){
+    const local = Math.max(0, Math.min(a.aud.dur, t - a.aud.start));
+    const srcT = (Number(a.aud.inPoint) || 0) + local;
+    try{ if(Math.abs(a.el.currentTime - srcT) > 0.35) a.el.currentTime = srcT; }catch{}
+  }
+  for(const v of M.videos){ const p = v.el.play(); if(p&&p.catch) p.catch(()=>{}); }
+  for(const a of M.audios){ const p = a.el.play(); if(p&&p.catch) p.catch(()=>{}); }
+}
+
+function _mtUpdate(t){
+  const M = window._mt;
+  const { videos, audios } = _mtFindActive(t);
+  const activeVids = new Set(videos.map(v => v.clip.id));
+  const activeAuds = new Set(audios.map(a => a.id));
+  /* 移除已结束的 */
+  M.videos = M.videos.filter(v => {
+    if(!activeVids.has(v.clip.id)){ try{ v.el.pause(); }catch{} v.el.remove(); return false; }
+    return true;
+  });
+  M.audios = M.audios.filter(a => {
+    if(!activeAuds.has(a.aud.id)){ try{ a.el.pause(); }catch{} a.el.remove(); return false; }
+    return true;
+  });
+  /* 添加新入的 */
+  const existV = new Set(M.videos.map(v => v.clip.id));
+  for(const v of videos){
+    if(!existV.has(v.clip.id)){ const item = _mtMakeVideo(v, t, true); if(item) M.videos.push(item); }
+  }
+  const existA = new Set(M.audios.map(a => a.aud.id));
+  for(const a of audios){
+    if(!existA.has(a.id)){ const item = _mtMakeAudio(a, t, true); if(item) M.audios.push(item); }
+  }
+}
+
+window._mtEngine = { setup: _mtSetup, teardown: _mtTeardown, pause: _mtPause, resume: _mtResume, update: _mtUpdate };
 
 /* T3：← / → 逐帧（1/FPS 秒，FPS=24）；暂停中也立即更新蓝线/读数/预览帧 */
 function stepFrame(dir){
@@ -2283,6 +2459,7 @@ function createNewTimeline(){
   S.clips.length = 0; S.clips2.length = 0; S.auds.length = 0; S.subs.length = 0; S.marks = []; S.playT = 0;
   try { localStorage.setItem(tlNameKey(), nm); } catch { }
   tlSetOrd(n); // G2：即时把标题刷成「播放器-时间线0n」
+  const _bn = $('btnNewTl'); if(_bn){ const _sp = _bn.querySelector('.tl-name-txt'); if(_sp) _sp.textContent = nm; }
   const chip = $('tlNameChip'); if(chip) chip.textContent = nm;
   _tlUndo = []; _tlRedo = []; updateHistoryUI();
   layout();
@@ -2304,6 +2481,7 @@ function switchTimeline(idx){
   S.zoom = t.zoom || 18; S.playT = t.playT || 0;
   try { localStorage.setItem(tlNameKey(), t.name); } catch { }
   tlSetOrd(tOrd); // G2：切回第一条 → 标题即时回「播放器-时间线01」
+  const _bn = $('btnNewTl'); if(_bn){ const _sp = _bn.querySelector('.tl-name-txt'); if(_sp) _sp.textContent = t.name; }
   const chip = $('tlNameChip'); if(chip) chip.textContent = t.name;
   _tlUndo = []; _tlRedo = []; updateHistoryUI();
   layout();
@@ -2327,8 +2505,10 @@ function buildTlToolbar(){
   const bar = document.querySelector('.tl-a'); if(!bar || bar._u4built) return;
   bar._u4built = true;
   // --- 新增按钮（全部真实动作） ---
-  const btnNew = mkTlBtn('btnNewTl', '新建：新建一条空时间线（当前内容存进时间线列表 · 点名字胶囊切换）', '+');
-  btnNew.onclick = createNewTimeline;
+  const btnNew = mkTlBtn('btnNewTl', '时间线列表：点击切换 / 新建多条时间线', '');
+  btnNew.onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openTimelinePop(btnNew); };
+  btnNew.classList.add('tl-name-btn');
+  (function _updBtnNew(nm){ btnNew.innerHTML = ''; const sp = document.createElement('span'); sp.className = 'tl-name-txt'; sp.textContent = nm; const cr = document.createElement('span'); cr.className = 'tb-caret'; cr.innerHTML = '&#9662;'; btnNew.appendChild(sp); btnNew.appendChild(cr); })(localStorage.getItem(tlNameKey()) || '时间轴 1');
   const btnMode = mkTlBtn('btnTlMode', '切换鼠标：选择 A / 分割 B / 向左全选 [ / 向右全选 ]', '<span id="modeIcon">➡</span>▾');
   btnMode.onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openModePop(btnMode); };
   const btnUndo = mkTlBtn('btnUndo', '撤销（Ctrl+Z）', '↶', 'tl-undo');
@@ -2372,23 +2552,16 @@ function buildTlToolbar(){
   const g2 = document.createElement('span'); g2.className = 'tb-group';
   [$('btnPlay'), prev, next, dup, add, $('btnDriveAud'), $('btnSlotAdd')].forEach(b => b && g2.appendChild(b));
   const spacer = document.createElement('span'); spacer.style.flex = '1';
-  const chip = $('tlNameChip'); // 先抓引用：下一步 appendChild 会把它移出文档树，getElementById 就找不到了
-  /* G2 返修：时间线名字胶囊是多时间线的唯一入口，不得被窄窗折叠——实测 1400×900 下 tl-prio 整组 display:none，
-     胶囊 rect 全 0（点不到、也看不见），用户根本无法新建/切换时间线（标题序号自然也就不会变）。
-     现把名字胶囊单独放进 tl-keep 组（fitRows 核心常驻，永不收），其余信息胶囊仍按 tl-prio 优先让位。 */
-  const keep = document.createElement('span'); keep.className = 'tb-group tl-keep';
-  const prio = document.createElement('span'); prio.className = 'tb-group tl-prio'; // tl-prio：窄窗时信息胶囊组整体先让位进 ≫（与既有 fitRows 优先级一致）
-  if(chip) keep.appendChild(chip);
+  const chip = $('tlNameChip');
+  const prio = document.createElement('span'); prio.className = 'tb-group tl-prio'; prio.style.display = 'none';
   [$('projChip'), $('segIdx') && $('segIdx').closest('.tl-info'), $('frameNo') && $('frameNo').closest('.tl-info'), $('totFrames') && $('totFrames').closest('.tl-info'), $('runState')].forEach(el => el && prio.appendChild(el));
   const g3 = document.createElement('span'); g3.className = 'tb-group tl-opt'; g3.id = 'tlToggles';
   [$('tgMagnet'), $('tgSnap'), $('tgLink'), $('tgLinkCaret')].forEach(b => b && g3.appendChild(b));
   const g4 = document.createElement('span'); g4.className = 'tb-group tl-opt';
   const zoomPctEl = $('zoomPct') && $('zoomPct').closest('.tl-info'); // U4 清 bar 前抓住缩放百分比读数（P4），避免被连坐删掉
   [$('btnClipDisplay'), $('btnClipDisplayCaret'), $('btnTrackSettings'), $('tlZoomCtl'), zoomPctEl].forEach(b => b && g4.appendChild(b));
-  // 名字胶囊点击 → 时间线列表（V0 多时间线）
-  if(chip && !chip._u4wired){ chip._u4wired = true; chip.style.cursor = 'pointer'; chip.title = '时间线列表：点击切换 / 新建多条时间线'; chip.addEventListener('click', ev => { ev.stopPropagation(); openTimelinePop(chip); }); }
-  [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf'))) return; c.remove(); });
-  [g1, g2, spacer, keep, prio, gv, ga, gt, g3, g4, runBtn].forEach(el => el && bar.appendChild(el));
+  [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf'))) return; if(c.id === 'tlNameChip'){ c.style.display = 'none'; return; } c.remove(); });
+  [g1, g2, spacer, prio, gv, ga, gt, g3, g4, runBtn].forEach(el => el && bar.appendChild(el));
   // 选中换组（T2）重新接线后置灰刷新
   if(window.ClipKit && window.ClipKit.fitRows) setTimeout(() => window.ClipKit.fitRows(), 0);
   if(typeof updateToolStates === 'function') updateToolStates();
