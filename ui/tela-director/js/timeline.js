@@ -823,6 +823,8 @@ function hideStageMedia(keep){
    由 rAF 节流，拖动蓝线时每个动画帧最多重绘一次；无素材→空态提示。 */
 function renderPreviewAt(t){
   const st = $('stage'), ph = $('stagePh'), meta = $('stageMeta'), steps = $('stageSteps'); if(!st) return;
+  // 需求①：素材预览态下不让时间轴后台预览覆盖 #stage；清态由明确时间轴操作（点时间轴/拖播放头/播放）触发
+  if(window._assetPreview && window._assetPreview.active) return;
   /* 多轨引擎活跃且有内容（或正在播放）时委托给多轨渲染（需求③：所有视频轨叠层 + 音频轨同步）；
      空且未播放（清空轨道/拖到空区暂停）时拆除多轨，回退单片段/空态占位逻辑 */
   if(window._mt && window._mt.active){
@@ -893,6 +895,7 @@ function schedulePreview(){ if(_pvRaf) return; _pvRaf = requestAnimationFrame(()
 window.renderPreviewAt = renderPreviewAt;
 
 function setPlayT(t){
+  if(window._assetPreview && window._assetPreview.active && window.clearAssetPreview) window.clearAssetPreview(); // 需求①：播放头拖动/定位 → 切回时间轴
   S.playT = Math.max(0, Math.min(S.total, t));
   positionPlayhead();
   updateInfo();
@@ -912,6 +915,27 @@ function pausePlayback(){
   schedulePreview();
 }
 function togglePlay(){
+  const P = window._assetPreview; // 需求①：素材预览态下中间播放键/空格键控制该预览视频的暂停与恢复
+  if(P && P.active && P.el){
+    const b = $('btnPlay');
+    if(P.playing){
+      try{ P.el.pause(); }catch{}
+      P.playing = false;
+      if(b){ b.innerHTML = '&#9654;'; b.title = '继续素材预览'; }
+    } else {
+      P.playing = true;
+      if(b){ b.innerHTML = '&#10074;&#10074;'; b.title = '暂停素材预览'; }
+      const pr = P.el.play();
+      if(pr && pr.catch) pr.catch(() => {
+        P.playing = false;
+        if(b) b.innerHTML = '&#9654;';
+        toast('播放被浏览器阻止，请再点一次');
+      });
+    }
+    return;
+  }
+  // 从图片/音频素材预览态直接点播放时，也要收起左上角「素材预览」标题并回到时间轴播放
+  if(window.clearAssetPreview) window.clearAssetPreview();
   if(!S.total){ toast('时间轴还是空的，没有可播放的素材'); return; }
   S.playing = !S.playing;
   $('btnPlay').innerHTML = S.playing ? '&#10074;&#10074;' : '&#9654;';

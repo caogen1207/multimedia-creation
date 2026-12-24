@@ -290,7 +290,8 @@
    ② 居中层本身不吞事件，只有按钮本身可点；时间码文本同理不吞。 */
 #panelRun{ position:relative; }
 /* 需求③：播放区所有文字提示彻底隐藏（timeline.js/media.js 仍可能写 display/textContent，CSS 兜底且不报错） */
-.pl-title, .stage .meta, .stage .steps, .stage .ph{ display:none!important; }
+/* 需求③：#plTitle 恢复可见（由另一组写「素材预览 + 文件名」）；播放区其余文案继续隐藏 */
+.stage .meta, .stage .steps, .stage .ph{ display:none!important; }
 /* 需求④：顶部按钮固定贴在播放器四周，不随窗口缩放收纳/换行/改变相对位置 */
 .cbar{ flex:none; flex-wrap:nowrap; overflow:visible; }
 .cbar > *{ flex:none; }
@@ -323,22 +324,21 @@
 .pl-sc-box span{ font-size:9.5px; color:var(--dim2); letter-spacing:1px; }
 .pl-sc-box canvas{ border:1px solid var(--line); border-radius:6px; background:#0c0c11; }
 .pl-sc-note{ font-size:9.5px; color:#e8b04b; line-height:1.5; }
-/* 参数面板两级结构：顶 5 大分类 + 左竖子菜单 + 内容区（沿用 OverflowBar in-flow ▾ 预算收纳，窄窗零裁切） */
+/* 参数面板两级结构：顶 5 大分类（只包裹选中项）+ 横向浅色包裹二级菜单 + 内容区 */
+.pface{ display:flex; flex-direction:column; height:100%; min-height:0; }
 .pf-tabs{ display:flex; align-items:center; flex-wrap:nowrap; gap:3px; padding:3px 8px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
 .pf-tabs .ovf-btn{ flex:none; align-self:center; }
 .pf-tab{ flex:none; border:1px solid transparent; background:transparent; color:var(--dim); font-size:10px; line-height:1.2;
   padding:1px 6px 2px; min-height:31px; display:inline-flex; align-items:center; gap:3px; border-radius:6px; cursor:pointer; white-space:nowrap; }
 .pf-tab .gi{ font-size:13px; line-height:1.1; }
 .pf-tab:hover{ color:var(--txt); background:#16161c; }
-.pf-tab.on{ color:var(--cyan); background:rgba(34,211,238,.10); border-color:rgba(34,211,238,.28); box-shadow:inset 0 -2px 0 var(--cyan); }
+.pf-tab.on{ color:var(--cyan); background:rgba(56,189,248,.14); border-color:rgba(56,189,248,.38); box-shadow:none; }
+.pf-side{ width:auto; flex:none; flex-direction:row; align-items:center; gap:4px; padding:2px 6px; margin:3px 6px 0;
+  border:1px solid rgba(56,189,248,.22); border-radius:6px; background:rgba(56,189,248,.07); overflow:hidden; }
+.pf-side button{ flex-direction:row; justify-content:center; width:auto; height:22px; padding:1px 9px; font-size:10px; border-radius:5px; }
+.pf-side button .si{ display:none; }
+.pf-side button.on{ color:var(--cyan); background:rgba(56,189,248,.18); border:1px solid rgba(56,189,248,.36); box-shadow:none; }
 .pf-tabbody{ display:flex; min-height:0; flex:1; overflow:hidden; }
-.pf-side{ width:38px; flex:none; display:flex; flex-direction:column; gap:2px; padding:5px 1px; border-right:1px solid var(--line); background:#101014; overflow:hidden; }
-.pf-side[hidden]{display:none}
-.pf-side button{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%; flex:none;
-  border:none; background:transparent; color:var(--dim); border-radius:6px; padding:4px 1px; cursor:pointer; white-space:nowrap; font-size:9.5px; line-height:1.2; }
-.pf-side button .si{ font-size:12px; line-height:1; }
-.pf-side button:hover{ color:var(--txt); background:#1a1a22; }
-.pf-side button.on{ color:var(--cyan); background:rgba(34,211,238,.12); box-shadow:inset 2px 0 0 var(--cyan); }
 .pf-main{ flex:1; min-width:0; min-height:0; overflow:auto; padding:4px 6px 8px; }
 .pf-main .lobe-row{flex-wrap:nowrap; gap:2px;} /* 左竖菜单占 48px 后内容区收窄：Lora 五件套仍保持单行(rowH≤44·路径框≥100px) */
 .pf-main .pf-row{padding-left:0; padding-right:0}
@@ -347,6 +347,21 @@
 .pf-main .pf-group,.pf-main .pf-row,.pf-main .pf-hd,.pf-main .pf-note,.pf-main .toneDots,.pf-main .ai-dir-wrap{margin-left:0; margin-right:0;}
 .pf-main textarea.script-box{ flex:none; width:100%; height:100%; min-height:160px; margin:0; background:#101014; border:1px solid var(--line);
   border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none; font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; }
+/* 需求④：AI生成→提示词整页大文本框 + 右下角小图标菜单 + 下方快捷标签子窗 */
+.pf-main.pf-prompt-main{ display:flex; flex-direction:column; padding:0; overflow:hidden; }
+.pf-prompt-wrap{ flex:1; min-height:0; display:flex; padding:4px 6px 0; }
+.pf-main.pf-prompt-main textarea.script-box{ flex:1; height:100%; min-height:0; }
+.pf-quick-bar{ display:flex; justify-content:flex-end; align-items:center; gap:4px; padding:3px 8px; flex:none; }
+.pf-quick-btn{ min-width:24px; height:22px; padding:0 6px; border-radius:5px; border:1px solid var(--line); background:#1c1c22;
+  color:#aab3c5; font-size:13px; cursor:pointer; }
+.pf-quick-btn:hover,.pf-quick-btn.on{ color:var(--cyan); border-color:rgba(56,189,248,.45); background:rgba(56,189,248,.12); }
+.pf-tags-dock{ position:relative; flex:none; height:180px; min-height:80px; margin:0 6px 4px;
+  border:1px solid rgba(56,189,248,.22); border-radius:6px; background:#101014; display:flex; flex-direction:column;
+  overflow:hidden; resize:vertical; }
+.pf-tags-dock[hidden]{ display:none; }
+.pf-tags-handle{ height:7px; flex:none; cursor:ns-resize; background:rgba(56,189,248,.14); }
+.pf-tags-handle:hover{ background:rgba(56,189,248,.35); }
+.pf-tags-dock #panelTags{ flex:1; min-height:0; border:none; border-radius:0; overflow:hidden; display:flex; flex-direction:column; }
 .pf-empty{ height:100%; min-height:80px; }
 .lobe-row{ gap:4px; border-top:1px dashed #23232a; flex-wrap:wrap; } /* G4：一行五件套（路径框·…浏览·强度·启用·✕删除）横向排，窄面板整行换行不挤散 */
 .lobe-row input[type=checkbox]{ flex:none; }

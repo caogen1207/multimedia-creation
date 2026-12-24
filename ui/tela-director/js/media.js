@@ -286,9 +286,23 @@ function renderAll(){
       renderAll();
     };
     d.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); openCardMenu(a, e.clientX, e.clientY); };
-    // 批次D3：悬停 260ms 弹「完整预览」浮层（~220×160，fixed 定位不扰动网格）；视频默认首帧静图、驻留 800ms 自动播放
-    d.onmouseenter = () => { if(hoverTimer) clearTimeout(hoverTimer); hoverTimer = setTimeout(() => openCardHover(a, d), 260); };
-    d.onmouseleave = () => { closeCardHover(); };
+    // 悬停：不弹悬浮窗；在本卡片预览框内完整显示（CSS :hover object-fit:contain）。视频悬停静音试播，离开暂停复位
+    d.onmouseenter = () => {
+      if(hoverTimer){ clearTimeout(hoverTimer); hoverTimer = null; }
+      if(a.kind === 'vid'){
+        const v = d.querySelector('.thumb video'); if(!v) return;
+        if(v.dataset.src && !v.src){ v.preload = 'auto'; v.src = v.dataset.src; v.removeAttribute('data-src'); }
+        v.muted = true; v.loop = true; v.playsInline = true;
+        try{ const pr = v.play(); if(pr && pr.catch) pr.catch(() => {}); }catch(e){ }
+      }
+    };
+    d.onmouseleave = () => {
+      if(a.kind === 'vid'){
+        const v = d.querySelector('.thumb video');
+        if(v){ try{ v.pause(); v.currentTime = 0; }catch(e){ } }
+      }
+      closeCardHover();
+    };
     g.appendChild(d);
   });
   fitCardNames(g); watchGridFit(g); observeLazyMedia(g); // 本轮渲染完 → 按每张卡真实可用宽精修名称行（筛选/搜索/收藏/导入后都走到这里）
@@ -388,24 +402,8 @@ function closeCardHover(){
   if(hoverEl){ const v = hoverEl.querySelector('video'); if(v){ try { v.pause(); } catch(e){ } } hoverEl.style.display = 'none'; hoverEl.innerHTML = ''; }
 }
 function openCardHover(a, card){
-  if(!hoverEl){ hoverEl = document.createElement('div'); hoverEl.id = 'cardHover'; document.body.appendChild(hoverEl); }
-  const r = card.getBoundingClientRect();
-  let x = r.right + 10;
-  if(x + 224 > window.innerWidth - 4) x = r.left - 230;
-  if(x < 4) x = Math.max(4, Math.min(r.left, window.innerWidth - 224));
-  let y = r.top;
-  if(y + 164 > window.innerHeight - 4) y = window.innerHeight - 168;
-  if(y < 4) y = 4;
-  hoverEl.innerHTML = '';
-  if(a.kind === 'aud'){
-    hoverEl.innerHTML = '<div class="hv-aud"><b>' + esc(a.name) + '</b><span>' + fmtDur(a.dur || 0) + ' · ' + (a.subtype === 'music' ? '音乐' : a.subtype === 'voice' ? '语音' : '音频') + (isFav(a) ? ' · ★' : '') + '</span></div>';
-  } else if(a.kind === 'vid'){
-    const v = document.createElement('video'); v.src = a.url; v.muted = true; v.preload = 'metadata'; v.playsInline = true; hoverEl.appendChild(v);
-    hoverPlayTimer = setTimeout(() => { const vv = hoverEl && hoverEl.querySelector('video'); if(vv){ try { vv.play().catch(() => { }); } catch(e){ } } }, 800);
-  } else {
-    const im = document.createElement('img'); im.src = a.url; im.decoding = 'async'; hoverEl.appendChild(im);
-  }
-  hoverEl.style.left = x + 'px'; hoverEl.style.top = y + 'px'; hoverEl.style.display = 'block';
+  // 悬浮窗已退役：不再创建/定位 #cardHover；预览改在当前卡片 .thumb 预览框内完整显示（CSS :hover object-fit:contain）
+  if(hoverEl){ hoverEl.style.display = 'none'; hoverEl.innerHTML = ''; }
 }
 
 /* —— 批次C：素材卡右键菜单（收藏/取消收藏 · 预览 · 移除）—— 样式复用 .m-import-menu —— */
@@ -601,24 +599,57 @@ setTimeout(() => { restoreImported().catch(() => { }); }, 600); // 晚于 init/�
 
 function previewAsset(a){
   const st = $('stage');
+  if(window.clearAssetPreview) window.clearAssetPreview();
   st.querySelectorAll('img,video,audio').forEach(n => n.remove());
-  $('stagePh').style.display = 'none';
-  $('stageMeta').style.display = 'block';
+  const ph = $('stagePh'), meta = $('stageMeta');
+  if(ph) ph.style.display = 'none';
+  if(meta){ meta.style.display = 'block'; meta.textContent = '素材预览 ' + (a.name || ''); }
   if(a.kind === 'vid'){
     const v = document.createElement('video');
-    v.src = a.url; v.muted = true; v.controls = true;
+    // 需求①：去掉视频自带控件（播放/时间/静音/全屏/更多），统一由播放器底栏控制；自动有声播放
+    v.src = a.url; v.muted = false; v.controls = false; v.playsInline = true; v.preload = 'auto';
     st.appendChild(v);
+    const P = { active: true, el: v, a, playing: true };
+    window._assetPreview = P;
+    const b = $('btnPlay');
+    if(b){ b.innerHTML = '&#10074;&#10074;'; b.title = '暂停素材预览'; }
+    const pr = v.play();
+    if(pr && pr.catch) pr.catch(() => {
+      v.muted = true;
+      const p2 = v.play();
+      if(p2 && p2.catch) p2.catch(() => {
+        P.playing = false;
+        if(b) b.innerHTML = '&#9654;';
+        toast('浏览器阻止了自动播放，请点中间播放键');
+      });
+      toast('自动播放被浏览器限制：已静音播放（点中间播放键可重试有声）');
+    });
+    v.addEventListener('ended', () => { if(window._assetPreview === P && window.clearAssetPreview) window.clearAssetPreview(); });
   } else if(a.kind === 'img'){
     const im = document.createElement('img');
     im.src = a.url;
     st.appendChild(im);
+    if(window.clearAssetPreview) window.clearAssetPreview(); // 图片/音频不是视频预览态，恢复时间轴 ▶
   } else {
     const au = document.createElement('audio');
-    au.src = a.url; au.controls = true; au.preload = 'metadata'; au.style.maxWidth = '86%';
+    au.src = a.url; au.controls = false; au.preload = 'metadata'; au.style.maxWidth = '86%';
     st.appendChild(au);
+    if(window.clearAssetPreview) window.clearAssetPreview();
     toast('音频素材：' + a.name);
   }
 }
+window.previewAsset = previewAsset;
+/* 需求①：清掉素材预览态并恢复中间播放键为时间轴 ▶；点时间轴素材/拖播放头/时间轴操作时调用 */
+window.clearAssetPreview = function(){
+  const P = window._assetPreview;
+  if(P && P.el){ try{ P.el.pause(); }catch{} }
+  window._assetPreview = null;
+  const b = $('btnPlay');
+  if(b){ b.innerHTML = '&#9654;'; b.title = '播放 / 暂停（空格）：从当前帧开始'; }
+  // 离开素材预览：左上角「素材预览 + 文件名」标题收起（回到时间轴时保持播放区干净）
+  const t = $('plTitle');
+  if(t){ t.textContent = ''; t.dataset.mode = 'timeline'; t.style.display = 'none'; }
+};
 
 /* ================= 通用工具栏溢出收纳（需求①④） =================
    ResizeObserver 监听菜单栏宽度；放不下时最右侧出现 ▾ 按钮（占位不悬浮、不遮挡），

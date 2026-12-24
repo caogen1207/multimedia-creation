@@ -36,9 +36,8 @@ body{
 .bottomrow{flex:none; display:flex;}
 .rightcol{width:352px; display:flex; flex-direction:column; min-width:0; flex:none;}
 /* v3：窗口卡片化——每个窗 = 描边卡片；批次D4：圆角 8→12px 更柔和；窗间缝隙 2→5px 由拖拽线净宽提供（panewins pw-gut 净宽 5px），仍不用边框线分隔窗口 */
-/* 需求⑦：四窗明显蓝色边框线（2px #38bdf8 + 轻微外发光）；保持 12px 圆角与窗间净缝 5px（box-sizing:border-box 外尺寸不变） */
-.media,.center,.timeline,.script,.taglib{ border:2px solid #38bdf8; border-radius:12px; overflow:hidden;
-  box-shadow:0 0 0 1px rgba(56,189,248,.25); }
+/* 需求③：四窗蓝框改淡雅柔和（2px 淡蓝半透明、去外发光）；保持 12px 圆角与窗间净缝 5px（box-sizing:border-box 外尺寸不变） */
+.media,.center,.timeline,.script,.taglib{ border:2px solid rgba(56,189,248,.30); border-radius:12px; overflow:hidden; }
 
 .phead{ padding:8px 12px; border-bottom:1px solid var(--line); display:flex;
   align-items:center; gap:8px; font-weight:600; }
@@ -99,6 +98,8 @@ body{
 .card .thumb{ position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#000; }
 .card .thumb .aud-art{ display:flex; align-items:center; justify-content:center; height:100%; color:var(--dim); }
 .card img,.card video{width:100%; height:100%; object-fit:cover; display:block;}
+/* 悬停完整预览：不再弹悬浮窗，直接在卡片自己的 .thumb 框内 contain 完整显示横竖比例（默认 cover 不变，不破坏网格布局） */
+.card:hover .thumb img,.card:hover .thumb video,.card:hover .thumb canvas{ object-fit:contain; width:100%; height:100%; background:#000; }
 .card .tag{ flex:none; box-sizing:border-box; display:block; height:17px; line-height:16px; font-size:10px;
   padding:0 6px; background:rgba(0,0,0,.74); border-top:1px solid rgba(255,255,255,.07); color:#fff; text-align:center;
   white-space:nowrap; overflow:hidden; text-overflow:clip; letter-spacing:0; font-variant-numeric:tabular-nums; }

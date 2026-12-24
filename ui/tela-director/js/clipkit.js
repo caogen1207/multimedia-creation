@@ -452,6 +452,9 @@
       const rc = document.querySelector('.rightcol');
       if(rc) rc.appendChild(pt);
       else document.body.appendChild(pt);
+      // 从快捷标签子窗救出后默认隐藏：只有提示词页且用户点开快捷标签图标时才在 dock 内显示，
+      // 切到其它一级/二级页时不能变成右列独立窗占位
+      pt.style.display = 'none';
     }
     const html = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
     pf.innerHTML = html;

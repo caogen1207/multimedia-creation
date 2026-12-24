@@ -138,15 +138,18 @@ function tlNumber(){
   return m ? String(parseInt(m[1], 10)).padStart(2, '0') : '01';
 }
 function setPlayerTitle(kind, a){
-  const el = $('plTitle'); // 需求③：播放区文字提示整体退役；此处仅保留空值保护供外部调用
+  const el = $('plTitle');
   if(!el) return;
   if(kind === 'asset' && a){
-    const kb = a.kind === 'vid' ? '视频' : a.kind === 'img' ? '图片' : '音频';
-    el.textContent = '正在预览-' + kb;
+    // 需求①：左上角显示「素材预览 + 文件名」
+    el.textContent = '素材预览 ' + (a.name || '');
     el.dataset.mode = 'asset';
+    el.style.display = '';
   } else {
-    el.textContent = '播放器-时间线' + tlNumber();
+    // 时间轴播放态不显示标题文案（保持播放区干净）；素材预览时才在左上角出现
+    el.textContent = '';
     el.dataset.mode = 'timeline';
+    el.style.display = 'none';
   }
 }
 window.setPlayerTitle = setPlayerTitle; // G2：timeline.js 新建/切换时间线后即时刷标题
@@ -162,8 +165,11 @@ function fmtTimecodeMSF(sec){
 window.fmtTimecodeMSF = fmtTimecodeMSF;
 function buildPlayerBar(){
   const run = $('panelRun'); if(!run || run._vBuilt) return; run._vBuilt = true;
-  // 需求③：不再创建 #plTitle（播放区所有文字提示全部去掉，参数面板里都有）
   const cbar = run.querySelector('.cbar');
+  // 素材预览左上角标题：只在点击素材预览时显示「素材预览 文件名」；时间轴状态隐藏
+  const t = document.createElement('span');
+  t.id = 'plTitle'; t.className = 'pl-title'; t.dataset.mode = 'timeline'; t.style.display = 'none';
+  if(cbar) cbar.insertBefore(t, cbar.firstChild);
   // V2 ≡ 菜单按钮：cbar 右端（保留原有 ≡ 菜单）
   const eq = document.createElement('button');
   eq.type = 'button'; eq.className = 'tb-ic pl-eq'; eq.id = 'btnPlMenu';
@@ -287,6 +293,7 @@ buildPlayerBar();
 document.addEventListener('pointerdown', e => {
   const tl = $('panelTl');
   if(tl && e.target && tl.contains(e.target)) setPlayerTitle('timeline');
+  if(tl && e.target && tl.contains(e.target) && window.clearAssetPreview) window.clearAssetPreview(); // 需求①：点时间轴任意处 → 切回时间轴预览
 }, true);
 
 /* ================= V2：播放器「≡」菜单（调色示波器 / 导出静帧画面） ================= */

@@ -373,14 +373,18 @@
 	css.textContent = [
     ".pw-gut{position:relative;z-index:7;touch-action:none;flex:0 0 9px}", // 批次D4：窗间缝隙 2→5px——线宽 9px 保持好拖的命中热区，负 margin 4px → 净缝 5px
     ".pw-gut-v{cursor:col-resize;margin:0 -2px}.pw-gut-h{cursor:row-resize;margin:-2px 0}", // v3：线净宽 9-4=5px = 窗间 5px 缝隙本身（批次D4 前为 2px）
-		'.pw-gut::after{content:"";position:absolute;background:#3a3a45;transition:background .12s,width .12s,height .12s}',
+		'.pw-gut::after{content:"";position:absolute;background:#565b6b;transition:background .12s,width .12s,height .12s}',
 		".pw-gut-v::after{left:3px;top:0;bottom:0;width:1px}.pw-gut-h::after{top:3px;left:0;right:0;height:1px}",
 		".pw-gut:hover::after,.pw-gut:active::after{background:#6c8cff}",
+		// 需求⑤：时间轴右侧调节长度的竖线——默认透明，悬停显示蓝色
+		'.pw-gut[data-track="right"]::after{background:transparent}',
+		'.pw-gut[data-track="right"]:hover::after,.pw-gut[data-track="right"]:active::after{background:#38bdf8}',
 		".pw-gut-v.pw-gut-max::after{background:#ff8a4c;width:3px;left:2px}.pw-gut-h.pw-gut-max::after{background:#ff8a4c;height:3px;top:2px}",
 		".pw-gut-v:hover::after{width:3px;left:2px}.pw-gut-h:hover::after{height:3px;top:2px}",
 		".pw-gut-tlx{position:absolute;right:0;top:0;bottom:0;width:7px;flex:none;cursor:ew-resize;z-index:8}",
-		".pw-gut-tlx::after{left:3px;top:0;bottom:0;width:2px;background:#4a5878}",
-		".pw-gut-tlx:hover::after{width:4px;left:2px;background:#6c8cff}",
+		// 需求⑤：时间轴右侧「往右拖拉长」的竖线同样默认透明、悬停显示蓝色（与右列分隔线口径一致）
+		".pw-gut-tlx::after{left:3px;top:0;bottom:0;width:2px;background:transparent}",
+		".pw-gut-tlx:hover::after,.pw-gut-tlx:active::after{width:4px;left:2px;background:#38bdf8}",
 		".bottomrow{position:relative;overflow:hidden}",
 		".rightcol{overflow:hidden}",
 		"#panelTags{overflow:hidden}",
@@ -422,5 +426,6 @@
 	}
 	window.PaneWins = { TRACKS, swap: swapPanels, applyState: applyStateSnapshot, tlFit: () => { try { tlFit(); } catch { } }, syncTracks: () => { try { syncTracks(); } catch { } }, tlExt: (v) => setTlExt(v == null ? !S.tlExt : !!v), togglePanel: () => { try { if (window.toast) window.toast("窗口折叠已取消：窗口固定在当前布局，只保留分隔线可拖大小"); } catch { } return false; }, expandAll: () => false, refresh: () => { buildGutters(); for (const t of TRACKS) applyTrack(t); layoutExtTracks(); },
 		// v3批次B：标签库条件存在——只在提示词窗「提示词」页时显示；隐藏时它的拖线一起收起，flex 列里提示词窗自动占满
-		tagsVisible: (on) => { const el = document.getElementById("panelTags"); if (!el) return; el.style.display = on ? "" : "none"; for (const g of guttersOf()) if (g.dataset.track === "tags") g.style.display = on ? "" : "none"; if (on) { const t = TRACKS.find((x) => x.id === "tags"); if (t) applyTrack(t); } if (window.ClipKit) window.ClipKit.fitRows(); } };
+		// 需求④：标签库归「AI生成→提示词」的快捷标签子窗托管——独立标签窗不再占右列，#panelScript 占满右列
+		tagsVisible: (on) => { const el = document.getElementById("panelTags"); if (!el) return; const dock = document.getElementById("pfTagsDock"); const docked = !!(dock && el.parentElement === dock); el.style.display = docked ? "" : "none"; for (const g of guttersOf()) if (g.dataset.track === "tags") g.style.display = "none"; if (window.ClipKit) window.ClipKit.fitRows(); } };
 })();
