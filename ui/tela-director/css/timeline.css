@@ -370,10 +370,10 @@
 .pf-side button.on{ color:var(--cyan); background:rgba(56,189,248,.18); border:1px solid rgba(56,189,248,.36); box-shadow:none; }
 .pf-tabbody{ display:flex; min-height:0; flex:1; overflow:hidden; }
 .pf-main{ flex:1; min-width:0; min-height:0; overflow:auto; padding:4px 6px 8px; }
-.pf-main .lobe-row{flex-wrap:nowrap; gap:2px;} /* 左竖菜单占 48px 后内容区收窄：Lora 五件套仍保持单行(rowH≤44·路径框≥100px) */
+.pf-main .lobe-row{gap:5px;} /* 排版 v2：五件套改 grid 列对齐（grid 模板见 clipkit 内联样式 .lobe-colhead/.lobe-row） */
 .pf-main .pf-row{padding-left:0; padding-right:0}
-.pf-main .lobe-row .lobe-browse{flex:none;width:28px;min-width:28px;padding:0}
-.pf-main .lobe-row .lobe-str{flex:none;width:50px!important;min-width:50px}
+.pf-main .lobe-row .lobe-browse{flex:none;width:30px;min-width:30px;padding:0;font-size:11px}
+.pf-main .lobe-row .lobe-str{flex:none;width:46px!important;min-width:46px}
 .pf-main .pf-group,.pf-main .pf-row,.pf-main .pf-hd,.pf-main .pf-note,.pf-main .toneDots,.pf-main .ai-dir-wrap{margin-left:0; margin-right:0;}
 .pf-main textarea.script-box{ flex:none; width:100%; height:100%; min-height:160px; margin:0; background:#101014; border:1px solid var(--line);
   border-radius:8px; color:var(--txt); padding:10px; resize:none; outline:none; font:12px/1.7 Consolas,"Microsoft YaHei",monospace; user-select:text; }
@@ -393,7 +393,7 @@
 .pf-tags-handle:hover{ background:rgba(56,189,248,.35); }
 .pf-tags-dock #panelTags{ flex:1; min-height:0; border:none; border-radius:0; overflow:hidden; display:flex; flex-direction:column; }
 .pf-empty{ height:100%; min-height:80px; }
-.lobe-row{ gap:4px; border-top:1px dashed #23232a; flex-wrap:wrap; } /* G4：一行五件套（路径框·…浏览·强度·启用·✕删除）横向排，窄面板整行换行不挤散 */
+.lobe-row{ gap:5px; } /* 排版 v2：grid 五列上下对齐（路径框拿剩余最大宽度） */
 .lobe-row input[type=checkbox]{ flex:none; }
 .lobe-tag{ flex:none; min-width:14px; color:var(--dim); font-size:10px; }
 .lobe-note{ padding:4px 11px 0; }

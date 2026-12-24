@@ -60,9 +60,27 @@
     '.pf-main .pf-row label{width:100%;flex:none;font-size:11px;color:var(--dim)}',
     '.pf-main .pf-row input[type=text],.pf-main .pf-row input[type=number],.pf-main .pf-row select{flex:1 1 120px;min-width:0;max-width:100%}',
     '.pf-main .pf-row .btn{flex:none}',
-    '.pf-main .lobe-row{flex-wrap:nowrap;gap:2px}',
-    '.pf-main .lobe-row .lobe-browse{flex:none;width:28px;min-width:28px;padding:0}',
-    '.pf-main .lobe-row .lobe-str{flex:none;width:50px!important;min-width:50px}',
+    // 参数面板排版 v2：带浏览📁的字段行 = 标签78px | 输入框最大宽 | 浏览34px 单行网格；长说明折叠成 ⓘ 点击展开
+    '.pf-main .pf-row.pf-row-grid{flex-wrap:nowrap;align-items:center;gap:5px;padding:3px 0}',
+    '.pf-main .pf-row.pf-row-grid label{width:78px;min-width:78px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.pf-main .pf-row.pf-row-grid input[type=text],.pf-main .pf-row.pf-row-grid select{flex:1 1 100px;min-width:0}',
+    '.browse-btn{flex:none;width:34px;min-width:34px;padding:0 2px;text-align:center}',
+    '.pf-help{flex:none;border:none;background:transparent;color:var(--dim2);cursor:pointer;font-size:13px;line-height:1;padding:0 3px;border-radius:4px}',
+    '.pf-help:hover,.pf-help.open{color:var(--cyan)}',
+    '.pf-tip[hidden]{display:none}',
+    // 排版 v2：分组卡片框 + LoRA 表格式（列头与每行同一 grid 模板，五列上下对齐）
+    '.pf-secbox{border:1px solid rgba(56,189,248,.16);border-radius:9px;background:rgba(56,189,248,.05);padding:2px 8px 7px;margin:6px 0}',
+    '.lobe-card{border:1px solid #232a38;border-radius:8px;background:#0d1015;padding:4px 7px 5px;margin:5px 0}',
+    '.lobe-head{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);padding:1px 0}',
+    '.lobe-head label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.lobe-head .btn{flex:none;font-size:11px;padding:2px 8px}',
+    '.lobe-colhead,.lobe-row{display:grid;grid-template-columns:18px 1fr 30px 46px 20px 22px;gap:5px;align-items:center}',
+    '.lobe-colhead{color:var(--dim2);font-size:9px;padding:2px 0 3px;border-bottom:1px solid #22262f}',
+    '.pf-main .lobe-row{padding:3px 0;gap:5px}',
+    '.pf-main .lobe-row .lobe-browse{width:30px;min-width:30px;padding:0;font-size:11px}',
+    '.pf-main .lobe-row .lobe-str{width:46px!important;min-width:46px}',
+    '.lobe-row .lobe-on{justify-self:center;margin:0}',
+    '.lobe-row .lobe-del{justify-self:center}',
     // P23-P25：右键菜单（共同骨架 + 快捷键列 + ▸ 子页入口）
     '.ctxm{position:fixed; z-index:72; min-width:248px; background:#14151b; border:1px solid #303647; border-radius:10px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.55); display:flex; flex-direction:column; gap:1px}',
     '.ctxm[hidden]{display:none}',
@@ -111,7 +129,8 @@
       + (sub ? '' : '<div class="pf-body">' + bodyHtml + '</div>') + '</div>';
   }
   function row(label, ctrlHtml, resetAct){
-    return '<div class="pf-row"><label>' + label + '</label>' + ctrlHtml
+    const gridCls = /class="[^"]*\bbrowse-btn\b/.test(ctrlHtml) ? ' pf-row-grid' : '';
+    return '<div class="pf-row' + gridCls + '"><label>' + label + '</label>' + ctrlHtml
       + (resetAct ? '<button type="button" class="rst" data-reset="' + resetAct + '" title="恢复默认">↺</button>' : '') + '</div>';
   }
   function sliderPair(name, val, min, max, step, unit){ // P5：滑杆+数值框双向联动
@@ -135,6 +154,7 @@
   const TELA_DEFAULTS = {
     engine: {
       exePath: 'D:\\AI\\小肥猴H3-tela Studio\\bin\\tela.exe', modelsDir: TELA_MODELS_ROOT,
+      ffmpegPath: 'D:\\AI\\ffmpeg\\ffmpeg-master-latest-win64-gpl-shared\\bin\\ffmpeg.exe',
       port: 8765, vramBudget: 'auto', spark: 'on', preview: 'on', preloadCodecs: 'auto',
       textQuant: 'int8', cacheDir: '', gpuIndex: '', crf: 12, encoder: 'libx264', extraArgs: ''
     },
@@ -179,10 +199,10 @@
     Object.keys(alias).forEach(k => { if(g[k] != null && g.request[alias[k]] == null) g.request[alias[k]] = g[k]; });
     return g;
   }
-  function pfRow(label, ctrl, tip){ return row(label, ctrl) + (tip ? '<div class="pf-tip">' + tip + '</div>' : ''); }
+  function pfRow(label, ctrl, tip){ return row(label, ctrl + (tip ? '<button type="button" class="pf-help" title="点击查看说明">ⓘ</button>' : '')) + (tip ? '<div class="pf-tip" hidden>' + tip + '</div>' : ''); }
   function pfSec(t){ return '<div class="pf-sec">' + t + '</div>'; }
   function optList(list, cur){ return list.map(([v, lb]) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>').join(''); }
-  function browseBtn(act, title){ return '<button type="button" class="btn" data-act="' + act + '" title="' + esc(title || '打开本机文件选择框') + '">浏览…</button>'; }
+  function browseBtn(act, title){ return '<button type="button" class="btn browse-btn" data-act="' + act + '" title="' + esc(title || '打开本机文件选择框') + '">📁</button>'; }
   /* —— 单一数据源同步（ratio/width/height/sound ↔ request.size/frames/audio/firstFrame/lastFrame ↔ 片段 dur/headSlot/tailSlot） —— */
   const RATIO_SIZES = {
     '16:9': ['864x480', '1280x720', '1920x1080'],
@@ -231,8 +251,13 @@
     if(m){ g.width = +m[1]; g.height = +m[2]; g.ratio = ratioOf(g.width, g.height); }
     g.sound = r.audio !== 'none';
     if(r.frames > 0 && c.dur != null){
+      if(c.driveAudio && r.frames > Math.round(c.dur * 24)){
+        r.frames = Math.round(c.dur * 24); // 音频驱动片段禁止拉长：夹回当前时长（缩短才同步裁音频）
+        toast('音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）');
+      }
       const nd = Math.round((r.frames / 24) * 1000) / 1000;
       if(Math.abs(nd - c.dur) > 0.005){
+        c.inPoint = Math.round(Math.max(0, Number(c.inPoint) || 0) * 1000) / 1000; // 缩短尾部不动 inPoint；音频尾部被裁掉
         c.dur = nd;
         if(window.layout) window.layout(); // 顺延后续段并刷新轨道/时间读数
       }
@@ -332,6 +357,8 @@
       const e = g.engine;
       out += pfSec('引擎与目录');
       out += pfRow('引擎程序', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela.exe 路径">' + browseBtn('browse-exe', '选 tela.exe'), '点「浏览…」选本机 tela.exe；换引擎版本时改这里。');
+      const ffOk = window.__telaFfmpegOk !== false;
+      out += pfRow('ffmpeg 程序', '<input type="text" data-act="gffmpeg" value="' + esc(ffOk ? (e.ffmpegPath || '') : '') + '" placeholder="ffmpeg.exe 路径">' + browseBtn('browse-ffmpeg', '选 ffmpeg.exe'), ffOk ? '波形提取、音频裁剪/编码等用到的 ffmpeg；换位置时在这里改。' : '默认路径未找到 ffmpeg.exe，请点「浏览…」选择本机 ffmpeg.exe。');
       out += pfRow('模型目录', '<input type="text" data-act="gmodelsDir" value="' + esc(e.modelsDir || '') + '" placeholder="ComfyUI models 目录">' + browseBtn('browse-modelsdir', '选模型根目录'), '主模型/LoRA/编码器/VAE 都放在这个目录下；点「浏览…」选文件夹。');
       out += pfRow('缓存目录', '<input type="text" data-act="gcache" value="' + esc(e.cacheDir || '') + '" placeholder="留空 = 默认">' + browseBtn('browse-cache', '选缓存文件夹'), '模型缓存放这里；路径建议全英文，留空用默认位置。');
       out += pfSec('性能与启动开关');
@@ -348,13 +375,17 @@
       out += pfRow('额外启动参数', '<input type="text" data-act="gextra" value="' + esc(e.extraArgs || '') + '" placeholder="例如 --spark-reblock-reuse on">', '高级选项，一般留空；填的内容会原样加到启动命令末尾。');
     } else if(videoTab === 'model'){
       const p = g.profile;
+      out += '<div class="pf-secbox">';
       out += pfSec('主模型与 LoRA');
       const ckList = telaModelsCache && telaModelsCache.diffusion_models ? telaModelsCache.diffusion_models : [p.checkpoint];
       if(ckList.indexOf(p.checkpoint) < 0) ckList.unshift(p.checkpoint);
-      out += pfRow('主模型（必须剪枝版）', '<select data-act="gmodel">' + optList(ckList.map(x => [x, x.split(/[\\/]/).pop()]), p.checkpoint) + '</select>' + browseBtn('browse-model', '选主模型文件'), '下拉列出模型目录里真实存在的主模型；必须带 pruned 剪枝字样，否则 tela 读不了。');
-      out += '<div class="pf-row" style="flex-direction:column;align-items:stretch"><label>LoRA（加速 / 风格，可多行）</label><div id="lobeList"></div>'
-        + '<button type="button" class="btn" data-act="lobe-add">＋ 添加 LoRA</button>'
-        + '<div class="pf-note lobe-note">每行 = 路径框 · 「…」浏览 · 强度(0~2) · 启用开关 · ✕删除，真实写进 genParams.lobes / genParams.profile.loras，并传给后端启动参数；强度调高风格更明显，1 为标准；真正加载 LoRA 出片需模型后端读取这些参数。</div></div>';
+      out += pfRow('主模型', '<select data-act="gmodel">' + optList(ckList.map(x => [x, x.split(/[\\/]/).pop()]), p.checkpoint) + '</select>' + browseBtn('browse-model', '选主模型文件'), '必须带 pruned 剪枝版，否则 tela 读不了；下拉列出的是模型目录里真实存在的主模型。');
+      out += '<div class="lobe-card"><div class="lobe-head"><label>LoRA（加速 / 风格，可多行）</label><button type="button" class="pf-help" title="点击查看说明">ⓘ</button><button type="button" class="btn" data-act="lobe-add">＋ 添加</button></div>'
+        + '<div class="pf-tip" hidden>每行 = 路径框 · 📁浏览 · 强度(0~2) · 启用开关 · ✕删除，真实写进 genParams.lobes / genParams.profile.loras，并传给后端启动参数；强度调高风格更明显，1 为标准；真正加载 LoRA 出片需模型后端读取这些参数。</div>'
+        + '<div class="lobe-colhead"><span>#</span><span>路径</span><span>浏览</span><span>强度</span><span>开</span><span>删</span></div>'
+        + '<div id="lobeList"></div></div>';
+      out += '</div>';
+      out += '<div class="pf-secbox">';
       out += pfSec('必需配套模型（缺一不可）');
       out += pfRow('文本编码器', '<input type="text" data-act="gte" value="' + esc(p.textEncoder || '') + '">' + browseBtn('browse-te', '选文本编码器'), '放 text_encoders 目录：qwen3vl_32b_minimax_h3_int8_convrot.safetensors');
       out += pfRow('视频 VAE', '<input type="text" data-act="gvae" value="' + esc(p.videoVae || '') + '">' + browseBtn('browse-vvae', '选视频 VAE'), '放 vae 目录：minimax_h3_video_vae_int8_convrot.safetensors');
@@ -364,6 +395,7 @@
       TELA_DEFAULTS.required.forEach(([k, rel]) => { if(!p[k]) miss.push('缺少 ' + rel + ' → ' + rel.split('/')[0] + ' 目录'); });
       if(miss.length) out += '<div class="pf-warn">' + miss.map(esc).join('<br>') + '</div>';
       else out += '<div class="pf-tip" style="color:#4ec9b0">✓ 本机必需配套模型齐全，打开即可用。</div>';
+      out += '</div>';
     } else if(videoTab === 'ai'){
       out += '<div class="ai-dir-wrap">'
         + '<div class="ai-dir-hd"><b>AI 导演 · harness agent</b><span class="ai-dir-state" id="aiDirState">通道未接通</span></div>'
@@ -631,6 +663,8 @@
     pf.querySelectorAll('[data-reset]').forEach(b => {
       b.onclick = () => { const a = b.dataset.reset; if(a === 'tone' && curClip){ curClip.tone = null; renderClips(); renderFace(); toast('已去掉配色'); } else if(curAud){ curAud.vol = 1; curAud.fi = 0.5; curAud.fo = 0.5; renderFace(); if(typeof updateToolStates === 'function') updateToolStates(); toast('已恢复默认'); } };
     });
+    // 排版 v2：ⓘ 说明折叠——行尾 ⓘ 点击展开/收起紧随其后的 .pf-tip（pfRow 与 lobe-head 同规则）
+    pf.querySelectorAll('.pf-help').forEach(h => { h.onclick = () => { const host = h.closest('.pf-row,.lobe-head'); const t = host && host.nextElementSibling; if(t && t.classList.contains('pf-tip')){ t.hidden = !t.hidden; h.classList.toggle('open', !t.hidden); } }; });
     pf.querySelectorAll('[data-act]').forEach(el => {
       const act = el.dataset.act;
       if(act === 'clipname'){ el.onchange = () => { const c = selectedClip(); if(!c) return; c.name = el.value.trim() || null; renderClips(); toast('片段已改名'); }; return; }
@@ -732,6 +766,7 @@
         gres: ['request','size',0], gdur: ['request','frames',1], gaudio: ['request','audio',0],
         gfirst: ['request','firstFrame',0], glast: ['request','lastFrame',0], gneg: ['', 'neg', 0],
         gexe: ['engine','exePath',0], gmodelsDir: ['engine','modelsDir',0], gcache: ['engine','cacheDir',0],
+        gffmpeg: ['engine','ffmpegPath',0],
         gvram: ['engine','vramBudget',0], gspark: ['engine','spark',0], gpreview: ['engine','preview',0],
         gpreload: ['engine','preloadCodecs',0], gtextquant: ['engine','textQuant',0], ggpu: ['engine','gpuIndex',0],
         gport: ['engine','port',1], gcrf: ['engine','crf',1], gencoder: ['engine','encoder',0], gextra: ['engine','extraArgs',0],
@@ -758,6 +793,7 @@
       // 真实文件/目录选择框（运行时创建 input 并 click；不依赖任何死元素）
       const BROWSE_MAP = {
         'browse-exe': ['file', 'gexe'], 'browse-modelsdir': ['dir', 'gmodelsDir'], 'browse-cache': ['dir', 'gcache'],
+        'browse-ffmpeg': ['file', 'gffmpeg'],
         'browse-model': ['file', 'gmodel'], 'browse-te': ['file', 'gte'], 'browse-vvae': ['file', 'gvae'],
         'browse-avae': ['file', 'gavae'], 'browse-first': ['file', 'gfirst'], 'browse-last': ['file', 'glast']
       };
@@ -938,9 +974,9 @@
         /* G4 返修：Lora 行控件此前只有 data-lobe-* 属性（按 [data-act] 扫 = 0 命中）；现补 data-act 别名 + 类名 + 行序标签，
            并把 oninput/onchange 同绑（只发 change 也要落数据），一行内五件套：路径框 · 浏览… · 强度 · 启用开关 · 删除 */
         r.innerHTML = '<span class="lobe-tag" title="第 ' + (i + 1) + ' 行 Lora">L' + (i + 1) + '</span>'
-          + '<input type="text" class="lobe-path" data-act="lobe-path-' + i + '" data-lobe="' + i + '" value="' + esc(lobe.path || '') + '" placeholder="lora 路径（.safetensors）" style="flex:1 1 96px;min-width:96px">'
-          + '<button type="button" class="btn lobe-browse" data-act="lobe-browse-' + i + '" data-lobe-browse="' + i + '" title="浏览…选 Lora 文件">…</button>'
-          + '<input type="number" class="lobe-str" data-act="lobe-strength-' + i + '" data-lobe-str="' + i + '" min="0" max="2" step="0.05" value="' + (lobe.strength != null ? lobe.strength : 1) + '" style="width:56px" title="强度 0~2">'
+      + '<input type="text" class="lobe-path" data-act="lobe-path-' + i + '" data-lobe="' + i + '" value="' + esc(lobe.path || '') + '" placeholder="lora 路径（.safetensors）" title="' + esc(lobe.path || '') + '">'
+      + '<button type="button" class="btn lobe-browse" data-act="lobe-browse-' + i + '" data-lobe-browse="' + i + '" title="📁 选 Lora 文件">📁</button>'
+      + '<input type="number" class="lobe-str" data-act="lobe-strength-' + i + '" data-lobe-str="' + i + '" min="0" max="2" step="0.05" value="' + (lobe.strength != null ? lobe.strength : 1) + '" title="强度 0~2">'
           + '<input type="checkbox" class="lobe-on" data-act="lobe-on-' + i + '" data-lobe-on="' + i + '"' + (lobe.on !== false ? ' checked' : '') + ' title="启用这行 Lora">'
           + '<button type="button" class="rst lobe-del" data-act="lobe-del-' + i + '" data-lobe-del="' + i + '" title="删除这行 Lora">✕</button>';
         ll.appendChild(r);
@@ -1041,6 +1077,10 @@
   }
   function applyDur(c, nd){
     nd = Math.max(1, Math.min(600, nd));
+    if(c.driveAudio && nd > c.dur + 0.005){
+      nd = c.dur;
+      toast('音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）');
+    }
     c.dur = nd;
     const arr = trackOf(c);
     shiftAfter(arr, arr.indexOf(c)); // P17：双轨解耦——按所在轨顺延
@@ -1353,6 +1393,8 @@
     showFace('video');
     if(location.protocol !== 'file:') fetch('/api/qwen-studio/tela-gen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'models' }) })
       .then(r => r.json()).then(j => { if(j && j.ok && j.models) telaModelsCache = j.models; }).catch(() => {});
+    if(location.protocol !== 'file:') fetch('/api/qwen-studio/tela-gen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'defaults' }) })
+      .then(r => r.json()).then(j => { if(j && j.ok && j.defaults){ window.__telaFfmpegOk = j.defaults.ffmpegOk !== false; if(videoGroup === 'gen' && videoTab === 'engine') renderFace(); } }).catch(() => {});
     try { const nm = localStorage.getItem(TL_NAME_KEY); if(nm){ const chip = $('tlNameChip'); if(chip) chip.textContent = nm; } } catch { }
     const bShort = $id('btnShortcuts'); if(bShort) bShort.onclick = () => openKbdHelp();
 
@@ -1481,7 +1523,12 @@
       if(patch.size) r.size = patch.size;
       if(patch.seconds != null){
         const sec = Math.max(1, Math.min(60, Number(patch.seconds) || 5));
-        r.frames = 5 + 17 * Math.ceil((sec * 24 - 5) / 17); // 5+17k 帧规律
+        let f = 5 + 17 * Math.ceil((sec * 24 - 5) / 17); // 5+17k 帧规律
+        if(c.driveAudio && f > Math.round(c.dur * 24)){
+          f = Math.round(c.dur * 24);
+          toast('音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）');
+        }
+        r.frames = f;
       }
       if(patch.audio !== undefined){
         if(c.driveAudio) r.audio = 'none';
