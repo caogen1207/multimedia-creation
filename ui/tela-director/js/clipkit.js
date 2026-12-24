@@ -71,6 +71,7 @@
     '.pf-main .pf-row.pf-row-comp .btn,.pf-main .pf-row.pf-row-comp .browse-btn{flex:none}',
     '.pf-main .pf-row.pf-row-comp .pf-help{margin-left:0}',
     '.pf-main .pf-comp-group{border:1px solid rgba(56,189,248,.16);border-radius:8px;background:rgba(56,189,248,.04);padding:3px 8px;margin:2px 0 4px}',
+    '.pf-secbox .pf-comp-group{border:none;background:transparent;padding:0;margin:0}', // 性能组已在外层 .pf-secbox 卡片内：去掉重复边框/底色
     '.browse-btn{flex:none;width:34px;min-width:34px;padding:0 2px;text-align:center}',
     '.pf-help{flex:none;border:none;background:transparent;color:var(--dim2);cursor:pointer;font-size:13px;line-height:1;padding:0 3px;border-radius:4px}',
     '.pf-help:hover,.pf-help.open{color:var(--cyan)}',
@@ -333,8 +334,11 @@
     } else if(videoTab === 'sample'){
       const r = g.request, P = TELA_DEFAULTS.presets;
       // 采样预设（傻瓜下拉，选了自动填下面）
+      out += '<div class="pf-secbox">';
       out += pfSec('一键选采样预设');
       out += pfCompRow('采样预设', '<select data-act="gpreset">' + optList(Object.keys(P).map(k => [k, P[k].label]), r.preset || 'turbo8') + '</select>', '不知道怎么选就用「Turbo 8 步」：快、效果稳定；想更细腻再换「标准 25 步」。');
+      out += '</div>';
+      out += '<div class="pf-secbox">';
       out += pfSec('采样细节（想微调再改）');
       out += pfCompRow('采样器', '<select data-act="gsampler">' + optList([['euler','euler（最稳）'],['lcm','lcm（快）'],['piflow','piflow（快）'],['euler_ancestral','euler_ancestral（带随机）'],['res_2s','res_2s（细节）']], r.sampler) + '</select>', 'euler 最稳；lcm / piflow 出片快但细节略少；带随机的每次画面略有不同。');
       out += pfCompRow('步数', '<input type="number" data-act="gsteps" min="1" max="100" step="1" value="' + esc(r.steps) + '">', '步数越多画面越细、耗时越久；Turbo 8 步够用，标准 25 步更稳但慢约 3 倍。');
@@ -345,11 +349,13 @@
       out += pfCompRow('引导 guidance', '<input type="text" data-act="gguidance" value="' + esc(r.guidance || '') + '" placeholder="留空 = 默认">', '只有 CFG 大于 1 时才生效，用来稳住构图；不懂就留空。');
       out += pfCompRow('SLG 跳层', '<input type="text" data-act="gslg" value="' + esc(r.slg || '') + '" placeholder="留空 = 关闭">', '减轻高光过曝，数值越大抑制越强；小白留空即可。');
       out += pfCompRow('种子 seed', '<input type="number" data-act="gseed" min="-1" max="2147483647" step="1" value="' + esc(r.seed) + '">', '同一个种子 + 同一套参数 = 复现同一段画面；填 -1 每次随机。');
+      out += '</div>';
       // 画面与时长（用户明确：不建二级菜单，直接并进采样页；与时间轴胶囊/片段双向联动）
       syncGenFromClip(c);
       const curRatio = g.ratio || '16:9', szList = sizesForRatio(curRatio);
       const szCur = szList.indexOf(r.size) >= 0 ? r.size : szList[0];
       r.size = szCur; // 非法组合自动纠正到本比例合法值，单一来源
+      out += '<div class="pf-secbox">';
       out += pfSec('画面与时长（直接在这里调）');
       out += pfCompRow('比例', '<select data-act="gratio">' + optList(Object.keys(RATIO_SIZES).map(k => [k, k + (k === '16:9' ? ' · 横屏' : k === '9:16' ? ' · 竖屏' : k === '1:1' ? ' · 方图' : '')]), curRatio) + '</select>', '先选横屏/竖屏/方图，下面「分辨率/画幅」只列符合该比例的清晰档；也会同步到时间轴胶囊。');
       out += pfCompRow('分辨率 / 画幅', '<select data-act="gres">' + optList(szList.map(s => [s, s.replace('x', '×') + ' · ' + (s === szList[0] ? '快' : s === szList[szList.length - 1] ? '高清' : '均衡')]), szCur) + '</select>', '同一比例下分辨率越高越清晰但越慢、越吃显存；改画幅比例会自动跟着变。');
@@ -366,16 +372,20 @@
       out += pfCompRow('首帧图（可选）', '<input type="text" data-act="gfirst" value="' + esc((c.headSlot && c.headSlot.img) || r.firstFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-first', '选首帧图片'), '与时间轴上的「首帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
       out += pfCompRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc((c.tailSlot && c.tailSlot.img) || r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '与时间轴上的「尾帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
       out += pfCompRow('负面词（可选）', '<input type="text" data-act="gneg" value="' + esc(g.neg || '') + '" placeholder="不希望出现的元素，如 模糊、畸变、水印">', '写上不想出现的东西；留空即可，不懂不用填。');
+      out += '</div>';
       out += '<div class="pf-row" style="margin-top:6px"><button type="button" class="btn" data-act="gcmd">查看真实命令</button><button type="button" class="btn primary" data-act="grun">用这套参数生成</button></div>'
         + '<div class="pf-note" id="genCmdBox" hidden></div>';
     } else if(videoTab === 'engine'){
       const e = g.engine;
+      out += '<div class="pf-secbox">';
       out += pfSec('引擎与目录');
       out += pfCompRow('引擎程序', '<input type="text" data-act="gexe" value="' + esc(e.exePath || '') + '" placeholder="tela.exe 路径">' + browseBtn('browse-exe', '选 tela.exe'), '点「浏览…」选本机 tela.exe；换引擎版本时改这里。');
       const ffOk = window.__telaFfmpegOk !== false;
       out += pfCompRow('ffmpeg 程序', '<input type="text" data-act="gffmpeg" value="' + esc(ffOk ? (e.ffmpegPath || '') : '') + '" placeholder="ffmpeg.exe 路径">' + browseBtn('browse-ffmpeg', '选 ffmpeg.exe'), ffOk ? '波形提取、音频裁剪/编码等用到的 ffmpeg；换位置时在这里改。' : '默认路径未找到 ffmpeg.exe，请点「浏览…」选择本机 ffmpeg.exe。');
       out += pfCompRow('模型目录', '<input type="text" data-act="gmodelsDir" value="' + esc(e.modelsDir || '') + '" placeholder="ComfyUI models 目录">' + browseBtn('browse-modelsdir', '选模型根目录'), '主模型/LoRA/编码器/VAE 都放在这个目录下；点「浏览…」选文件夹。');
       out += pfCompRow('缓存目录', '<input type="text" data-act="gcache" value="' + esc(e.cacheDir || '') + '" placeholder="留空 = 默认">' + browseBtn('browse-cache', '选缓存文件夹'), '模型缓存放这里；路径建议全英文，留空用默认位置。');
+      out += '</div>';
+      out += '<div class="pf-secbox">';
       out += pfSec('性能与启动开关');
       out += '<div class="pf-comp-group">';
       out += pfCompRow('显存上限', '<select data-act="gvram">' + optList([['auto','自动（推荐，留余量给桌面）'],['unlimited','不限（可能占满显存）'],['80','用约 80% 显存'],['90','用约 90% 显存']], e.vramBudget) + '</select>', '自动最稳；选「不限」出片可能更快，但桌面和其他程序会卡。');
@@ -385,11 +395,14 @@
       out += pfCompRow('文本量化精度', '<select data-act="gtextquant">' + optList([['int8','int8（推荐，省显存）'],['w4a8','w4a8（更省、略损画质）'],['nvfp4a8','nvfp4a8（新卡）'],['auto','默认']], e.textQuant) + '</select>', 'int8 画质和显存最均衡；显存紧再降 w4a8。');
       out += pfCompRow('显卡编号', '<select data-act="ggpu">' + optList([['','自动（第 0 块）'],['0','第 0 块'],['1','第 1 块'],['2','第 2 块'],['3','第 3 块']], e.gpuIndex || '') + '</select>', '只有一块显卡就选「自动」；多卡时选要跑生成的那块。');
       out += '</div>';
+      out += '</div>';
+      out += '<div class="pf-secbox">';
       out += pfSec('服务与成片');
       out += pfCompRow('服务端口', '<input type="number" data-act="gport" min="1024" max="65535" value="' + esc(e.port) + '">', '本地服务端口号，默认 8765；被占用时换一个（如 8766）。');
       out += pfCompRow('成片画质 CRF', '<input type="number" data-act="gcrf" min="0" max="51" value="' + esc(e.crf) + '">', '数字越小画质越好、文件越大；12 接近无损，18 是常用清晰档。');
       out += pfCompRow('编码方式', '<select data-act="gencoder">' + optList([['libx264','libx264（通用，推荐）'],['nvenc','nvenc（N 卡硬件编码，快）']], e.encoder) + '</select>', '通用选 libx264；N 显卡想更快导出可选 nvenc。');
       out += pfCompRow('额外启动参数', '<input type="text" data-act="gextra" value="' + esc(e.extraArgs || '') + '" placeholder="例如 --spark-reblock-reuse on">', '高级选项，一般留空；填的内容会原样加到启动命令末尾。');
+      out += '</div>';
     } else if(videoTab === 'model'){
       const p = g.profile;
       out += '<div class="pf-secbox">';
