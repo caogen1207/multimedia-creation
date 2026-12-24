@@ -566,3 +566,4 @@
 
 - 2026-12-25 修复只有底部空白能拉框、右侧空白与轨道空白拉不出（用户反馈）：根因两处——① 框选监听绑在 `#tlCanvas`，而画布右侧大片空白属于 `#tlScroll`，事件根本到不了；② 音频轨整行被 `#waveCv` 覆盖且被 skip 列表的 `canvas` 挡掉，音频轨空白（及某些底部空白）起手即 return。改为监听 `#tlScroll`（覆盖画布与右侧空白），选框改 `position:fixed` 用视口坐标（不受滚动/容器裁剪影响）；音频轨仅在指针命中真实音频块时让位给 `wireAudioLane`，轨道空白照常进入框选；统一「个体」模型、单击清选、Ctrl/Shift 规则不变。实测：画布右侧空白、`#tlScroll` 右侧空白、音频轨空白、轨道下方空白、视频轨空白全部能拉出矩形；音频块单击/拖动仍正常；0 JS 错误；tdcdp 24/24 · audit_four 66/66 · shrink_audit 30/30 全绿（smoke 本轮受另一会话测试服务 5305 中断影响未出结果）。纯前端改动，刷新即生效。
   - 文件：js/timeline.js（wireTlMarquee：host 改 tlScroll、fixed 选框、音频块命中让位、Esc 全局清理）。
+- 2026-12-25 素材右键「本地删除」：原「移除」改名「移除（仅列表）」（只从媒体架列表移除、不删本地文件）；新增「🗑 本地删除」= 弹确认后 POST /api/qwen-studio/tela-fs(action=delete)，由 lib/tela-director-fs.js deleteAsset 用 resolveSource 解析路径并严格白名单校验（仅允许素材根目录/产出库内真实文件，拒绝目录/符号链接/越界），真删本地文件及同名 .json 侧车，再移出列表；file:// 诚实提示需插件内操作。后端单测通过（含越界拒绝），需重载插件一次。

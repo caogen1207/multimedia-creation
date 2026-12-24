@@ -460,7 +460,8 @@ function openCardMenu(a, x, y){
   cardMenu.innerHTML = '<div class="mi-head">素材</div><button type="button" data-cm="fav"><span class="ci">' + (fav ? '★' : '☆') + '</span><span class="ct">' + (fav ? '取消收藏' : '收藏') + '</span></button>'
     + '<button type="button" data-cm="ref"><span class="ci">＋</span><span class="ct">加为当前片段参考</span></button>'
     + '<button type="button" data-cm="preview"><span class="ci">▶</span><span class="ct">预览到大监视器</span></button>'
-    + '<button type="button" data-cm="del"><span class="ci">✕</span><span class="ct">移除</span></button>';
+    + '<button type="button" data-cm="del"><span class="ci">✕</span><span class="ct">移除（仅列表）</span></button>'
+    + '<button type="button" data-cm="delfile"><span class="ci">🗑</span><span class="ct">本地删除</span></button>';
   cardMenu.querySelector('[data-cm="fav"]').onclick = () => { closeCardMenu(); toggleFav(a); };
   cardMenu.querySelector('[data-cm="ref"]').onclick = () => {
     closeCardMenu();
@@ -473,6 +474,22 @@ function openCardMenu(a, x, y){
   };
   cardMenu.querySelector('[data-cm="preview"]').onclick = () => { closeCardMenu(); previewAsset(a); };
   cardMenu.querySelector('[data-cm="del"]').onclick = () => { closeCardMenu(); window.mediaDeleteAsset(a); renderAll(); toast('已从媒体架移除：' + a.name); };
+  cardMenu.querySelector('[data-cm="delfile"]').onclick = async () => {
+    closeCardMenu();
+    if(!window.TelaStore || !window.TelaStore.isHttp()) return toast('本地删除需要在 DSH 插件内操作（file:// 无后端文件权限）');
+    if(!a.url) return toast('该素材没有本地文件路径');
+    if(!confirm('确定从本机永久删除「' + (a.name || '该素材') + '」及其同名 JSON 吗？此操作不可恢复。')) return;
+    try {
+      const r = await fetch('/api/qwen-studio/tela-fs', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', source: a.url })
+      });
+      const j = await r.json();
+      if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+      window.mediaDeleteAsset(a); renderAll();
+      toast('已从本机删除并移出列表：' + (a.name || '素材') + (j.deleted && j.deleted.length > 1 ? '（含同名 JSON）' : ''));
+    } catch(e){ toast('本地删除失败：' + e.message); }
+  };
   document.body.appendChild(cardMenu);
   const r = cardMenu.getBoundingClientRect();
   cardMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
