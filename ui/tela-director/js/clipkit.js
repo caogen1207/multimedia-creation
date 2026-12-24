@@ -83,6 +83,24 @@
     '.pf-main.pf-prompt-main .pf-mini-btn:hover{color:var(--cyan); border-color:rgba(56,189,248,.5); background:rgba(56,189,248,.1)}',
     '.pf-main.pf-prompt-main .pf-prompt-wrap{flex:1; min-height:0; padding:2px 0 0}',
     '.pf-main.pf-prompt-main .pf-tags-dock{height:230px; margin:0 0 2px; border-radius:8px}',
+    // 提示词页底部「案例」图标 + 浮窗（复刻图片生成界面案例：方形缩略图/待生成、悬停看完整提示词、点击填入）
+    '.pf-case-btn{width:20px;height:18px;padding:0 3px;font-size:13px;line-height:1;border-radius:4px;border:1px solid transparent;background:transparent;color:#aab3c5;cursor:pointer}',
+    '.pf-case-btn:hover,.pf-case-btn.on{color:var(--cyan);border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12)}',
+    '.pf-cases-pop{position:absolute;right:4px;bottom:24px;width:min(330px,calc(100% - 8px));max-height:min(430px,70vh);z-index:30;display:flex;flex-direction:column;background:#0e1117;border:1px solid rgba(56,189,248,.38);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden}',
+    '.pf-cases-pop[hidden]{display:none}',
+    '.pf-cases-pop .tpl-head{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;font-size:11px;font-weight:700;color:var(--cyan);border-bottom:1px solid var(--line);background:rgba(56,189,248,.07);flex:none}',
+    '.pf-cases-pop .tpl-list{flex:1;min-height:0;overflow:auto}',
+    '.pf-cases-pop .tpl-item{display:flex;align-items:center;gap:7px;padding:5px 7px;cursor:pointer;border-bottom:1px solid #1c2029;font-size:11px}',
+    '.pf-cases-pop .tpl-item:hover{background:rgba(56,189,248,.09)}',
+    '.pf-cases-pop .tpl-thumb{flex:none;width:44px;height:44px;border-radius:4px;border:1px solid #2b333d;background:#141821;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--dim2);font-size:9px}',
+    '.pf-cases-pop .tpl-thumb img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.pf-cases-pop .tpl-meta{min-width:0;flex:1}',
+    '.pf-cases-pop .tpl-title{color:var(--txt);font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.pf-cases-pop .tpl-desc{color:var(--dim2);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}',
+    '.pf-cases-pop .tpl-preview{flex:none;border-top:1px solid var(--line);background:#0b0d12;max-height:128px;display:flex;flex-direction:column}',
+    '.pf-cases-pop .tpl-prev-bar{display:flex;justify-content:space-between;align-items:center;padding:3px 7px;font-size:10px;color:var(--dim2);border-bottom:1px dashed #23232a}',
+    '.pf-cases-pop .tpl-copy{border:1px solid var(--line);background:#1c1c22;color:var(--dim);border-radius:4px;font-size:10px;padding:1px 6px;cursor:pointer}',
+    '.pf-cases-pop .tpl-prev-text{flex:1;min-height:0;overflow:auto;padding:4px 7px;font-size:10px;line-height:1.45;color:#b6c2d1;white-space:pre-wrap;user-select:text}',
     '.pf-main.pf-prompt-main textarea.script-box{flex:1; height:100%; width:100%; min-height:118px; margin:0; padding:10px 11px; line-height:1.6; font-size:12.5px; border-radius:8px; background:#0f1014; border:1px solid rgba(56,189,248,.25); resize:vertical; caret-color:var(--cyan)}',
     '.pf-main.pf-prompt-main textarea.script-box:focus{outline:none; border-color:rgba(56,189,248,.55); box-shadow:0 0 0 1px rgba(56,189,248,.18)}',
     '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar{width:6px;height:6px}',
@@ -343,7 +361,8 @@
       + '<button type="button" class="pf-mini-btn" data-act="prompt-restore" title="恢复：找回清空前的提示词">↺</button></span></div>'
       + '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>'
       + '<div class="pf-tags-dock" id="pfTagsDock" hidden><div class="pf-tags-handle" id="pfTagsHandle" title="上下拖动调整快捷标签窗口高度"></div></div>'
-      + '<div class="pf-quick-bar"><button type="button" class="pf-quick-btn" data-act="quick-tags" title="快捷输入标签（在按钮上方弹出标签库）">&#9737;</button></div>'
+      + '<div class="pf-cases-pop" id="pfCasesPop" hidden></div>'
+      + '<div class="pf-quick-bar"><button type="button" class="pf-case-btn" data-act="prompt-cases" title="MiniMax H3 优质视频提示词案例">&#10022;</button><button type="button" class="pf-quick-btn" data-act="quick-tags" title="快捷输入标签（在按钮上方弹出标签库）">&#9737;</button></div>'
       + '</div>'
       ;
   }
@@ -763,6 +782,69 @@
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
       };
     }
+    // MiniMax H3 优质提示词案例：底部 ❖ → 上方浮窗（复刻图片案例：方形缩略图/待生成、悬停看全文、点击填入）
+    const caseBtn = pf.querySelector('[data-act="prompt-cases"]'), casePop = pf.querySelector('#pfCasesPop');
+    if(caseBtn && casePop){
+      const cases = window.H3_PROMPT_CASES || [];
+      let curCase = null;
+      const showCasePrev = item => {
+        curCase = item || null;
+        const txt = casePop.querySelector('.tpl-prev-text'), ttl = casePop.querySelector('.tpl-prev-title');
+        if(ttl) ttl.textContent = curCase ? ('完整提示词 · ' + curCase.t) : '完整提示词预览';
+        if(txt){ txt.textContent = curCase ? ('【英文原版】\n' + curCase.p + (curCase.pzh ? '\n\n【中文对照】\n' + curCase.pzh : '')) : '把鼠标移到案例上查看完整提示词，点击案例即可填入。'; txt.scrollTop = 0; }
+      };
+      const renderCases = () => {
+        casePop.innerHTML = '';
+        const head = document.createElement('div'); head.className = 'tpl-head';
+        head.innerHTML = '<span></span><span>H3 视频案例 · 点击填入</span>';
+        head.firstChild.textContent = 'MiniMax H3 提示词案例（' + cases.length + '）';
+        casePop.appendChild(head);
+        const list = document.createElement('div'); list.className = 'tpl-list';
+        cases.forEach((item, idx) => {
+          const row = document.createElement('div'); row.className = 'tpl-item'; row.dataset.idx = String(idx); row.tabIndex = 0;
+          const thumb = document.createElement('div'); thumb.className = 'tpl-thumb';
+          const cover = (S.caseCovers && S.caseCovers[item.t]) || '';
+          if(cover){ const im = document.createElement('img'); im.alt = ''; im.src = cover; thumb.appendChild(im); }
+          else thumb.textContent = '待生成';
+          const meta = document.createElement('div'); meta.className = 'tpl-meta';
+          const title = document.createElement('div'); title.className = 'tpl-title'; title.textContent = item.t;
+          const desc = document.createElement('div'); desc.className = 'tpl-desc'; desc.textContent = item.s || item.p;
+          meta.appendChild(title); meta.appendChild(desc);
+          row.appendChild(thumb); row.appendChild(meta);
+          row.addEventListener('mouseenter', () => showCasePrev(item));
+          row.addEventListener('focus', () => showCasePrev(item));
+          const fill = () => {
+            const sb = $id('scriptBox');
+            if(sb){ sb.value = item.p; sb.dispatchEvent(new Event('input', { bubbles:true })); sb.dispatchEvent(new Event('change', { bubbles:true })); }
+            S.scriptText = item.p; S._activeCaseTitle = item.t;
+            casePop.hidden = true; caseBtn.classList.remove('on');
+            toast('已填入案例「' + item.t + '」提示词，生成后会自动显示预览图');
+          };
+          row.addEventListener('click', fill);
+          row.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fill(); } });
+          list.appendChild(row);
+        });
+        casePop.appendChild(list);
+        const prev = document.createElement('div'); prev.className = 'tpl-preview';
+        prev.innerHTML = '<div class="tpl-prev-bar"><span class="tpl-prev-title">完整提示词预览</span><button type="button" class="tpl-copy">复制</button></div><div class="tpl-prev-text"></div>';
+        prev.querySelector('.tpl-copy').onclick = e => {
+          e.stopPropagation();
+          if(!curCase) return toast('先悬停到一个案例上再点复制');
+          const done = () => toast('已复制提示词');
+          if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(curCase.p).then(done, () => toast('复制失败，请手动选中复制'));
+          else toast('复制失败，请手动选中复制');
+        };
+        casePop.appendChild(prev);
+        showCasePrev(null);
+      };
+      caseBtn.onclick = () => {
+        const open = casePop.hidden;
+        if(open && _promptTagsOpen && qBtn) qBtn.click(); // 与标签库互斥
+        if(open) renderCases();
+        casePop.hidden = !open;
+        caseBtn.classList.toggle('on', open);
+      };
+    }
     pf.querySelectorAll('.pf-hd').forEach(hd => {
       hd.onclick = () => {
         const g = hd.parentElement;
@@ -1069,7 +1151,7 @@
     pf.querySelectorAll('[data-pgroup]').forEach(b => { b.onclick = () => { if(b.dataset.pgroup !== 'gen') _promptTagsOpen = false; openVideoGroup(b.dataset.pgroup); }; });
     pf.querySelectorAll('[data-vtab]').forEach(b => {
       b.onclick = () => {
-        _promptTagsOpen = (b.dataset.vtab === 'prompt');
+        _promptTagsOpen = false; // 底部快捷标签默认关闭，只有用户主动点图标才弹出
         videoTab = b.dataset.vtab;
         renderFace();
         if(window.PaneWins) window.PaneWins.tagsVisible(false); // 标签库由提示词子窗统一托管，不另开独立窗
@@ -1690,7 +1772,29 @@
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
     openVideoTab: (tab, c) => { const grp = groupOfTab(tab || 'prompt'); if(grp){ videoGroup = grp[0]; videoTab = tab || 'prompt'; } showFace('video'); if(c) curClip = c; },
-    refreshFace: () => renderFace(), // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显（旧「脚本面」已删除，恒刷新）
+    captureCaseCover: (url) => { // 用案例生成视频后抓首帧作方形缩略图，随导演台存档持久（零后端改动）
+    const title = S._activeCaseTitle;
+    if(!title || !url) return;
+    S._activeCaseTitle = '';
+    try {
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadeddata = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+          const g = c.getContext('2d');
+          const vw = v.videoWidth || 96, vh = v.videoHeight || 96, s = Math.min(vw, vh);
+          g.drawImage(v, (vw - s) / 2, (vh - s) / 2, s, s, 0, 0, 96, 96);
+          S.caseCovers = S.caseCovers || {};
+          S.caseCovers[title] = c.toDataURL('image/png');
+          if(window.TelaStore && window.TelaStore.markDirty) window.TelaStore.markDirty();
+          toast('案例「' + title + '」预览图已保存');
+        } catch(e){ }
+      };
+      v.src = url;
+    } catch(e){ }
+  },
+  refreshFace: () => renderFace(), // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显（旧「脚本面」已删除，恒刷新）
     syncSampleFromClip: (c) => { // 播放头/时间轴裁剪/首尾帧占位符变化 → 只刷新采样页联动控件，不重建 DOM
       if(!c || face !== 'video' || videoGroup !== 'gen' || videoTab !== 'sample') return;
       const pf = $id('paramFace'); if(!pf) return;

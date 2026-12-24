@@ -113,6 +113,7 @@
       zoom: S.zoom, playT: S.playT, pass: S.pass, seed: S.seed,
       trackState: JSON.parse(JSON.stringify(S.trackState || {})), trackSolo: S.trackSolo || null,
       scriptText: scriptEl ? scriptEl.value : (typeof S !== 'undefined' && typeof S.scriptText === 'string' ? S.scriptText : ''), // 非提示词页时 #scriptBox 不在 DOM，回落 S.scriptText，避免自动保存把提示词写空
+      caseCovers: S.caseCovers || {}, // 视频提示词案例的生成预览图（短标题→PNG dataURL）
       tags: { used: tags, cat: (typeof tagCat !== 'undefined' ? tagCat : 'all') },
       removedMaterialIds: removed,
       favs: (S.favs && Array.from(S.favs)) || [],
@@ -158,6 +159,7 @@
     }
     if (typeof tagCat !== 'undefined') { try { tagCat = (st.tags && typeof st.tags.cat === 'string') ? st.tags.cat : 'all'; } catch { } }
     S.scriptText = typeof st.scriptText === 'string' ? st.scriptText : '';
+    S.caseCovers = (st.caseCovers && typeof st.caseCovers === 'object') ? st.caseCovers : {};
     S.favs = new Set(Array.isArray(st.favs) ? st.favs : []);
     S.importedMeta = Array.isArray(st.imported) ? st.imported : [];
     S._copy = null;
