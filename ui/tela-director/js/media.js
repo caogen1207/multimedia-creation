@@ -187,15 +187,6 @@ function selectedRefIds(){
   const nSel = S.clips.concat(S.clips2).filter(c => c.sel).length + S.auds.filter(a => a.sel).length;
   return { ids, urls, nSel };
 }
-window.selectedRefIds = selectedRefIds;
-/* 当前选中的时间轴素材是否真的引用了素材库里的素材：
-   只有命中 S.all 才自动切「引用」页，否则保持用户当前所在页，不跳空页。 */
-function hasSelectedRefs(){
-  const r = selectedRefIds();
-  if(!r.nSel || (!r.ids.size && !r.urls.size)) return false;
-  return (S.all || []).some(a => (a.id && r.ids.has(a.id)) || (a.url && r.urls.has(a.url)));
-}
-window.hasSelectedRefs = hasSelectedRefs;
 
 /* —— 类型维（左列）匹配：图片/视频按媒体类型；音乐/语音按 subtype；角色/场景/道具/构图 = 分镜类型（跨图与视频） —— */
 function matchType(a, m){
@@ -244,11 +235,7 @@ function renderAll(){
   g.innerHTML = '';
   const q = (S.q || '').trim().toLowerCase();
   const src = S.src || 'all', m = S.mtype || 'all';
-  /* 「引用」页：优先显示当前选中时间轴素材的引用集合；无时间轴选中时回退点选素材卡的引用关系 */
-  const selRef0 = (src === 'clip') ? selectedRefIds() : null;
-  const ref = (src === 'clip') ? ((selRef0 && selRef0.nSel)
-    ? { ids: selRef0.ids, urls: selRef0.urls, note: '该素材暂无可判定的引用关系（按选中片段的引用素材判定，不造数据）' }
-    : refSourceSet()) : null;
+  const ref = (src === 'clip') ? refSourceSet() : null;
   const list = S.all.filter(a => {
     if(!matchType(a, m)) return false;
     // 需求②：「引用」视图默认清空，只在点选某素材后显示与它有可解释引用关系的素材
@@ -487,8 +474,8 @@ setInterval(() => {
   if(lastSelFp === ''){ lastSelFp = fp; renderAll(); return; } // 首轮只记录基线：showcase 自动选中首片段不算「用户选片段」，开页仍落「全部」视图（M1 语义）
   if(fp !== lastSelFp){
     lastSelFp = fp;
-    // 时间轴选中素材 → 仅当它真的引用了媒体架素材时才自动切「引用」页；无引用不切，全取消回「全部」
-    if(selArr.length && hasSelectedRefs() && S.src !== 'clip') S.src = 'clip';
+    // 批次D2-6a：时间轴选中片段 → 媒体架自动切「片段」视图（全取消自动回「全部」；顶行钮手动切换不受影响）
+    if(selArr.length && S.src !== 'clip') S.src = 'clip';
     else if(!selArr.length && S.src === 'clip') S.src = 'all';
     document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
     renderAll();
@@ -504,7 +491,7 @@ document.addEventListener('click', (e) => {
     const cel = e.target && e.target.closest ? e.target.closest('[class*="clip"],[class*="seg"]') : null;
     if(!cel || !cel.closest('.timeline')) return; // 时间轴窗(class .timeline——面板无 id="timeline"，e 脚本实证)；提示词窗 tab-clip 不在时间轴窗内，天然排除
     setTimeout(() => {
-      const hasSel = hasSelectedRefs();
+      const hasSel = S.clips.concat(S.clips2).some(c => c.sel) || S.auds.some(a => a.sel);
       if(hasSel && S.src !== 'clip'){
         S.src = 'clip';
         lastSelFp = S.clips.concat(S.clips2, S.auds).filter(x => x.sel).map(x => x.id).join(',') + '|' + S.clips.length + '/' + S.clips2.length + '/' + S.auds.length;
