@@ -36,7 +36,9 @@ body{
 .bottomrow{flex:none; display:flex;}
 .rightcol{width:352px; display:flex; flex-direction:column; min-width:0; flex:none;}
 /* v3：窗口卡片化——每个窗 = 描边卡片；批次D4：圆角 8→12px 更柔和；窗间缝隙 2→5px 由拖拽线净宽提供（panewins pw-gut 净宽 5px），仍不用边框线分隔窗口 */
-.media,.center,.timeline,.script,.taglib{ border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+/* 需求⑦：四窗明显蓝色边框线（2px #38bdf8 + 轻微外发光）；保持 12px 圆角与窗间净缝 5px（box-sizing:border-box 外尺寸不变） */
+.media,.center,.timeline,.script,.taglib{ border:2px solid #38bdf8; border-radius:12px; overflow:hidden;
+  box-shadow:0 0 0 1px rgba(56,189,248,.25); }
 
 .phead{ padding:8px 12px; border-bottom:1px solid var(--line); display:flex;
   align-items:center; gap:8px; font-weight:600; }
@@ -70,11 +72,9 @@ body{
 .m-tools select{background:#1c1c22; border:1px solid var(--line); color:#cfe3ea; font-size:11px; border-radius:5px; padding:3px 4px; cursor:pointer}
 .m-sep{width:1px; height:16px; background:var(--line); margin:0 2px}
 .m-body{display:flex; flex:1; min-height:0}
-.m-funnel{width:48px; flex:none; border-right:1px solid var(--line); display:flex; flex-direction:column; gap:2px; padding:7px 4px; background:#101014}
-.m-funnel button{border:none; background:transparent; color:var(--dim); font-size:11px; padding:8px 2px; border-radius:6px; cursor:pointer; text-align:center; white-space:nowrap}
-.m-funnel button:hover{color:#cfe3ea; background:#1a1f24}
-.m-funnel button.on{background:rgba(34,211,238,.14); color:var(--cyan); box-shadow:inset 2px 0 0 var(--cyan)}
-.mf-sep{height:1px; background:var(--line); margin:4px 2px}
+/* 需求①：类型维下拉与「创建时间」#matSort 完全一致（同高/配色/圆角） */
+.m-search .m-funnel-sel{flex:none; background:#1c1c22; border:1px solid var(--line); color:#cfe3ea;
+  font-size:11px; border-radius:5px; padding:3px 4px; cursor:pointer; height:22px}
 
 /* v3：窗口顶行菜单通用件——纯图标动作钮（悬停出名）·分组竖线·计数·上图标下名字标签格（剪映式） */
 .tb-ic{ background:#1c1c22; border:1px solid var(--line); color:#aab3c5; min-width:22px; height:22px; border-radius:5px; font-size:12px; cursor:pointer; padding:0 5px; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; flex:none; }

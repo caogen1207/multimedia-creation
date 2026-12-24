@@ -24,7 +24,8 @@ $('btnRun').onclick = async () => {
   $('overlay').classList.add('show');
   $('ovBar').style.width = '0%';
   $('ovLog').innerHTML = '';
-  $('stageSteps').style.display = 'block';
+  // 播放器文字提示整体退役（需求③）：这些元素可能被移除，全部空值保护
+  { const e = $('stageSteps'); if(e) e.style.display = 'block'; }
 
   const steps = 6;
   let done = 0, prog = 0;
@@ -40,7 +41,7 @@ $('btnRun').onclick = async () => {
     prog += 2 + Math.random() * 3;
     if(prog > 100) prog = 100;
     $('ovBar').style.width = prog + '%';
-    $('stageSteps').textContent = '步数：' + Math.min(steps, Math.floor(prog / 100 * steps)) + '/' + steps;
+    { const e = $('stageSteps'); if(e) e.textContent = '步数：' + Math.min(steps, Math.floor(prog / 100 * steps)) + '/' + steps; }
     if(done < logLines.length && prog >= (done + 1) * 100 / logLines.length){
       const l = document.createElement('div');
       l.textContent = logLines[done];
@@ -60,9 +61,9 @@ $('btnRun').onclick = async () => {
       const url = placeholder(640, 360, '#123a2a', '生成结果');
       const st = $('stage');
       st.querySelectorAll('img,video,audio').forEach(n => n.remove());
-      $('stagePh').style.display = 'none';
-      $('stageMeta').style.display = 'block';
-      $('stageSteps').textContent = '步数：6/6';
+      { const e = $('stagePh'); if(e) e.style.display = 'none'; }
+      { const e = $('stageMeta'); if(e) e.style.display = 'block'; }
+      { const e = $('stageSteps'); if(e) e.textContent = '步数：6/6'; }
       const im = document.createElement('img');
       im.src = url;
       st.appendChild(im);
@@ -89,14 +90,16 @@ function buildExportPlan(){
   }));
 }
 window.buildExportPlan = buildExportPlan;
-$('btnExport').onclick = () => {
+const _btnExport = $('btnExport'); // 需求③：保持在 #btnPlMenu 后面，点击「保存：导出当前段」功能不变
+if(_btnExport) _btnExport.onclick = () => {
   const c = selectedClip();
   if(!c) return toast('未选中片段');
   if(c.disabled) return toast('该片段已停用，不计入导出');
   S.lastExportPlan = buildExportPlan().filter(x => x.clipId === c.id);
   toast('导出当前段（演示）：' + c.dur.toFixed(1) + 's 已列入导出单');
 };
-$('btnExportAll').onclick = () => {
+const _btnExportAll = $('btnExportAll'); // 将被移除，空值保护
+if(_btnExportAll) _btnExportAll.onclick = () => {
   const plan = buildExportPlan();
   S.lastExportPlan = plan;
   if(!plan.length) return toast('没有可导出的已生成片段（停用片段不计入导出）');
@@ -106,10 +109,11 @@ $('btnExportAll').onclick = () => {
 /* v3：监视器顶行「覆写」图标钮——点击循环 覆盖→续接→首尾帧（原运行条上的「运行方式」下拉收进这里） */
 const RUN_MODES = ['覆盖', '续接', '首尾帧'];
 if(!S.runMode) S.runMode = 0;
-$('btnMode').onclick = () => {
+const _btnMode = $('btnMode'); // 将被移除，空值保护
+if(_btnMode) _btnMode.onclick = () => {
   S.runMode = (S.runMode + 1) % RUN_MODES.length;
-  $('btnMode').title = '覆写（点击切换：' + RUN_MODES.join(' → ') + '）当前：' + RUN_MODES[S.runMode];
-  $('btnMode').classList.toggle('on', S.runMode !== 0);
+  _btnMode.title = '覆写（点击切换：' + RUN_MODES.join(' → ') + '）当前：' + RUN_MODES[S.runMode];
+  _btnMode.classList.toggle('on', S.runMode !== 0);
   toast('运行方式：' + RUN_MODES[S.runMode]);
 };
 
@@ -134,7 +138,7 @@ function tlNumber(){
   return m ? String(parseInt(m[1], 10)).padStart(2, '0') : '01';
 }
 function setPlayerTitle(kind, a){
-  const el = $('plTitle');
+  const el = $('plTitle'); // 需求③：播放区文字提示整体退役；此处仅保留空值保护供外部调用
   if(!el) return;
   if(kind === 'asset' && a){
     const kb = a.kind === 'vid' ? '视频' : a.kind === 'img' ? '图片' : '音频';
@@ -146,14 +150,21 @@ function setPlayerTitle(kind, a){
   }
 }
 window.setPlayerTitle = setPlayerTitle; // G2：timeline.js 新建/切换时间线后即时刷标题
+// 需求③：播放器左下角时间码 = 分:秒:帧（mm:ss:ff @24fps，不显示小时）
+function fmtTimecodeMSF(sec){
+  const fps = (typeof FPS === 'number' && FPS > 0) ? FPS : 24;
+  const totalF = Math.max(0, Math.round((Number(sec) || 0) * fps));
+  const ff = totalF % fps, totalS = Math.floor(totalF / fps);
+  const ss = totalS % 60, mm = Math.floor(totalS / 60);
+  const p = n => String(n).padStart(2, '0');
+  return p(mm) + ':' + p(ss) + ':' + p(ff);
+}
+window.fmtTimecodeMSF = fmtTimecodeMSF;
 function buildPlayerBar(){
   const run = $('panelRun'); if(!run || run._vBuilt) return; run._vBuilt = true;
-  // V1 标题：顶行左侧（cbar 之前）
-  const t = document.createElement('span');
-  t.id = 'plTitle'; t.className = 'pl-title'; t.dataset.mode = 'timeline';
+  // 需求③：不再创建 #plTitle（播放区所有文字提示全部去掉，参数面板里都有）
   const cbar = run.querySelector('.cbar');
-  if(cbar) cbar.insertBefore(t, cbar.firstChild); else run.appendChild(t);
-  // V2 ≡ 菜单按钮：cbar 右端
+  // V2 ≡ 菜单按钮：cbar 右端（保留原有 ≡ 菜单）
   const eq = document.createElement('button');
   eq.type = 'button'; eq.className = 'tb-ic pl-eq'; eq.id = 'btnPlMenu';
   eq.title = '播放器菜单：调色示波器（开启/关闭）· 导出静帧画面';
@@ -162,10 +173,10 @@ function buildPlayerBar(){
   // V3 底部条
   const bar = document.createElement('div');
   bar.className = 'pl-bar'; bar.id = 'plBar';
-  bar.innerHTML = '<span class="pl-time" id="plTime" title="播放头位置 / 时间轴总长（时:分:秒:帧 @24fps）">00:00:00:00 / 00:00:00:00</span>'
+  bar.innerHTML = '<span class="pl-time" id="plTime" title="播放头位置 / 时间轴总长（分:秒:帧 @24fps）">00:00:00 / 00:00:00</span>'
     + '<span class="pl-center"></span>'
     + '<span class="pl-right">'
-    + '<button type="button" class="tb-ic" id="plZoomBtn" title="预览缩放：适应 → 50% → 100% → 200% 循环">适应</button>'
+    + '<button type="button" class="tb-ic" id="plZoomBtn" title="预览缩放：下拉选择 适应 / 50% / 100% / 200%">适应</button>'
     + '<button type="button" class="tb-ic" id="plFsBtn" title="全屏预览（再点或 Esc 退出）">⛶</button>'
     + '</span>';
   run.appendChild(bar);
@@ -176,25 +187,18 @@ function buildPlayerBar(){
   const tick = () => {
     const el = $('plTime'); if(!el) return;
     try {
-      const cur = fmtTimecode(Math.max(0, Number(S.playT) || 0));
-      const tot = fmtTimecode(Math.max(0, Number(S.total) || 0));
+      const cur = fmtTimecodeMSF(Math.max(0, Number(S.playT) || 0));
+      const tot = fmtTimecodeMSF(Math.max(0, Number(S.total) || 0));
       el.textContent = cur + ' / ' + tot;
     } catch { }
     const z = $('plZoomBtn'); if(z && z._label) z.textContent = z._label;
   };
   setInterval(tick, 250); tick();
-  // 预览缩放：真实缩放预览画面（容器 overflow:hidden）
-  const ZOOMS = [['fit', '适应', 1], ['p50', '50%', 0.5], ['p100', '100%', 1], ['p200', '200%', 2]];
-  let zi = 0;
-  $('plZoomBtn').onclick = () => {
-    zi = (zi + 1) % ZOOMS.length;
-    const [id, label, scale] = ZOOMS[zi];
-    $('plZoomBtn')._label = label;
-    $('plZoomBtn').textContent = label;
-    applyPreviewZoom(id === 'fit' ? 0 : scale);
-    toast('预览缩放：' + label + (id === 'fit' ? '（画面自适应窗口）' : ''));
-  };
-  $('plFsBtn').onclick = () => {
+  // 需求⑤：预览缩放由「自动循环」改为下拉选择（适应 / 50% / 100% / 200%）
+  const zb = $('plZoomBtn');
+  if(zb) zb.onclick = ev => { ev.stopPropagation(); if($('plZoomPop')) closePlZoomPop(); else openPlZoomPop(); };
+  const fs = $('plFsBtn');
+  if(fs) fs.onclick = () => {
     const el = $('panelRun');
     try {
       if(document.fullscreenElement) document.exitFullscreen();
@@ -202,8 +206,36 @@ function buildPlayerBar(){
       else toast('当前环境不支持全屏');
     } catch (e) { toast('全屏失败：' + String((e && e.message) || e)); }
   };
-  setPlayerTitle('timeline');
 }
+function closePlZoomPop(){ const m = $('plZoomPop'); if(m) m.remove(); }
+function openPlZoomPop(){
+  closePlZoomPop();
+  const z = $('plZoomBtn'); if(!z) return;
+  const r = z.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'plZoomPop'; m.className = 'slot-menu';
+  const opts = [['适应', 0], ['50%', 0.5], ['100%', 1], ['200%', 2]];
+  m.innerHTML = '<div class="slot-menu-hd">预览缩放</div>' + opts.map(([lb]) =>
+    '<button type="button" data-pz="' + lb + '">' + (z.textContent.trim() === lb ? '✓ ' : '　') + lb + '</button>').join('');
+  m.addEventListener('click', e => e.stopPropagation());
+  m.querySelectorAll('button').forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const lb = b.dataset.pz, hit = opts.find(x => x[0] === lb);
+    closePlZoomPop();
+    if(!hit || !z.isConnected) return;
+    z._label = lb; z.textContent = lb;
+    applyPreviewZoom(hit[1]);
+    toast('预览缩放：' + lb + (hit[1] === 0 ? '（画面自适应窗口）' : ''));
+  });
+  document.body.appendChild(m);
+  m.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 140)) + 'px';
+  m.style.top = Math.max(4, r.top - m.offsetHeight - 4) + 'px';
+}
+document.addEventListener('click', e => {
+  const m = $('plZoomPop');
+  if(m && !m.contains(e.target) && !(e.target && e.target.id === 'plZoomBtn')) closePlZoomPop();
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closePlZoomPop(); });
 function applyPreviewZoom(scale){
   const st = $('stage'); if(!st) return;
   st.classList.toggle('pl-fit', !scale);

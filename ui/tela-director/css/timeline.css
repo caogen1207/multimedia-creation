@@ -289,17 +289,30 @@
    现：① 给 #panelRun 立定位基准，播放条只在播放器面板内（不越过 #panelRun 右缘、不进 .bottomrow/#panelTl）；
    ② 居中层本身不吞事件，只有按钮本身可点；时间码文本同理不吞。 */
 #panelRun{ position:relative; }
+/* 需求③：播放区所有文字提示彻底隐藏（timeline.js/media.js 仍可能写 display/textContent，CSS 兜底且不报错） */
+.pl-title, .stage .meta, .stage .steps, .stage .ph{ display:none!important; }
+/* 需求④：顶部按钮固定贴在播放器四周，不随窗口缩放收纳/换行/改变相对位置 */
+.cbar{ flex:none; flex-wrap:nowrap; overflow:visible; }
+.cbar > *{ flex:none; }
+/* 需求④：播放器内素材自适应窗口长宽 */
+#stage{ position:relative; overflow:hidden; }
+#stage img, #stage video, #stage .mt-video{
+  width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain;
+  position:absolute; inset:0;
+}
 .pl-title{ color:#c6cfdc; font-size:12px; margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:44%; }
 .pl-title[data-mode="asset"]{ color:var(--cyan); }
-.pl-bar{ position:absolute; left:0; right:0; bottom:0; max-width:100%; height:38px; display:flex; align-items:center; gap:10px;
+.pl-bar{ position:absolute; left:0; right:0; bottom:0; max-width:100%; height:36px; display:flex; align-items:center; gap:10px; flex-wrap:nowrap;
   padding:0 12px; background:linear-gradient(180deg, rgba(10,10,14,0) 0%, rgba(10,10,14,.82) 55%); z-index: 6; pointer-events:none; }
 .pl-bar > *{ pointer-events:auto; }
-.pl-time{ font-family:Consolas,monospace; font-size:11px; color:#d7dee8; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
+.pl-time{ height:22px; line-height:22px; font-family:Consolas,monospace; font-size:11px; color:#d7dee8; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
 .pl-center{ flex:1; display:flex; justify-content:center; pointer-events:none; }
 .pl-center > *{ pointer-events:auto; }
-.pl-play{ width:34px; height:30px; border-radius:8px; font-size:14px; background:#23232c; }
-.pl-right{ display:flex; gap:6px; align-items:center; }
-#plZoomBtn{ min-width:38px; font-size:10.5px; }
+.pl-play{ width:22px; min-width:22px; height:22px; border-radius:5px; font-size:12px; background:#23232c;
+  padding:0; display:inline-flex; align-items:center; justify-content:center; line-height:1; }
+.pl-right{ display:flex; gap:6px; align-items:center; flex-wrap:nowrap; }
+.pl-right .tb-ic{ width:22px; min-width:22px; height:22px; border-radius:5px; font-size:12px; padding:0 3px; display:inline-flex; align-items:center; justify-content:center; }
+#plZoomBtn{ min-width:38px; width:auto; font-size:10.5px; }
 #stage.pl-fit img, #stage.pl-fit video{ max-width:100%; max-height:100%; object-fit:contain; }
 #stage img, #stage video{ transition:transform .12s ease-out; }
 /* V2：调色示波器浮层（Waveform + Vectorscope） */
@@ -311,17 +324,19 @@
 .pl-sc-box canvas{ border:1px solid var(--line); border-radius:6px; background:#0c0c11; }
 .pl-sc-note{ font-size:9.5px; color:#e8b04b; line-height:1.5; }
 /* 参数面板两级结构：顶 5 大分类 + 左竖子菜单 + 内容区（沿用 OverflowBar in-flow ▾ 预算收纳，窄窗零裁切） */
-.pf-tabs{ display:flex; flex-wrap:nowrap; gap:3px; padding:6px 6px 0; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
+.pf-tabs{ display:flex; align-items:center; flex-wrap:nowrap; gap:3px; padding:3px 8px; border-bottom:1px solid var(--line); overflow:hidden; position:relative; flex:none; }
 .pf-tabs .ovf-btn{ flex:none; align-self:center; }
-.pf-tab{ flex:none; border:1px solid transparent; background:transparent; color:var(--dim); font-size:11px; padding:5px 7px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+.pf-tab{ flex:none; border:1px solid transparent; background:transparent; color:var(--dim); font-size:10px; line-height:1.2;
+  padding:1px 6px 2px; min-height:31px; display:inline-flex; align-items:center; gap:3px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+.pf-tab .gi{ font-size:13px; line-height:1.1; }
 .pf-tab:hover{ color:var(--txt); background:#16161c; }
 .pf-tab.on{ color:var(--cyan); background:rgba(34,211,238,.10); border-color:rgba(34,211,238,.28); box-shadow:inset 0 -2px 0 var(--cyan); }
 .pf-tabbody{ display:flex; min-height:0; flex:1; overflow:hidden; }
-.pf-side{ width:48px; flex:none; display:flex; flex-direction:column; gap:2px; padding:6px 2px; border-right:1px solid var(--line); background:#101014; overflow:hidden; }
+.pf-side{ width:38px; flex:none; display:flex; flex-direction:column; gap:2px; padding:5px 1px; border-right:1px solid var(--line); background:#101014; overflow:hidden; }
 .pf-side[hidden]{display:none}
 .pf-side button{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%; flex:none;
-  border:none; background:transparent; color:var(--dim); border-radius:6px; padding:5px 2px; cursor:pointer; white-space:nowrap; font-size:10px; line-height:1.2; }
-.pf-side button .si{ font-size:13px; line-height:1; }
+  border:none; background:transparent; color:var(--dim); border-radius:6px; padding:4px 1px; cursor:pointer; white-space:nowrap; font-size:9.5px; line-height:1.2; }
+.pf-side button .si{ font-size:12px; line-height:1; }
 .pf-side button:hover{ color:var(--txt); background:#1a1a22; }
 .pf-side button.on{ color:var(--cyan); background:rgba(34,211,238,.12); box-shadow:inset 2px 0 0 var(--cyan); }
 .pf-main{ flex:1; min-width:0; min-height:0; overflow:auto; padding:4px 6px 8px; }

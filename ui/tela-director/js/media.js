@@ -4,7 +4,7 @@
    两维求交 + 名字检索(S.q)。「已用」不再作筛选项，只留卡片角标(P1)。收藏 localStorage 持久 + M2 快照同步。 */
 (function injectStyle(){
   const st = document.createElement('style');
-  st.textContent = '.m-funnel{overflow-y:auto;min-height:0}'
+  st.textContent = ''
     + '.favmark{position:absolute;top:2px;left:3px;z-index:3;font-size:12px;color:#f5b942;text-shadow:0 1px 2px #000}'
     + '.m-import-menu{position:fixed;z-index:60;background:#181d23;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}'
     + '.m-import-menu button{border:none;background:#222831;color:#dfe9ef;font-size:12px;padding:7px 12px;border-radius:6px;cursor:pointer;text-align:left;white-space:nowrap}'
@@ -32,23 +32,38 @@ function refCardEl(r, idx){
 }
 function renderRefs(){
   const head = $('clipRefsHead'), g = $('clipRefsGrid');
-  if(!g || !head) return;
-  const show = (S.src === 'clip');
-  head.hidden = !show; g.hidden = !show;
-  const cnt = $('refUse'); if(cnt) cnt.textContent = S.refs.filter(r => r.sel).length;
-  if(!show) return;
-  g.innerHTML = '';
-  S.refs.forEach((r, idx) => g.appendChild(refCardEl(r, idx)));
-  const add = document.createElement('div');
-  add.className = 'addcard';
-  add.innerHTML = '<div class="thumb"><span class="ac-plus">＋</span></div><span class="ac-name">添加参考图</span>'; // 操作卡：名称行同高同位，但不参与截断（短标签原样显示）
-  add.onclick = () => pickFiles('ref');
-  g.appendChild(add);
-  applyGridLayout(S.layout);
-  fitCardNames(g); watchGridFit(g); observeLazyMedia(g); // 片段视图参考卡同样一行 + 中间省略
+  // 需求②：原「片段参考图·当前段用」独立板块退役，「引用」视图统一用 #allGrid 渲染
+  if(head) head.hidden = true;
+  if(g) g.hidden = true;
 }
 
 function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.srcId === a.id || x.url === a.url); } // P1：已排进时间轴的素材标"已添加"（批次B起只作角标，不再是筛选项）
+
+/* 需求②：「引用」视图 —— 点选素材卡记入 S.refSrcId，仅显示与该素材有可解释引用关系的素材。
+   关系口径（近似且如实）：① 当前片段参考图集 S.refs 内同组项；② 时间轴片段/音频段直接引用该素材时，
+   同片段的其它引用素材（refs / versions / 同起止音频对应的视频片段）。无明确关系则空态，不造数据。 */
+function refSourceSet(){
+  const ids = new Set(), urls = new Set();
+  const src = S.all.find(a => a.id === S.refSrcId) || null;
+  if(!src) return { ids, urls, hasSrc:false, note:'点选任意素材卡 —— 这里显示它引用到的关联素材（同一片段的参考图 / 时间轴引用关系）' };
+  const put = r => { if(!r) return; if(r.id != null && r.id !== src.id) ids.add(r.id); if(r.url && r.url !== src.url) urls.add(r.url); };
+  const clips = (S.clips || []).concat(S.clips2 || []);
+  if((S.refs || []).some(r => r.url === src.url || r.name === src.name)) (S.refs || []).forEach(put);
+  clips.forEach(c => {
+    const hit = c.srcId === src.id || (c.versions || []).indexOf(src.url) >= 0;
+    if(!hit) return;
+    (c.refs || []).forEach(put);
+    (c.versions || []).forEach(u => { if(u && u !== src.url) urls.add(u); });
+    (S.refs || []).forEach(put);
+  });
+  (S.auds || []).forEach(a => {
+    if(a.srcId === src.id || a.url === src.url){
+      clips.forEach(c => { if(Math.abs(c.start - a.start) <= 0.5 && c.srcId != null && c.srcId !== src.id) ids.add(c.srcId); });
+    }
+  });
+  return { ids, urls, hasSrc:true, note:'该素材暂无可判定的引用关系（仅按同片段参考图 / 时间轴引用关系判定，不造数据）' };
+}
+window.refSourceSet = refSourceSet;
 
 /* —— 收藏（localStorage 持久；M2 快照里有 favs 数组，还原时覆盖 —— 见 tela-store） —— */
 const FAV_LS = 'qstudio.tela.favs';
@@ -219,10 +234,11 @@ function renderAll(){
   g.innerHTML = '';
   const q = (S.q || '').trim().toLowerCase();
   const src = S.src || 'all', m = S.mtype || 'all';
-  const ref = (src === 'clip') ? selectedRefIds() : null;
+  const ref = (src === 'clip') ? refSourceSet() : null;
   const list = S.all.filter(a => {
     if(!matchType(a, m)) return false;
-    if(src === 'clip' && !((a.id && ref.ids.has(a.id)) || ref.urls.has(a.url))) return false;
+    // 需求②：「引用」视图默认清空，只在点选某素材后显示与它有可解释引用关系的素材
+    if(src === 'clip' && !((a.id && ref.ids.has(a.id)) || (a.url && ref.urls.has(a.url)))) return false;
     if(src === 'fav' && !isFav(a)) return false;
     if(q && String(a.name || '').toLowerCase().indexOf(q) < 0) return false;
     return true;
@@ -231,7 +247,7 @@ function renderAll(){
   if(!list.length){
     const tip = document.createElement('div');
     tip.style.cssText = 'grid-column:1/-1;color:var(--dim2);font-size:12px;padding:8px 2px';
-    if(src === 'clip') tip.textContent = ref.nSel ? '选中的片段没有引用媒体架里的素材' : '点选时间轴上的片段 —— 它引用的素材会全部显示在这里';
+    if(src === 'clip') tip.textContent = ref.note;
     else if(src === 'fav') tip.textContent = '还没有收藏 —— 右键素材卡选「☆ 收藏」；已收藏的素材带 ★ 角标';
     else tip.textContent = S.all.length ? '没有符合当前「来源 × 类型 × 检索」组合的素材' : '媒体架还空着 —— 用顶行「导入」引入本地目录或单/多个文件';
     g.appendChild(tip);
@@ -264,6 +280,7 @@ function renderAll(){
       if(e.target.classList.contains('del')){
         window.mediaDeleteAsset(a);
       } else {
+        S.refSrcId = a.id; // 需求②：点选素材卡记录引用源，供「引用」视图计算关联素材
         previewAsset(a);
       }
       renderAll();
@@ -284,16 +301,18 @@ function updateStat(){
   const srcL = (typeof SRC_LABEL !== 'undefined' && SRC_LABEL[S.src]) || '全部';
   const typeL = (typeof TYPE_LABEL !== 'undefined' && TYPE_LABEL[S.mtype || 'all']) || '全部';
   const n = list.length;
-  $('mediaCnt').textContent = srcL + '×' + typeL + ' · ' + n + ' 项'; // 批次D1-2「段 x」退役 / D2-7 计数随两维动态
+  const cnt = $('mediaCnt'); if(cnt) cnt.textContent = srcL + '×' + typeL + ' · ' + n + ' 项';
   const sh = $('allSubhead'); if(sh) sh.textContent = srcL + '素材 · ' + typeL;
-  if(S.mtype && S.mtype !== 'all'){ $('filterStat').textContent = n + ' 项'; return; } // 选定具体类型维：显示该维计数
+  const fs = $('filterStat');
+  if(!fs) return; // 需求②：提示行已删除，空值保护
+  if(S.mtype && S.mtype !== 'all'){ fs.textContent = n + ' 项'; return; } // 选定具体类型维：显示该维计数
   const i = list.filter(a => a.kind === 'img').length;
   const v = list.filter(a => a.kind === 'vid').length;
   const u = list.filter(a => a.kind === 'aud').length;
   const used = list.filter(isUsedAsset).length;
-  $('filterStat').textContent = '图 ' + i + ' · 视频 ' + v + ' · 音频 ' + u + ' · 已用 ' + used;
+  fs.textContent = '图 ' + i + ' · 视频 ' + v + ' · 音频 ' + u + ' · 已用 ' + used;
 }
-const SRC_LABEL = { all: '全部', clip: '片段', fav: '收藏' };
+const SRC_LABEL = { all: '全部', clip: '引用', fav: '收藏' };
 const TYPE_LABEL = { all: '全部', img: '图片', vid: '视频', mus: '音乐', voi: '语音', char: '角色', scene: '场景', prop: '道具', comp: '构图' };
 
 /* —— 顶行：来源/语境维（全部/片段/收藏 是筛选位，再点已选 = 回到全部；导入是动作位不落筛选态） —— */
@@ -307,14 +326,12 @@ document.querySelectorAll('#mTabs .mt[data-src]').forEach(b => {
     renderAll();
   };
 });
-/* —— 左列：类型维（再点已选 = 回到全部） —— */
-document.querySelectorAll('#mFunnel button[data-m]').forEach(b => {
-  b.onclick = () => {
-    S.mtype = (S.mtype === b.dataset.m) ? 'all' : b.dataset.m;
-    document.querySelectorAll('#mFunnel button[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === S.mtype));
-    renderAll();
-  };
-});
+/* —— 需求①：类型维下拉（与顶行来源维求交，两维筛选/搜索/排序全部照常生效） —— */
+(function initFunnelSel(){
+  const sel = $('mFunnelSel'); if(!sel) return;
+  sel.value = S.mtype || 'all';
+  sel.onchange = () => { S.mtype = sel.value || 'all'; renderAll(); if(window.TelaStore) TelaStore.markDirty(); };
+})();
 $('mediaSearch').oninput = e => { S.q = e.target.value; renderAll(); };
 
 /* —— 批次C：排序下拉 + 升降钮 + 卡片缩放 −/＋（localStorage + M2 快照 ui 持久） —— */
@@ -607,11 +624,13 @@ function previewAsset(a){
    ResizeObserver 监听菜单栏宽度；放不下时最右侧出现 ▾ 按钮（占位不悬浮、不遮挡），
    点击下拉展示溢出的按钮（保留原事件）；宽度恢复后按钮回归、▾ 消失。
    支持 shrinkSelector：溢出时先收缩指定元素（如搜索框），仍不够再收纳。 */
-window.OverflowBar = (function(){
-  const insts = [];
-  function setup(bar, opts){
-    if(!bar || bar._ovf) return null;
-    bar._ovf = true;
+  window.OverflowBar = (function(){
+    const insts = [];
+    function setup(bar, opts){
+      if(!bar) return null;
+      const old = insts.find(x => x.bar === bar);
+      if(old){ old.adjust(); return old; } // 同节点幂等复用：避免重复挂 ▾ 与 ResizeObserver
+      bar._ovf = true;
     opts = opts || {};
     const shrinkSel = opts.shrinkSelector || null;
     const btn = document.createElement('button');
@@ -794,11 +813,14 @@ window.OverflowBar = (function(){
   return { setup, insts };
 })();
 document.addEventListener('DOMContentLoaded', function(){
+  // 需求③：#btnExport 固定排在 #btnPlMenu(≡) 后；run.js 在同步阶段插入 ≡，此处重排一次
+  const cbar = document.querySelector('.cbar'), exp = $('btnExport'), eq = $('btnPlMenu');
+  if(cbar && exp && eq && eq.nextElementSibling !== exp) cbar.insertBefore(exp, eq.nextSibling);
+  // 需求③：.cbar 按钮固定不参与溢出收纳（贴在播放器四周），故不再 OB.setup('.cbar')
   const OB = window.OverflowBar;
   if(!OB) return;
   OB.setup(document.getElementById('mTabs'));
   OB.setup(document.querySelector('.m-search'), { shrinkSelector: '.sbox' });
   OB.setup(document.querySelector('.tl-a'));
-  OB.setup(document.querySelector('.cbar'));
   OB.setup(document.querySelector('.tdm-menus'));
 });
