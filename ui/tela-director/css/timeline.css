@@ -363,9 +363,9 @@
 .pf-tab .gi{ font-size:11px; line-height:1; }
 .pf-tab:hover{ color:var(--txt); background:#16161c; }
 .pf-tab.on{ color:var(--cyan); background:rgba(56,189,248,.14); border-color:rgba(56,189,248,.38); box-shadow:none; }
-.pf-side{ width:auto; flex:none; flex-direction:row; align-items:center; gap:4px; padding:2px 6px; margin:3px 6px 0;
-  border:1px solid rgba(56,189,248,.22); border-radius:6px; background:rgba(56,189,248,.07); overflow:hidden; }
-.pf-side button{ flex-direction:row; justify-content:center; width:auto; height:22px; padding:1px 9px; font-size:10px; border-radius:5px; }
+.pf-side{ width:auto; flex:none; flex-direction:row; align-items:center; gap:2px; padding:1px 2px; margin:0 2px 1px; border:1px solid rgba(56,189,248,.14); border-radius:6px; background:rgba(56,189,248,.03); }
+.pf-side button{ flex-direction:row; justify-content:center; width:auto; height:22px; padding:1px 8px; font-size:10px; border-radius:5px; border:1px solid transparent; background:transparent; color:var(--dim); cursor:pointer; white-space:nowrap; }
+.pf-side button:hover{ color:var(--txt); background:rgba(255,255,255,.05); }
 .pf-side button .si{ display:none; }
 .pf-side button.on{ color:var(--cyan); background:rgba(56,189,248,.18); border:1px solid rgba(56,189,248,.36); box-shadow:none; }
 .pf-tabbody{ display:flex; min-height:0; flex:1; overflow:hidden; }

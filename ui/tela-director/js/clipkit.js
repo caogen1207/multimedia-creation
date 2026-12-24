@@ -25,7 +25,7 @@
     '.ovf-dd button{display:block; text-align:left; border:none; background:transparent; color:#ccd4e2; font-size:12px; padding:6px 9px; border-radius:6px; cursor:pointer}',
     '.ovf-dd button:hover{background:rgba(108,140,255,.16); color:#fff}',
     // P21：提示词窗内参数面
-    '.pface{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:9px; padding:4px 3px}',
+    '.pface{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:3px; padding:3px 3px}',
     '.pface[hidden]{display:none}',
     '.pf-group{border:1px solid var(--line); border-radius:9px; background:#101014; flex:none}',
     '.pf-hd{display:flex; align-items:center; gap:7px; padding:7px 11px; font-size:12px; font-weight:600; color:#c6cfdc; cursor:pointer; user-select:none}',
