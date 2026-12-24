@@ -20,7 +20,7 @@
 			let b = el.querySelector('.tl-group-tag');
 			if(gid){
 				if(!b){ b = document.createElement('span'); b.className = 'tl-group-tag'; el.appendChild(b); }
-				b.textContent = '组' + groupNo(gid);
+				b.textContent = '组' + groupNo(gid); b.style.left = ''; b.style.right = '3px';
 			} else if(b) b.remove();
 		});
 		// 音频：在轨道上叠组标记（不干扰 canvas 波形）
@@ -45,7 +45,7 @@
 
 	const style = document.createElement('style');
 	style.textContent = [
-		'.tl-group-tag{position:absolute;top:2px;left:3px;z-index:5;font-size:9px;line-height:12px;padding:0 4px;border-radius:4px;',
+		'.tl-group-tag{position:absolute;top:2px;right:3px;z-index:5;font-size:9px;line-height:12px;padding:0 4px;border-radius:4px;',
 		'background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.55);color:#bae6fd;pointer-events:none;white-space:nowrap}',
 		'.tl-grouped{outline:1px solid rgba(56,189,248,.45);outline-offset:-1px}',
 		'.tl-group-aud-layer{position:absolute;inset:0;pointer-events:none;z-index:6}',

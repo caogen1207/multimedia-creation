@@ -233,11 +233,11 @@
 		if (bodyH < need && aShow) { aShow = false; need -= AUD_MIN; } // 折叠顺序自下而上：音频轨先收（剪映）
 		if (bodyH < need && subShow) { subShow = false; need -= SUBH; } // 字幕轨第二收
 		if (bodyH < need && sShow) { sShow = false; need -= SUB_MIN; }  // 最后收次级视频轨；主轨永远保留（硬规则）
-		const s = sShow ? SUB_MIN : 0;
-		const a = aShow ? AUD_MIN : 0;
+		/* 所有轨道同高、与主轨同步：主轨高度滑杆改一次全部一起变；窗口变矮只整轨折叠，绝不压缩轨道高度 */
 		root.setProperty("--vtrackH", v + "px");
-		root.setProperty("--vtrack2H", s + "px");
-		root.setProperty("--atrackH", a + "px");
+		root.setProperty("--vtrack2H", v + "px");
+		root.setProperty("--atrackH", v + "px");
+		root.setProperty("--trackH", v + "px");
 		if (sEl) sEl.style.display = sShow ? "" : "none";
 		if (gS) gS.style.display = sShow ? "" : "none";
 		if (aEl) aEl.style.display = aShow ? "" : "none";
@@ -300,8 +300,9 @@
 		const prefH = window.TLPrefs && Number(window.TLPrefs.trackHeight); // T4：轨道高度偏好
 		const hMain = Number.isFinite(prefH) && prefH > 0 ? Math.max(48, Math.min(140, prefH)) : 48;
 		root.setProperty("--vtrackH", hMain + "px");
-		root.setProperty("--vtrack2H", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.55)) : 40) + "px");
-		root.setProperty("--atrackH", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.5)) : 48) + "px");
+		root.setProperty("--vtrack2H", hMain + "px");
+		root.setProperty("--atrackH", hMain + "px");
+		root.setProperty("--trackH", hMain + "px");
 		const aShow = hasAud && !S.tlHideAud, sShow = hasV2 && !S.tlHideSub, subShow = hasSub && !S.tlHideSubs;
 		const setDisp = (sel, on) => { const el = brow.querySelector(sel); if (el) el.style.display = on ? "" : "none"; };
 		setDisp("#vTrack2", sShow); setDisp("#aTrack", aShow); setDisp(".tl-strack", subShow);
