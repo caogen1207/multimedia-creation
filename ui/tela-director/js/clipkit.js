@@ -628,6 +628,13 @@
     // 清 innerHTML 前先救出大文本框节点：必须按 id 从全文档取（若已先从 pf 摘出，pf.contains 为假会漏救，导致节点被 innerHTML 连坐销毁）
     const sb = $id('scriptBox');
     if(sb && sb.parentElement) sb.parentElement.removeChild(sb);
+    // 非提示词页（采样/引擎/模型/生成信息）也把 #scriptBox 保活在文档内的隐藏容器，
+    // 否则 getElementById('scriptBox') 返回 null，点「▶ 运行」会误判提示词为空（存档 S.scriptText 其实有内容）
+    if(sb && ((videoTab !== 'prompt') || (videoGroup !== 'gen'))){
+      let keep = $id('scriptBoxKeep');
+      if(!keep){ keep = document.createElement('div'); keep.id = 'scriptBoxKeep'; keep.hidden = true; document.body.appendChild(keep); }
+      keep.appendChild(sb);
+    }
     // 需求④：标签库若正搬在提示词子窗 #pfTagsDock 内，先救出避免被 pf.innerHTML 连坐销毁
     const pt = $id('panelTags');
     if(pt && pt.parentElement && pt.parentElement.id === 'pfTagsDock'){

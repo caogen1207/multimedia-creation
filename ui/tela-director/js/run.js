@@ -30,7 +30,7 @@ $('btnRun').onclick = async () => {
   const c = selectedClip();
   const sb = $('scriptBox');
   // 提示词以「AI生成→提示词」页的 #scriptBox 当前值为准；空串必须被校验拦下，不回退成片段旧 prompt 掩盖问题
-  const prompt = sb ? sb.value : ((c && c.genParams && c.genParams.prompt) || '');
+  const prompt = (sb && sb.value) || (typeof S !== 'undefined' && typeof S.scriptText === 'string' ? S.scriptText : '') || ((c && c.genParams && c.genParams.prompt) || '');
   if(location.protocol === 'file:'){
     toast('file:// 下无生成后端，请在 DSH 插件网页中打开导演台后运行');
     return;
@@ -128,6 +128,7 @@ $('btnRun').onclick = async () => {
       if(window.updateInfo) updateInfo();
       if(window.TelaStore && typeof window.TelaStore.markDirty === 'function') window.TelaStore.markDirty();
     }
+    try { if(window.ClipKit && window.ClipKit.captureCaseCover) window.ClipKit.captureCaseCover(url); } catch(e){ }
     try { if(window.mediaReloadAssets) await window.mediaReloadAssets(); } catch(e){ }
     try {
       if(window.previewAsset) window.previewAsset({ kind: 'vid', url, name: c ? c.name : j.file });
