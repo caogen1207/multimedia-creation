@@ -92,11 +92,14 @@
   font-size:8px; color:#fff; white-space:nowrap; }
 
 /* ---- 播放头 ---- */
+/* G3 返修：播放头此前吞事件——蓝线 z-index:7 且 ::before 抓握带宽 10px，把紧挨播放头的片段/音频边缘热区整片盖住
+   （实测 x=94..98 的第一命中是 DIV.tl-playhead，音频块前沿裁剪完全点不到）。
+   现把抓握带从 10px 收到 6px、顶部把手 8px：蓝线仍可抓可拖（T3 行为不变），片段边缘热区露出来可裁。 */
 .tl-playhead{ position:absolute; top:0; bottom:0; width:2px; background:var(--blue);
   z-index:7; pointer-events:auto; cursor:ew-resize; } /* T3：可抓住拖动（全轨范围） */
-.tl-playhead::before{ content:""; position:absolute; left:-4px; top:0; bottom:0; width:10px; cursor:ew-resize; }
-.tl-playhead .ph-cap{ position:absolute; top:0; left:-4px; width:10px; height:10px;
-  background:var(--blue); border-radius:2px 2px 5px 5px; }
+.tl-playhead::before{ content:""; position:absolute; left:-3px; top:0; bottom:0; width:6px; cursor:ew-resize; }
+.tl-playhead .ph-cap{ position:absolute; top:0; left:-3px; width:8px; height:10px;
+  background:var(--blue); border-radius:2px 2px 5px 5px; cursor:ew-resize; }
 
 /* P7/P22：工具钮分组随顶行菜单 tb-group（base.css）；不适用按钮置灰留位（剪映式：置灰但不消失）→ .tb-ic.off */
 /* P18：空时间轴引导（剪映式"拖素材开始"） */
@@ -281,13 +284,20 @@
 .gen-chip .spk{ position:relative; display:inline-block; line-height:1; }
 .gen-chip .spk.mute::after{ content:""; position:absolute; left:-2px; top:50%; width:13px; height:2px; background:#f2545b; border-radius:2px; transform:rotate(-45deg); }
 /* V 播放器改造：标题 / 底部条 / 预览缩放 */
+/* G1 返修：播放条此前锚错——#panelRun 是 static，.pl-bar 的 absolute 直接锚到更外层，
+   实测横跨整个 1400 视口（pl-bar 0→1400 / pl-center 173 起宽 1138），把时间轴音轨整片盖住，
+   且 .pl-center(flex:1) 继承 pointer-events:auto 吞掉真实鼠标事件 → 音频块无法拖动/裁剪。
+   现：① 给 #panelRun 立定位基准，播放条只在播放器面板内（不越过 #panelRun 右缘、不进 .bottomrow/#panelTl）；
+   ② 居中层本身不吞事件，只有按钮本身可点；时间码文本同理不吞。 */
+#panelRun{ position:relative; }
 .pl-title{ color:#c6cfdc; font-size:12px; margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:44%; }
 .pl-title[data-mode="asset"]{ color:var(--cyan); }
-.pl-bar{ position:absolute; left:0; right:0; bottom:0; height:38px; display:flex; align-items:center; gap:10px;
+.pl-bar{ position:absolute; left:0; right:0; bottom:0; max-width:100%; height:38px; display:flex; align-items:center; gap:10px;
   padding:0 12px; background:linear-gradient(180deg, rgba(10,10,14,0) 0%, rgba(10,10,14,.82) 55%); z-index: 6; pointer-events:none; }
 .pl-bar > *{ pointer-events:auto; }
-.pl-time{ font-family:Consolas,monospace; font-size:11px; color:#d7dee8; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.pl-center{ flex:1; display:flex; justify-content:center; }
+.pl-time{ font-family:Consolas,monospace; font-size:11px; color:#d7dee8; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
+.pl-center{ flex:1; display:flex; justify-content:center; pointer-events:none; }
+.pl-center > *{ pointer-events:auto; }
 .pl-play{ width:34px; height:30px; border-radius:8px; font-size:14px; background:#23232c; }
 .pl-right{ display:flex; gap:6px; align-items:center; }
 #plZoomBtn{ min-width:38px; font-size:10.5px; }
