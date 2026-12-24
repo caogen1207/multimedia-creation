@@ -88,6 +88,9 @@
     '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar{width:6px;height:6px}',
     '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar-thumb{background:rgba(126,160,180,.32);border-radius:6px}',
     '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar-track{background:transparent}',
+    // 多选状态条：框选多项时替换单块参数视图，避免把某块参数错当成全部
+    '.pf-multi-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;border:1px solid rgba(56,189,248,.32);border-radius:8px;background:rgba(56,189,248,.08);font-size:11px;color:var(--cyan);margin:2px 0}',
+    '.pf-multi-bar .btn{font-size:10px;padding:2px 7px}',
     // 提示词页默认：提示词区略收，把高度让给标签库（约多显示 2 行预设；用户拖过的 inline 高度仍优先）
     '.rightcol > #panelTags.taglib{height:252px}',
     // 标签库紧凑层次：分类 tabs / 已用小标题 / 预设小标题(网格整行) / chips 紧凑 / 细滚动条
@@ -634,9 +637,24 @@
       // 切到其它一级/二级页时不能变成右列独立窗占位
       pt.style.display = 'none';
     }
-    const html = face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace();
+    const selN = (S.clips.concat(S.clips2).filter(x => x.sel).length + S.auds.filter(x => x.sel).length + S.subs.filter(x => x.sel).length);
+    const multiBar = selN > 1
+      ? '<div class="pf-multi-bar" data-multi-bar>已选 <b>' + selN + '</b> 项（视频 ' + S.clips.concat(S.clips2).filter(x => x.sel).length + ' · 音频 ' + S.auds.filter(x => x.sel).length + '）'
+        + '<button type="button" class="btn" data-multi-act="copy">⧉ 复制</button>'
+        + '<button type="button" class="btn" data-multi-act="del">🗑 删除</button>'
+        + '<button type="button" class="btn" data-multi-act="clear">取消选择</button></div>'
+      : '';
+    const html = multiBar + (face === 'video' ? videoFace(selectedClip()) : face === 'audio' ? audioFace(curAud) : face === 'subs' ? subsFace(curSub) : propsFace());
     pf.innerHTML = html;
     bindFace(pf);
+    if(selN > 1) pf.querySelectorAll('[data-multi-act]').forEach(b => {
+      b.onclick = () => {
+        const act = b.dataset.multiAct;
+        if(act === 'del') deleteSelected();
+        else if(act === 'copy') copyMultiSelected();
+        else if(act === 'clear'){ S.clips.concat(S.clips2).forEach(x => { x.sel = false; }); S.auds.forEach(x => { x.sel = false; }); S.subs.forEach(x => { x.sel = false; }); layout(); renderFace(); }
+      };
+    });
     if(videoTab === 'info' && typeof window.renderGenInfo === 'function') window.renderGenInfo();
     if(window.OverflowBar){
       const bar = pf.querySelector('#pfGroups');
@@ -1260,6 +1278,23 @@
   /* T1②+T2：统一删除选中对象——视频/音频/字幕都能被 Del、工具条垃圾桶删掉。
      主轨走波纹删除：layout()→packMain() 后面段自动左移贴紧；删完空轨由 layout()→tlFit 自动隐藏。 */
   function deleteSelected(){
+    const refs = window.tlSelectedRefs ? window.tlSelectedRefs() : [];
+    if(refs.length > 1){
+      if(window.pushUndo) window.pushUndo('批量删除 ' + refs.length + ' 项');
+      const cset = new Set(refs.filter(x => x.kind === 'clip').map(x => x.ref));
+      const aset = new Set(refs.filter(x => x.kind === 'aud').map(x => x.ref));
+      const sset = new Set(refs.filter(x => x.kind === 'sub').map(x => x.ref));
+      S.clips = S.clips.filter(x => !cset.has(x));
+      S.clips2 = S.clips2.filter(x => !cset.has(x));
+      if(!S.clips2.length) S.createV2 = false;
+      S.auds = S.auds.filter(x => !aset.has(x));
+      S.subs = S.subs.filter(x => !sset.has(x));
+      curClip = null; curAud = null; curSub = null;
+      layout();
+      if(face === 'video'){ if(selectedClip()){ curClip = selectedClip(); renderFace(); } else showFace('props'); }
+      toast('已删除选中的 ' + refs.length + ' 项');
+      return true;
+    }
     const c = selectedClip();
     if(c){
       const key = trackKeyOf(c);
@@ -1383,6 +1418,32 @@
     if(c.disabled) return toast('片段已停用，启用后才能复制');
     S._copy = { kind: 'clip', dur: c.dur, join: c.join, versions: c.versions.slice(), cur: c.cur, gen: c.gen, tags: c.tags.slice(), name: c.name };
     toast('已复制片段（Ctrl+V 粘贴到选中段之后）');
+  }
+  function copyMultiSelected(){
+    const refs = window.tlSelectedRefs ? window.tlSelectedRefs() : [];
+    if(refs.length < 2){ const c = selectedClip(); if(c) copyClip(c); return; }
+    S._copy = {
+      kind: 'batch',
+      clips: refs.filter(x => x.kind === 'clip').map(x => Object.assign({}, x.ref)),
+      auds: refs.filter(x => x.kind === 'aud').map(x => Object.assign({}, x.ref))
+    };
+    toast('已复制 ' + refs.length + ' 项（Ctrl+V 粘贴到时间轴末尾）');
+  }
+  function pasteMulti(){
+    const cp = S._copy; if(!cp || cp.kind !== 'batch') return false;
+    if(tkLocked('v1')){ toast(tkLockName('v1')); return true; }
+    const clipRefs = cp.clips || [], audRefs = cp.auds || [];
+    const minC = clipRefs.length ? Math.min.apply(null, clipRefs.map(c => c.start)) : 0;
+    const minA = audRefs.length ? Math.min.apply(null, audRefs.map(a => a.start)) : 0;
+    const base = S.total;
+    if(window.pushUndo) window.pushUndo('批量粘贴 ' + (clipRefs.length + audRefs.length) + ' 项');
+    S.clips.concat(S.clips2).forEach(x => { x.sel = false; }); S.auds.forEach(x => { x.sel = false; });
+    clipRefs.forEach(c => S.clips.push(Object.assign({}, c, { id: uid(), start: Math.round((base + c.start - minC) * 1000) / 1000, sel: true, versions: (c.versions || []).slice(), tags: (c.tags || []).slice() })));
+    if(S.clips.length) packMain();
+    audRefs.forEach(a => S.auds.push(Object.assign({}, a, { id: uid(), start: Math.round((base + a.start - minA) * 1000) / 1000, sel: true })));
+    layout(); renderFace();
+    toast('已粘贴 ' + (clipRefs.length + audRefs.length) + ' 项到时间轴末尾');
+    return true;
   }
   function pasteClip(){
     if(tkLocked('v1')) return toast(tkLockName('v1')); // D1：锁定主轨不可粘贴进来
@@ -1548,8 +1609,8 @@
       if(e.key === 'Escape'){ closeMenu(); closeOvf(); closeKbdHelp(); if(window.TelaFx && window.TelaFx.closeCropDialog) window.TelaFx.closeCropDialog(); return; }
       if(e.key === '?'){ e.preventDefault(); toggleKbdHelp(); return; }
       const ctrl = e.ctrlKey || e.metaKey;
-      if(ctrl && (e.key === 'c' || e.key === 'C')){ const c = selectedClip(); if(c && S.clips.filter(x => x.sel).length === 1) copyClip(c); return; }
-      if(ctrl && (e.key === 'v' || e.key === 'V')){ if(S._copy){ pasteClip(); e.preventDefault(); } return; }
+      if(ctrl && (e.key === 'c' || e.key === 'C')){ if(window.tlSelectedRefs && window.tlSelectedRefs().length > 1){ copyMultiSelected(); e.preventDefault(); return; } const c = selectedClip(); if(c && S.clips.filter(x => x.sel).length === 1) copyClip(c); return; }
+      if(ctrl && (e.key === 'v' || e.key === 'V')){ if(S._copy && S._copy.kind === 'batch'){ if(pasteMulti()) e.preventDefault(); return; } if(S._copy){ pasteClip(); e.preventDefault(); } return; }
       if(ctrl && (e.key === 'd' || e.key === 'D')){ if(selectedClip()){ e.preventDefault(); $('toolDup').click(); } return; }
       if(ctrl && (e.key === 'a' || e.key === 'A')){ e.preventDefault(); selectAllClips(); return; }
     });
