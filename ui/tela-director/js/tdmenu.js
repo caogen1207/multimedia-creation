@@ -41,9 +41,6 @@
 			{ sep: true },
 			{ t: "创作方式…（切换生成模式）", f: () => outerAction((d) => { const m = d.getElementById("vidModes"); if (!m) return false; flash(m); const badges = [].slice.call(d.querySelectorAll(".status-badge")); const cur = badges.length ? String(badges[badges.length - 1].textContent).trim() : ""; const exact = MODES_CN.find((x) => cur.indexOf(x) >= 0) || cur; const b = [].slice.call(m.querySelectorAll(".seg")).find((x) => (x.textContent || "").trim() === exact); (b || m.querySelector(".seg")).click(); toast("已跳到外层左栏：创作方式已按当前方式「" + (exact || "当前") + "」重新确认，可点选其它方式"); return true; }, "外层左栏没找到创作方式选择") },
 			{ t: "模型与采样…", f: modelSampling },
-			{ sep: true },
-			{ t: "起播位置 / 角色 / 1采2采（⋮ 参数面板）", f: () => { const m = $("tlMenuPanel"); if (m) { m.hidden = false; } ["selStart", "selRole", "pass1", "pass2"].forEach((id) => { const el = $(id); if (el) flash(el); }); toast("都在时间轴顶行「⋮」参数面板里，已展开并高亮；覆写模式是监视器顶行的 ⛁ 图标钮"); } },
-			{ t: "画布 / 时长 / 种子（本段参数）", f: () => { const m = $("tlMenuPanel"); if (m) { m.hidden = false; } ["selCanvas", "inpDur", "seedVal"].forEach((id) => { const el = $(id); if (el) flash(el); }); toast("这些每段参数收在时间轴顶行「⋮」参数面板里，已展开并高亮"); } },
 		] },
 		{ label: "编辑", items: [
 			{ t: "设置…", f: openSettings },

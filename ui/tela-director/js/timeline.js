@@ -456,6 +456,24 @@ function requestPeaks(a){
       .catch(() => { }); // 解不了就留着合成伪波形，不报错打断界面
   } catch { }
 }
+/* 需求6：音频音量线工具（剪映式：块垂直中心=100%，顶=200%，底=0%） */
+let _audVolHover = null, _audVolDrag = null;
+function waveVolY(a, AH){
+  const v = Math.max(0, Math.min(2, a.vol == null ? 1 : (Number(a.vol) || 0)));
+  return (AH - 2) - (v / 2) * (AH - 4);
+}
+function waveVolFromY(y, AH){
+  return Math.max(0, Math.min(2, 2 * (AH - 2 - y) / Math.max(1, AH - 4)));
+}
+function waveAudVolTip(a, x, y){
+  const at = $('aTrack'); if(!at) return;
+  let tip = $('audVolTip');
+  if(!tip){ tip = document.createElement('div'); tip.id = 'audVolTip'; at.appendChild(tip); }
+  tip.textContent = '音量 ' + Math.round((a.vol == null ? 1 : (Number(a.vol) || 0)) * 100) + '%';
+  tip.style.left = Math.max(2, Math.min(x - 28, at.clientWidth - 76)) + 'px';
+  tip.style.top = Math.max(0, y - 26) + 'px';
+  tip.hidden = false;
+}
 function drawWave(){
   const cv = $('waveCv');
   const AH = Math.max(24, parseInt((getComputedStyle(document.documentElement).getPropertyValue('--atrackH') || '48'), 10) || 48); // P12：波形高度跟随 tlFit 分配的轨高（行高恒定，多出的内容走横向滚动）
@@ -470,6 +488,8 @@ function drawWave(){
   const muted = tkMuted('aud');
   const mid = AH / 2, half = AH * 0.42;
 
+  /* 需求6：音频音量线（剪映式：居中=100%，向上最高 200%，向下 0%；悬停/拖动高亮蓝） */
+  const volHot = _audVolHover || (_audVolDrag && _audVolDrag.a && _audVolDrag.a.id);
   // 每段音频画波形（P15：真素材走真峰值重绘，演示段保持合成伪波形）
   S.auds.forEach(a => {
     const rnd = mulberry32(a.seedn);
@@ -499,6 +519,13 @@ function drawWave(){
     }
     if(a.sel){ g.strokeStyle = 'rgba(34,211,238,.95)'; g.lineWidth = 1.5; } else { g.strokeStyle = 'rgba(52,211,153,.4)'; g.lineWidth = 1; } // 选中音频段青色描边（与片段选中态同色板）
     g.strokeRect(x0 + .5, 2.5, x1 - x0 - 1, AH - 5);
+    const volY = waveVolY(a, AH), hot = (volHot === a.id);
+    g.strokeStyle = hot ? '#38bdf8' : 'rgba(226,232,240,.75)';
+    g.lineWidth = hot ? 2.2 : 1.4;
+    g.beginPath(); g.moveTo(x0 + 9, volY); g.lineTo(Math.max(x0 + 9, x1 - 9), volY); g.stroke();
+    const cx = (x0 + x1) / 2;
+    g.fillStyle = hot ? '#38bdf8' : 'rgba(226,232,240,.85)';
+    g.beginPath(); g.arc(cx, volY, hot ? 4 : 3, 0, Math.PI * 2); g.fill();
   });
 
   // 无音频区域画虚线框
@@ -527,7 +554,27 @@ function attachAudioInteractions(){
     const t = (clientX - rect.left) / S.zoom;
     return { t, rect, a: S.auds.find(x => t >= x.start - 1e-6 && t <= x.start + x.dur + 1e-6) || null };
   };
-  at.addEventListener('pointermove', e => { if(at._uDragging) return; const h = hit(e.clientX); if(!h.a){ at.style.cursor = 'default'; return; } const dl = Math.abs(e.clientX - (h.rect.left + h.a.start * S.zoom)), drr = Math.abs(e.clientX - (h.rect.left + (h.a.start + h.a.dur) * S.zoom)); at.style.cursor = (dl <= 8 || drr <= 8) ? 'ew-resize' : 'grab'; });
+  const volHotAt = e => {
+    const r = at.getBoundingClientRect(), h = hit(e.clientX);
+    if(!h.a) return null;
+    const dl = Math.abs(e.clientX - (h.rect.left + h.a.start * S.zoom));
+    const drr = Math.abs(e.clientX - (h.rect.left + (h.a.start + h.a.dur) * S.zoom));
+    if(dl <= 8 || drr <= 8) return null; // 左右边缘 8px 仍归裁剪热区
+    const y = e.clientY - r.top;
+    if(Math.abs(y - waveVolY(h.a, r.height)) <= 6) return { a: h.a, x: e.clientX - r.left, y, AH: r.height };
+    return null;
+  };
+  at.addEventListener('pointermove', e => {
+    if(at._uDragging) return;
+    const vh = (!tkHidden('aud') && !tkLocked('aud')) ? volHotAt(e) : null;
+    const hid = vh ? vh.a.id : null;
+    if(_audVolHover !== hid){ _audVolHover = hid; drawWave(); }
+    if(vh){ at.style.cursor = 'ns-resize'; return; }
+    const h = hit(e.clientX); if(!h.a){ at.style.cursor = 'default'; return; }
+    const dl = Math.abs(e.clientX - (h.rect.left + h.a.start * S.zoom)), drr = Math.abs(e.clientX - (h.rect.left + (h.a.start + h.a.dur) * S.zoom));
+    at.style.cursor = (dl <= 8 || drr <= 8) ? 'ew-resize' : 'grab';
+  });
+  at.addEventListener('pointerleave', () => { if(_audVolHover){ _audVolHover = null; drawWave(); } });
   at.addEventListener('pointerdown', e => {
     if(e.button !== 0 || tkHidden('aud') || !S.auds.length) return;
     const h = hit(e.clientX); if(!h.a) return;
@@ -535,6 +582,43 @@ function attachAudioInteractions(){
     if(TL_MODE === 'split'){ e.preventDefault(); e.stopImmediatePropagation(); splitAudioAtTime(a, h.t); return; }
     if(TL_MODE === 'left_all'){ e.preventDefault(); e.stopImmediatePropagation(); selectBySide('left'); return; }
     if(TL_MODE === 'right_all'){ e.preventDefault(); e.stopImmediatePropagation(); selectBySide('right'); return; }
+    /* 需求6：音量线热区优先于块拖动/选中；左右 8px 边缘留给裁剪 */
+    const vh = !tkLocked('aud') ? volHotAt(e) : null;
+    if(vh){
+      e.preventDefault(); e.stopImmediatePropagation();
+      if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(vh.a.id);
+      const va = vh.a, snapBefore = tlSnapshot();
+      let moved = false;
+      _audVolDrag = { a: va }; _audVolHover = va.id;
+      at._uDragging = true; at.style.cursor = 'ns-resize';
+      const onVolMove = ev => {
+        const r = at.getBoundingClientRect(), y = ev.clientY - r.top;
+        const v = Math.round(waveVolFromY(y, r.height) * 100) / 100;
+        if(Math.abs(v - (va.vol == null ? 1 : (Number(va.vol) || 0))) > 0.001) moved = true;
+        va.vol = v;
+        const M = window._mt;
+        if(M && M.audios) for(const item of M.audios) if(item.aud === va) item.el.volume = v; // 多轨播放即时生效
+        drawWave(); waveAudVolTip(va, ev.clientX - r.left, y);
+      };
+      const finishVol = () => {
+        window.removeEventListener('pointermove', onVolMove);
+        window.removeEventListener('pointerup', finishVol);
+        window.removeEventListener('pointercancel', finishVol);
+        at._uDragging = false; _audVolDrag = null; at.style.cursor = 'default';
+        const tip = $('audVolTip'); if(tip) tip.hidden = true;
+        drawWave();
+        if(!moved) return;
+        pushUndo('调整音频音量', snapBefore);
+        if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+        if(window.TelaStore && typeof window.TelaStore.markDirty === 'function') window.TelaStore.markDirty();
+        toast('音频音量已调为 ' + Math.round((va.vol == null ? 1 : (Number(va.vol) || 0)) * 100) + '%');
+      };
+      waveAudVolTip(va, vh.x, vh.y);
+      window.addEventListener('pointermove', onVolMove);
+      window.addEventListener('pointerup', finishVol);
+      window.addEventListener('pointercancel', finishVol);
+      return;
+    }
     e.preventDefault(); e.stopImmediatePropagation();
     if(tkLocked('aud')){ toast(tkLockName('aud')); return; }
     if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
@@ -636,8 +720,8 @@ function updateInfo(){
   $('timeSec').textContent = S.playT.toFixed(2) + 's';
   if($('totDur')) $('totDur').textContent = fmtDur(S.total);
   if($('totFrames')) $('totFrames').textContent = Math.round(S.total * FPS);
-  const fr = parseInt($('inpDur').value, 10) || 0;
-  $('durSec').textContent = (fr / FPS).toFixed(3);
+  const _inpDur = $('inpDur'), _durSec = $('durSec');
+  if(_inpDur && _durSec) _durSec.textContent = ((parseInt(_inpDur.value, 10) || 0) / FPS).toFixed(3);
 }
 
 function selectClip(id){
@@ -1198,35 +1282,35 @@ if($('tsDup')) $('tsDup').onclick = () => {
 };
 if($('tsDel')) $('tsDel').onclick = () => { if(window.ClipKit && window.ClipKit.deleteSelected) window.ClipKit.deleteSelected(); };
 
-/* U4：「⋮」参数面板按钮已撤——原 #tlMenuPanel（画布/时长/种子/1采2采/起播/角色等）由 clipkit 挂进
-   右侧「时间轴属性」面（props）原位显示，节点不重建、原事件绑定全保留；这里不再做浮层开合。 */
+/* 左上角浮层 #tlMenuPanel 已整体移除：画布/时长/种子/1采2采/起播/角色/快捷键速查均在参数面板中提供，
+   下方旧控件绑定一律空转防护，避免面板 DOM 不存在时抛错。 */
 
-/* ---------- 1采/2采 切换 ---------- */
+/* ---------- 1采/2采 切换（无浮层时仅记录状态） ---------- */
 function setPass(p){
   S.pass = p;
-  $('pass1').classList.toggle('on', p === 1);
-  $('pass2').classList.toggle('on', p === 2);
-  $('passBanner').classList.toggle('show', p === 2);
-  $('paramRow').classList.toggle('locked', p === 2);
-  $('runState').textContent = '完成 · ' + (p === 2 ? '二采' : '一采');
+  ['pass1', 'pass2'].forEach(id => { const el = $(id); if(el) el.classList.toggle('on', (id === 'pass1' ? 1 : 2) === p); });
+  const pb = $('passBanner'); if(pb) pb.classList.toggle('show', p === 2);
+  const pr = $('paramRow'); if(pr) pr.classList.toggle('locked', p === 2);
+  const rs = $('runState'); if(rs) rs.textContent = '完成 · ' + (p === 2 ? '二采' : '一采');
 }
-$('pass1').onclick = () => setPass(1);
-$('pass2').onclick = () => setPass(2);
+if($('pass1')) $('pass1').onclick = () => setPass(1);
+if($('pass2')) $('pass2').onclick = () => setPass(2);
 
 /* ---------- 时长微调（17n+5） ---------- */
 function stepDur(dir){
   const inp = $('inpDur');
+  if(!inp) return;
   let v = parseInt(inp.value, 10) || 260;
   v = Math.max(22, v + dir * 17);
   inp.value = v;
   updateInfo();
 }
-$('durUp').onclick = () => stepDur(1);
-$('durDn').onclick = () => stepDur(-1);
-$('inpDur').oninput = updateInfo;
+if($('durUp')) $('durUp').onclick = () => stepDur(1);
+if($('durDn')) $('durDn').onclick = () => stepDur(-1);
+if($('inpDur')) $('inpDur').oninput = updateInfo;
 
 /* ---------- 接帧数 ---------- */
-$('selJoin').onchange = () => {
+if($('selJoin')) $('selJoin').onchange = () => {
   const c = selectedClip();
   const v = parseInt($('selJoin').value, 10);
   if(c){ c.join = v; renderClips(); }
@@ -2460,6 +2544,16 @@ function tlCurOrd(){
 }
 function tlSetOrd(n){ S.tlIndex = Math.max(1, Math.round(Number(n) || 1)); try { localStorage.setItem(TL_ORD_KEY, String(S.tlIndex)); } catch (e) { } if(window.setPlayerTitle) try { window.setPlayerTitle('timeline'); } catch (e) { } return S.tlIndex; }
 function tlMaxOrd(list){ return (list || []).reduce((mx, t) => Math.max(mx, Number(t && t.ord) || 0), 0); }
+/* 需求5：时间轴第一个按钮纯图标「▤」，多条时间线时在图标后附当前操作序号；保留 ▾ 下拉箭头 */
+function updateTlNameBtn(el){
+  const b = el || $('btnNewTl'); if(!b) return;
+  const multi = (S.timelines || []).length > 0;
+  const ord = multi ? tlCurOrd() : 0;
+  b.innerHTML = '<span class="tl-name-ic">▤</span>'
+    + (ord ? '<span class="tl-name-num">' + ord + '</span>' : '')
+    + '<span class="tb-caret">&#9662;</span>';
+  b.title = '时间线列表：点击切换 / 新建多条时间线' + (multi ? '（当前第 ' + ord + ' 条）' : '');
+}
 function createNewTimeline(){
   S.timelines = S.timelines || [];
   const prev = (localStorage.getItem(tlNameKey()) || '时间轴 1');
@@ -2469,7 +2563,7 @@ function createNewTimeline(){
   S.clips.length = 0; S.clips2.length = 0; S.auds.length = 0; S.subs.length = 0; S.marks = []; S.playT = 0;
   try { localStorage.setItem(tlNameKey(), nm); } catch { }
   tlSetOrd(n); // G2：即时把标题刷成「播放器-时间线0n」
-  const _bn = $('btnNewTl'); if(_bn){ const _sp = _bn.querySelector('.tl-name-txt'); if(_sp) _sp.textContent = nm; }
+  updateTlNameBtn();
   const chip = $('tlNameChip'); if(chip) chip.textContent = nm;
   _tlUndo = []; _tlRedo = []; updateHistoryUI();
   layout();
@@ -2491,7 +2585,7 @@ function switchTimeline(idx){
   S.zoom = t.zoom || 18; S.playT = t.playT || 0;
   try { localStorage.setItem(tlNameKey(), t.name); } catch { }
   tlSetOrd(tOrd); // G2：切回第一条 → 标题即时回「播放器-时间线01」
-  const _bn = $('btnNewTl'); if(_bn){ const _sp = _bn.querySelector('.tl-name-txt'); if(_sp) _sp.textContent = t.name; }
+  updateTlNameBtn();
   const chip = $('tlNameChip'); if(chip) chip.textContent = t.name;
   _tlUndo = []; _tlRedo = []; updateHistoryUI();
   layout();
@@ -2518,7 +2612,7 @@ function buildTlToolbar(){
   const btnNew = mkTlBtn('btnNewTl', '时间线列表：点击切换 / 新建多条时间线', '');
   btnNew.onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openTimelinePop(btnNew); };
   btnNew.classList.add('tl-name-btn');
-  (function _updBtnNew(nm){ btnNew.innerHTML = ''; const sp = document.createElement('span'); sp.className = 'tl-name-txt'; sp.textContent = nm; const cr = document.createElement('span'); cr.className = 'tb-caret'; cr.innerHTML = '&#9662;'; btnNew.appendChild(sp); btnNew.appendChild(cr); })(localStorage.getItem(tlNameKey()) || '时间轴 1');
+  updateTlNameBtn(btnNew);
   const btnMode = mkTlBtn('btnTlMode', '切换鼠标：选择 A / 分割 B / 向左全选 [ / 向右全选 ]', '<span id="modeIcon">➡</span>▾');
   btnMode.onclick = ev => { ev.stopPropagation(); if(_tlPop) closeTlPop(); else openModePop(btnMode); };
   const btnUndo = mkTlBtn('btnUndo', '撤销（Ctrl+Z）', '↶', 'tl-undo');

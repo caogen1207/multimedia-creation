@@ -159,38 +159,6 @@
             <button type="button" class="btn primary tb-run tl-keep" id="btnRun" title="运行生成：主按钮常驻时间轴顶行末尾">&#9654; 运行</button>
           </div>
 
-          <!-- v3：「⋮」参数面板：原参数条内容 + 1采/2采 + 起播/角色 + 二采锁定提示 -->
-          <div class="tl-menu" id="tlMenuPanel" hidden>
-            <div class="tl-b" id="paramRow">
-              <label>画布:</label>
-              <select id="selCanvas">
-                <option>0.5 MP · 16:9 (960 x 544)</option>
-                <option>1 MP · 16:9 (1280 x 720)</option>
-                <option>2 MP · 16:9 (1920 x 1088)</option>
-              </select>
-              <label>时长 (17n+5):</label>
-              <span class="spin">
-                <input id="inpDur" type="number" value="260" min="22" step="17">
-                <span class="spinbtns"><button id="durUp" tabindex="-1">&#9650;</button><button id="durDn" tabindex="-1">&#9660;</button></span>
-              </span>
-              <span class="tl-info">帧 <b id="durSec">10.833</b> 秒</span>
-              <label>种子:</label><span class="seed" id="seedVal">770712983</span>
-              <select id="selFix"><option>固定</option><option>随机</option></select>
-              <select id="selImg"><option>图象: 默认</option><option>图象: 翻拍</option></select>
-              <select id="selView"><option>视角: 官方上限</option><option>视角: 自由</option></select>
-              <select id="selJoin"><option value="39">&#9670; 39 帧</option><option value="24">&#9670; 24 帧</option><option value="0">&#9670; 0 帧</option></select>
-            </div>
-            <div class="tl-menu-row">
-              <span class="pass-toggle"><button id="pass1">1采</button><button id="pass2" class="on">2采</button></span>
-              <label>起播:</label><select id="selStart"><option>当前段开始</option><option>从头开始</option></select>
-              <label>角色:</label><select id="selRole"><option>角色</option><option>无角色</option></select>
-            </div>
-            <div class="tl-banner" id="passBanner">&#128274; 二采模式已锁定一采参数（切回 1采 可修改）</div>
-            <div class="tl-menu-row">
-              <button type="button" class="btn" id="btnShortcuts" title="查看导演台全部可用快捷键（也可按 ?）">&#9000; 快捷键速查</button>
-            </div>
-          </div>
-
           <!-- 主体：轨道头列（D1：每条轨左侧 4 个小图标：锁定/隐藏/静音/独奏）+ 滚动画布 -->
           <div class="tl-body">
             <div class="tk-col" id="tkCol" aria-label="轨道头：锁定 / 隐藏 / 静音 / 独奏">

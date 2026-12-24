@@ -624,23 +624,71 @@ window.OverflowBar = (function(){
     const drop = document.createElement('div');
     drop.className = 'ovf-drop'; drop.hidden = true;
     document.body.appendChild(drop);
-    let pool = [], timer = null;
+    let pool = [], timer = null, baseSnaps = new Map();
+    const origin = new Map(); // el -> { parent, order } 记录原始位置，恢复时严格按原序归位
+    const SHRINK_W = 92;      // 收缩态搜索框宽度：完整露出放大镜 +「搜索」二字
+    const EXPAND_SEL = '.m-tools'; // 需求④：工具组内按钮作为独立项逐个收纳
+    function visible(el){
+      if(el === btn || (el.classList && (el.classList.contains('tl-prio') || el.classList.contains('ovf')
+        || el.classList.contains('pw-bar') || el.classList.contains('ovf-btn')
+        || el.classList.contains('tl-keep')))) return false;
+      if(shrinkSel && el.matches && el.matches(shrinkSel)) return false;
+      if(el.style.display === 'none') return false;
+      const cs = getComputedStyle(el);
+      return cs.display !== 'none' && parseFloat(cs.flexGrow) <= 0;
+    }
+    function keptWidth(){
+      let w = 0, n = 0;
+      const gap = parseFloat(getComputedStyle(bar).columnGap || getComputedStyle(bar).gap) || 0;
+      for(const c of [...bar.children]){
+        if(c === btn || !c.classList || !c.classList.contains('tl-keep')) continue;
+        if(getComputedStyle(c).display === 'none') continue;
+        w += naturalWidth(c) + (n ? gap : 0); n++;
+      }
+      return w + (n ? gap : 0);
+    }
     function items(){
-      return [...bar.children].filter(c => {
-        if(c === btn) return false;
-        if(c.classList && (c.classList.contains('tl-prio') || c.classList.contains('ovf')
-          || c.classList.contains('pw-bar') || c.classList.contains('ovf-btn'))) return false;
-        if(shrinkSel && c.matches && c.matches(shrinkSel)) return false;
-        if(c.style.display === 'none') return false;
-        const cs = getComputedStyle(c);
-        if(cs.display === 'none') return false;
-        if(parseFloat(cs.flexGrow) > 0) return false;
-        return true;
-      });
+      const out = [];
+      for(const c of [...bar.children]){
+        if(!visible(c)) continue;
+        if(c.matches && c.matches(EXPAND_SEL)){
+          for(const sub of [...c.children]) if(visible(sub)) out.push(sub);
+        } else out.push(c);
+      }
+      return out;
+    }
+    function setShrink(on){
+      if(!shrinkSel) return;
+      const s = bar.querySelector(shrinkSel); if(!s) return;
+      s.classList.toggle('ovf-shrink', !!on);
+      const inp = s.querySelector('input');
+      if(inp){
+        if(on){ if(!inp.dataset._ovfPh) inp.dataset._ovfPh = inp.placeholder; inp.placeholder = '搜索'; }
+        else if(inp.dataset._ovfPh){ inp.placeholder = inp.dataset._ovfPh; delete inp.dataset._ovfPh; }
+      }
     }
     function restore(){
-      while(pool.length){ const el = pool.pop(); bar.insertBefore(el, btn); }
-      if(shrinkSel){ const s = bar.querySelector(shrinkSel); if(s) s.classList.remove('ovf-shrink'); }
+      if(!pool.length && !origin.size){ setShrink(false); return; }
+      // 按原快照顺序升序插回：先取每条栏当前的原始子元素序列，逐个把收纳项插到其后第一个仍在原父节点的元素之前
+      const snaps = new Map();
+      const snapOf = parent => {
+        if(!snaps.has(parent)) snaps.set(parent, baseSnaps.get(parent) || [...parent.children]);
+        return snaps.get(parent);
+      };
+      const sorted = [...pool].sort((a, b) => (origin.get(a)?.order ?? 0) - (origin.get(b)?.order ?? 0));
+      for(const el of sorted){
+        const rec = origin.get(el); if(!rec) continue;
+        const snap = snapOf(rec.parent);
+        const idx = snap.indexOf(el);
+        let anchor = null;
+        for(let i = idx + 1; i < snap.length; i++){
+          if(snap[i].parentElement === rec.parent){ anchor = snap[i]; break; }
+        }
+        if(!anchor && rec.parent === bar) anchor = btn;
+        rec.parent.insertBefore(el, anchor);
+      }
+      pool = []; origin.clear();
+      setShrink(false);
     }
     function posDrop(){
       const r = btn.getBoundingClientRect();
@@ -654,39 +702,74 @@ window.OverflowBar = (function(){
       el.style.flexShrink = prev;
       return w;
     }
+    function snapshot(){
+      const m = new Map();
+      const put = parent => { if(!m.has(parent)) m.set(parent, [...parent.children]); };
+      put(bar);
+      for(const c of [...bar.children]) if(c.matches && c.matches(EXPAND_SEL)) put(c);
+      return m;
+    }
+    function widthOf(list, snaps, barGap){
+      let total = 0, prevParent = null;
+      for(const el of list){
+        const parent = el.parentElement;
+        const g = parent === bar ? barGap : (parseFloat(getComputedStyle(parent).columnGap || getComputedStyle(parent).gap) || 0);
+        total += naturalWidth(el) + (prevParent === parent ? g : (prevParent ? barGap : 0));
+        prevParent = parent;
+      }
+      return total;
+    }
     function adjust(){
       restore();
       const barR = bar.getBoundingClientRect();
-      if(barR.width < 30) return;
+      if(barR.width < 8) return;
       const cs = getComputedStyle(bar);
       const padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
       const gap = parseFloat(cs.columnGap || cs.gap) || 0;
       const avail = barR.width - padL - padR;
       const all = items();
       const growEl = shrinkSel ? bar.querySelector(shrinkSel) : null;
-      const sumW = arr => arr.reduce((s, el) => s + naturalWidth(el), 0) + gap * Math.max(0, arr.length - 1);
+      const snaps = snapshot(); baseSnaps = snaps;
+      const fixedW = keptWidth();
       const done = showBtn => {
+        if(showBtn && bar.lastElementChild !== btn) bar.appendChild(btn);
         btn.style.display = showBtn ? '' : 'none';
+        btn.style.marginLeft = '';
         if(!showBtn) drop.hidden = true;
         else if(!drop.hidden) posDrop();
       };
       // 宽度预算模型：按自然宽判定，不依赖当前按钮显隐，杜绝循环误判/抖动
-      if(sumW(all) + (growEl ? 110 + gap : 0) <= avail + 1){ done(false); return; }
-      // 先收缩搜索框到只显示「搜索」（56px），仍不够才出 ▾ 收纳挤出的按钮
-      if(growEl) growEl.classList.add('ovf-shrink');
-      const shrunkTotal = sumW(all) + (growEl ? 56 + gap : 0);
+      if(widthOf(all, snaps, gap) + fixedW + (growEl ? 110 + gap : 0) <= avail + 1){ done(false); return; }
+      // 先收缩搜索框到只显示「搜索」（92px），仍不够才出 ▾ 收纳挤出的按钮
+      setShrink(true);
+      const shrunkTotal = widthOf(all, snaps, gap) + fixedW + (growEl ? SHRINK_W + gap : 0);
       if(shrunkTotal <= avail + 1){ done(false); return; }
       done(true);
-      const btnW = 24 + gap + 2;
-      const budget = avail - btnW - (growEl ? 56 + gap : 0);
+      const btnW = btn.getBoundingClientRect().width || 24;
+      const budget = avail - btnW - gap - fixedW - (growEl ? SHRINK_W + gap : 0);
       let used = 0, kept = 0;
+      let overflow = false;
       for(const el of all){
         const w = naturalWidth(el);
         const need = used + (kept ? gap : 0) + w;
-        if(need <= budget + 1){ used = need; kept++; }
-        else { pool.push(el); drop.appendChild(el); }
+        if(!overflow && need <= budget + 1){ used = need; kept++; }
+        else {
+          overflow = true; // 一旦装不下，其右侧所有项依次收进下拉（保持原顺序，不跳跃保留）
+          const parent = el.parentElement;
+          origin.set(el, { parent, order: (snaps.get(parent) || [...parent.children]).indexOf(el) });
+          pool.push(el); drop.appendChild(el);
+        }
       }
       if(!pool.length) btn.style.display = 'none';
+      else {
+        // 极窄栏按钮宽于可用宽时，用负左边距把 ▾ 拉回右缘，保证始终与栏右侧对齐
+        const over = Math.round(btn.getBoundingClientRect().right - bar.getBoundingClientRect().right);
+        if(over > 0){
+          const auto = parseFloat(getComputedStyle(btn).marginLeft) || 0;
+          btn.style.marginLeft = (auto - over) + 'px';
+          posDrop();
+        }
+      }
     }
     function schedule(){ if(timer) clearTimeout(timer); timer = setTimeout(adjust, 80); }
     btn.onclick = ev => {
@@ -718,5 +801,4 @@ document.addEventListener('DOMContentLoaded', function(){
   OB.setup(document.querySelector('.tl-a'));
   OB.setup(document.querySelector('.cbar'));
   OB.setup(document.querySelector('.tdm-menus'));
-  OB.setup(document.getElementById('scriptTabs'));
 });

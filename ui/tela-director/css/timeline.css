@@ -36,13 +36,12 @@
 /* ---- 主体：滚动画布（v3：左侧图标列已并入顶行菜单） ---- */
 .tl-body{flex:1; min-height:0; display:flex; position:relative; align-items:stretch;}
 
-/* ---- v3：「⋮」参数面板（画布/时长/种子/接帧/1采2采/起播/角色/锁定提示） ---- */
-.tl-menu{ position:absolute; left:8px; top:38px; z-index:60; background:#14151b; border:1px solid #303647;
-  border-radius:9px; padding:9px 11px; display:flex; flex-direction:column; gap:7px;
-  box-shadow:0 10px 26px rgba(0,0,0,.5); max-width:min(620px,82%); }
-.tl-menu[hidden]{display:none;}
-.tl-menu .tl-b{ flex-wrap:wrap; white-space:normal; }
-.tl-menu-row{ display:flex; align-items:center; gap:8px; color:var(--dim); font-size:12px; flex-wrap:wrap; }
+/* 需求5：时间轴图标按钮（多条时间线时在图标后附当前序号） */
+.tl-name-btn .tl-name-ic{font-size:14px;line-height:1}
+.tl-name-btn .tl-name-num{font-size:10px;font-weight:700;color:var(--cyan);margin-left:1px}
+/* 需求6：拖动音频音量线时的百分比浮标 */
+#audVolTip{position:absolute;z-index:30;pointer-events:none;background:#0f172a;border:1px solid #38bdf8;
+  color:#e0f2fe;font-size:11px;padding:2px 7px;border-radius:5px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45)}
 
 /* ---- 滚动区与画布 ---- */
 .tl-scroll{flex:1; height:100%; overflow-x:auto; overflow-y:hidden; position:relative;}
