@@ -924,6 +924,7 @@ function _mtMakeVideo(v, t, playing){
   }
   el.className = 'mt-video';
   el.style.zIndex = String(10 + v.z);
+  applyMediaTransform(el, v.clip); // 多轨叠层与单片段/缩略图共享同一套画面效果（美颜/蒙版/缩放/色轮/背景填充）
   st.appendChild(el);
   return { el, clip: v.clip, z: v.z };
 }
@@ -963,7 +964,7 @@ function _mtSetup(t, playing){
 
 function _mtPause(){
   const M = window._mt;
-  for(const v of M.videos){ try{ v.el.pause(); }catch{} }
+  for(const v of M.videos){ if(v.el.tagName !== 'VIDEO') continue; try{ v.el.pause(); }catch{} }
   for(const a of M.audios){ try{ a.el.pause(); }catch{} }
 }
 
@@ -981,7 +982,7 @@ function _mtResume(t){
     const srcT = (Number(a.aud.inPoint) || 0) + local;
     try{ if(Math.abs(a.el.currentTime - srcT) > 0.35) a.el.currentTime = srcT; }catch{}
   }
-  for(const v of M.videos){ const p = v.el.play(); if(p&&p.catch) p.catch(()=>{}); }
+  for(const v of M.videos){ if(v.el.tagName !== 'VIDEO') continue; const p = v.el.play(); if(p&&p.catch) p.catch(()=>{}); }
   for(const a of M.audios){ const p = a.el.play(); if(p&&p.catch) p.catch(()=>{}); }
 }
 
@@ -992,7 +993,7 @@ function _mtUpdate(t){
   const activeAuds = new Set(audios.map(a => a.id));
   /* 移除已结束的 */
   M.videos = M.videos.filter(v => {
-    if(!activeVids.has(v.clip.id)){ try{ v.el.pause(); }catch{} v.el.remove(); return false; }
+    if(!activeVids.has(v.clip.id)){ if(v.el.tagName === 'VIDEO'){ try{ v.el.pause(); }catch{} } v.el.remove(); return false; }
     return true;
   });
   M.audios = M.audios.filter(a => {
@@ -2097,6 +2098,15 @@ function applyClipVisual(c){
       applyClipAudioFx(_pvEl, c, Math.max(0, Math.min(Number(c.dur) || 0, S.playT - c.start)));
       if(getComputedStyle(p).position !== 'static') clipBgFillInto(p, _pvEl, bg);
     }
+    // 多轨叠层同步：改画面/调色参数后，#stage 里的 .mt-video 必须立刻刷新同一套效果
+    if(window._mt && window._mt.active){
+      for(const item of window._mt.videos){
+        if(item.clip && item.clip.id === c.id){
+          applyMediaTransform(item.el, c);
+          if(item.el.tagName === 'VIDEO') applyClipAudioFx(item.el, c, Math.max(0, Math.min(Number(c.dur) || 0, S.playT - c.start)));
+        }
+      }
+    }
   }
 }
 window.applyClipVisual = applyClipVisual;
@@ -2560,8 +2570,9 @@ function buildTlToolbar(){
   const g4 = document.createElement('span'); g4.className = 'tb-group tl-opt';
   const zoomPctEl = $('zoomPct') && $('zoomPct').closest('.tl-info'); // U4 清 bar 前抓住缩放百分比读数（P4），避免被连坐删掉
   [$('btnClipDisplay'), $('btnClipDisplayCaret'), $('btnTrackSettings'), $('tlZoomCtl'), zoomPctEl].forEach(b => b && g4.appendChild(b));
-  [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf'))) return; if(c.id === 'tlNameChip'){ c.style.display = 'none'; return; } c.remove(); });
+  [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf') || c.classList.contains('ovf-btn'))) return; if(c.id === 'tlNameChip'){ c.style.display = 'none'; return; } c.remove(); });
   [g1, g2, spacer, prio, gv, ga, gt, g3, g4, runBtn].forEach(el => el && bar.appendChild(el));
+  if(window.OverflowBar && window.OverflowBar.insts){ const oi = window.OverflowBar.insts.find(x => x.bar === bar); if(oi){ bar.appendChild(oi.btn); setTimeout(oi.adjust, 0); } }
   // 选中换组（T2）重新接线后置灰刷新
   if(window.ClipKit && window.ClipKit.fitRows) setTimeout(() => window.ClipKit.fitRows(), 0);
   if(typeof updateToolStates === 'function') updateToolStates();
@@ -2588,7 +2599,7 @@ function updateGenChip(){
   const runBtn = $('btnRun');
   if(!el){
     el = document.createElement('span');
-    el.id = 'genChip'; el.className = 'gen-chip tl-keep'; // W1/R5：胶囊常驻运行按钮前，窄窗也不被 ≫ 收走
+    el.id = 'genChip'; el.className = 'gen-chip tl-prio'; // 需求②：比例/分辨率/时长/声道提示信息已在属性面板显示，从顶栏移出，给操作按钮腾出空间
     el.title = '当前片段生成参数摘要（只显示 · 修改请去右侧参数面板）';
     const host = (runBtn && runBtn.parentElement) || document.querySelector('.tl-a');
     if(host){ if(runBtn && runBtn.parentElement === host) host.insertBefore(el, runBtn); else host.appendChild(el); }

@@ -245,6 +245,8 @@ select,input[type=text],input[type=number]{
 /* 搜索框收缩态：只露"搜索"短宽度 */
 .m-search .sbox.ovf-shrink{flex:0 0 56px;min-width:56px}
 .m-search .sbox.ovf-shrink input{padding-left:24px;font-size:11px}
+/* 需求②：时间线顶栏「时间线1 / 1/5段 净… / 0帧 / 总帧数」读数彻底移出菜单栏（时间线列表并入第一个按钮下拉） */
+.tl-a .tl-prio{display:none!important}
 /* 时间线名字按钮（btnNew 兼任时间线选择器 + ▾） */
 .tl-name-btn{display:inline-flex;align-items:center;gap:3px;max-width:130px}
 .tl-name-btn .tl-name-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px}

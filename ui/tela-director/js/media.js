@@ -617,6 +617,9 @@ window.OverflowBar = (function(){
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'ovf-btn'; btn.innerHTML = '&#9662;'; btn.title = '更多';
     btn.style.display = 'none';
+    // 清理旧版悬浮 ≫ 按钮（会遮住右侧按钮），统一由 in-flow ▾ 接管
+    bar.querySelectorAll(':scope > .ovf').forEach(old => old.remove());
+    bar.querySelectorAll(':scope > .ovf-dd').forEach(old => old.remove());
     bar.appendChild(btn);
     const drop = document.createElement('div');
     drop.className = 'ovf-drop'; drop.hidden = true;
@@ -625,7 +628,9 @@ window.OverflowBar = (function(){
     function items(){
       return [...bar.children].filter(c => {
         if(c === btn) return false;
-        if(c.classList && c.classList.contains('tl-prio')) return false;
+        if(c.classList && (c.classList.contains('tl-prio') || c.classList.contains('ovf')
+          || c.classList.contains('pw-bar') || c.classList.contains('ovf-btn'))) return false;
+        if(shrinkSel && c.matches && c.matches(shrinkSel)) return false;
         if(c.style.display === 'none') return false;
         const cs = getComputedStyle(c);
         if(cs.display === 'none') return false;
@@ -642,45 +647,54 @@ window.OverflowBar = (function(){
       drop.style.left = Math.max(4, Math.min(r.right - 110, window.innerWidth - 230)) + 'px';
       drop.style.top = (r.bottom + 4) + 'px';
     }
-    function allFit(limit){
-      return items().every(it => it.getBoundingClientRect().right <= limit);
+    function naturalWidth(el){
+      const prev = el.style.flexShrink;
+      el.style.flexShrink = '0';
+      const w = el.getBoundingClientRect().width;
+      el.style.flexShrink = prev;
+      return w;
     }
     function adjust(){
       restore();
       const barR = bar.getBoundingClientRect();
       if(barR.width < 30) return;
-      const padR = parseFloat(getComputedStyle(bar).paddingRight) || 0;
-      const limit = barR.right - padR - 1;
-      btn.style.display = 'none';
-      // Require at least 4px overflow to trigger (avoid subpixel false positives)
-      const its0 = items();
-      const maxRight = its0.length ? Math.max(...its0.map(it => it.getBoundingClientRect().right)) : 0;
-      if(maxRight <= limit + 4){ drop.hidden = true; return; }
-      if(shrinkSel){
-        const s = bar.querySelector(shrinkSel);
-        if(s && !s.classList.contains('ovf-shrink')){
-          s.classList.add('ovf-shrink');
-          const its1 = items();
-          const mr1 = its1.length ? Math.max(...its1.map(it => it.getBoundingClientRect().right)) : 0;
-          if(mr1 <= limit + 4){ drop.hidden = true; return; }
-        }
+      const cs = getComputedStyle(bar);
+      const padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
+      const gap = parseFloat(cs.columnGap || cs.gap) || 0;
+      const avail = barR.width - padL - padR;
+      const all = items();
+      const growEl = shrinkSel ? bar.querySelector(shrinkSel) : null;
+      const sumW = arr => arr.reduce((s, el) => s + naturalWidth(el), 0) + gap * Math.max(0, arr.length - 1);
+      const done = showBtn => {
+        btn.style.display = showBtn ? '' : 'none';
+        if(!showBtn) drop.hidden = true;
+        else if(!drop.hidden) posDrop();
+      };
+      // 宽度预算模型：按自然宽判定，不依赖当前按钮显隐，杜绝循环误判/抖动
+      if(sumW(all) + (growEl ? 110 + gap : 0) <= avail + 1){ done(false); return; }
+      // 先收缩搜索框到只显示「搜索」（56px），仍不够才出 ▾ 收纳挤出的按钮
+      if(growEl) growEl.classList.add('ovf-shrink');
+      const shrunkTotal = sumW(all) + (growEl ? 56 + gap : 0);
+      if(shrunkTotal <= avail + 1){ done(false); return; }
+      done(true);
+      const btnW = 24 + gap + 2;
+      const budget = avail - btnW - (growEl ? 56 + gap : 0);
+      let used = 0, kept = 0;
+      for(const el of all){
+        const w = naturalWidth(el);
+        const need = used + (kept ? gap : 0) + w;
+        if(need <= budget + 1){ used = need; kept++; }
+        else { pool.push(el); drop.appendChild(el); }
       }
-      btn.style.display = '';
-      const btnW = btn.getBoundingClientRect().width || 24;
-      const effLimit = limit - btnW - 4;
-      let guard = 60;
-      while(guard-- > 0){
-        const its = items();
-        if(!its.length) break;
-        const last = its[its.length - 1];
-        if(last.getBoundingClientRect().right <= effLimit) break;
-        pool.push(last); drop.appendChild(last);
-      }
-      if(!pool.length){ btn.style.display = 'none'; }
-      else if(!drop.hidden) posDrop();
+      if(!pool.length) btn.style.display = 'none';
     }
     function schedule(){ if(timer) clearTimeout(timer); timer = setTimeout(adjust, 80); }
-    btn.onclick = ev => { ev.stopPropagation(); if(drop.hidden){ posDrop(); drop.hidden = false; } else drop.hidden = true; };
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      adjust(); // 点击前先自洽重算，避免过渡态出现「按钮在、下拉空」
+      if(!pool.length){ btn.style.display = 'none'; drop.hidden = true; return; }
+      if(drop.hidden){ posDrop(); drop.hidden = false; } else drop.hidden = true;
+    };
     drop.addEventListener('click', () => { setTimeout(() => { drop.hidden = true; }, 60); });
     document.addEventListener('click', ev => { if(!drop.hidden && !drop.contains(ev.target) && ev.target !== btn) drop.hidden = true; });
     const ro = new ResizeObserver(schedule);
@@ -688,7 +702,8 @@ window.OverflowBar = (function(){
     window.addEventListener('resize', schedule);
     setTimeout(adjust, 600);
     setTimeout(adjust, 2000);
-    setTimeout(adjust, 4000);
+    window.addEventListener('load', () => setTimeout(adjust, 300));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(adjust, 200));
     const inst = { bar, btn, drop, adjust, ro };
     insts.push(inst);
     return inst;
