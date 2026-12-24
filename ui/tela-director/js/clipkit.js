@@ -72,6 +72,33 @@
     '.pf-main .pf-row.pf-row-comp .pf-help{margin-left:0}',
     '.pf-main .pf-comp-group{border:1px solid rgba(56,189,248,.16);border-radius:8px;background:rgba(56,189,248,.04);padding:3px 8px;margin:2px 0 4px}',
     '.pf-secbox .pf-comp-group{border:none;background:transparent;padding:0;margin:0}', // 性能组已在外层 .pf-secbox 卡片内：去掉重复边框/底色
+    // 提示词页：同款淡青卡片包裹 + 标题行(字数/粘贴/清空/恢复) + 舒展易读文本框
+    '.pf-main.pf-prompt-main .pf-prompt-card{flex:1; min-height:0; display:flex; flex-direction:column; margin:3px 4px 2px; padding:2px 8px 4px}',
+    '.pf-main.pf-prompt-main .pf-prompt-head{display:flex; align-items:center; gap:6px; flex:none; padding-bottom:3px; margin-bottom:4px; border-bottom:1px dashed #23232a}',
+    '.pf-main.pf-prompt-main .pf-prompt-head .pf-sec{border:none; margin:0; padding:2px 0; font-size:11.5px}',
+    '.pf-main.pf-prompt-main .pf-prompt-meta{margin-left:auto; display:flex; align-items:center; gap:4px}',
+    '.pf-main.pf-prompt-main .pf-prompt-count{font-size:10px; color:var(--dim2); font-variant-numeric:tabular-nums}',
+    '.pf-main.pf-prompt-main .pf-mini-btn{border:1px solid var(--line); background:#1c1c22; color:var(--dim); border-radius:5px; font-size:10px; line-height:1.2; padding:2px 6px; cursor:pointer}',
+    '.pf-main.pf-prompt-main .pf-mini-btn:hover{color:var(--cyan); border-color:rgba(56,189,248,.5); background:rgba(56,189,248,.1)}',
+    '.pf-main.pf-prompt-main .pf-prompt-wrap{flex:1; min-height:0; padding:2px 0 0}',
+    '.pf-main.pf-prompt-main .pf-tags-dock{height:230px; margin:0 4px 2px; border-radius:8px}',
+    '.pf-main.pf-prompt-main textarea.script-box{flex:1; height:100%; width:100%; min-height:118px; margin:0; padding:10px 11px; line-height:1.6; font-size:12.5px; border-radius:8px; background:#0f1014; border:1px solid rgba(56,189,248,.25); resize:vertical; caret-color:var(--cyan)}',
+    '.pf-main.pf-prompt-main textarea.script-box:focus{outline:none; border-color:rgba(56,189,248,.55); box-shadow:0 0 0 1px rgba(56,189,248,.18)}',
+    '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar{width:6px;height:6px}',
+    '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar-thumb{background:rgba(126,160,180,.32);border-radius:6px}',
+    '.pf-main.pf-prompt-main textarea.script-box::-webkit-scrollbar-track{background:transparent}',
+    // 提示词页默认：提示词区略收，把高度让给标签库（约多显示 2 行预设；用户拖过的 inline 高度仍优先）
+    '.rightcol > #panelTags.taglib{height:252px}',
+    // 标签库紧凑层次：分类 tabs / 已用小标题 / 预设小标题(网格整行) / chips 紧凑 / 细滚动条
+    '#panelTags .tagcats{gap:4px;padding:4px 8px 0}',
+    '#panelTags .tagcats button{padding:2px 8px;font-size:11px;border-radius:5px}',
+    '#panelTags .chips{gap:4px;padding:3px 8px}',
+    '#panelTags .chip{padding:2px 8px;font-size:11px;border-radius:5px}',
+    '#panelTags .chip-head{font-size:10px;letter-spacing:.6px;color:var(--cyan);opacity:.85;font-weight:700;padding:0 2px}',
+    '#panelTags .tagpresets{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:4px 5px;padding:2px 8px 6px}',
+    '#panelTags #tagPresets::before{content:"预设";grid-column:1/-1;font-size:10px;font-weight:700;color:var(--cyan);opacity:.85;letter-spacing:.6px;padding:2px 2px 0;line-height:1.2}',
+    '#panelTags::-webkit-scrollbar,#panelTags *::-webkit-scrollbar{width:6px;height:6px}',
+    '#panelTags::-webkit-scrollbar-thumb,#panelTags *::-webkit-scrollbar-thumb{background:rgba(126,160,180,.32);border-radius:6px}',
     '.browse-btn{flex:none;width:34px;min-width:34px;padding:0 2px;text-align:center}',
     '.pf-help{flex:none;border:none;background:transparent;color:var(--dim2);cursor:pointer;font-size:13px;line-height:1;padding:0 3px;border-radius:4px}',
     '.pf-help:hover,.pf-help.open{color:var(--cyan)}',
@@ -300,10 +327,17 @@
     renderFace();
   }
   /* 需求④：AI生成→提示词界面 = 整页大文本框 + 右下角小图标按钮菜单 + 可调整高度的快捷标签子窗 */
-  let _promptTagsOpen = false, _promptTagsH = 180;
+  let _promptTagsOpen = false, _promptTagsH = 230; // 默认略收提示词区，把高度让给下方标签库（约多显示 2 行预设）
   function promptUi(){
-    return '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>'
+    return '<div class="pf-secbox pf-prompt-card">'
+      + '<div class="pf-prompt-head"><span class="pf-sec">提示词</span>'
+      + '<span class="pf-prompt-meta"><span class="pf-prompt-count" data-prompt-count>0 字</span>'
+      + '<button type="button" class="pf-mini-btn" data-act="prompt-paste" title="把剪贴板文字追加到提示词末尾">粘贴</button>'
+      + '<button type="button" class="pf-mini-btn" data-act="prompt-clear" title="清空提示词（可点「恢复」找回）">清空</button>'
+      + '<button type="button" class="pf-mini-btn" data-act="prompt-restore" title="恢复为清空前的提示词">恢复</button></span></div>'
+      + '<div class="pf-prompt-wrap" data-prompt-wrap="1"></div>'
       + '<div class="pf-quick-bar"><button type="button" class="pf-quick-btn" data-act="quick-tags" title="快捷输入标签（从下方弹出标签库）">&#9737;</button></div>'
+      + '</div>'
       + '<div class="pf-tags-dock" id="pfTagsDock" hidden><div class="pf-tags-handle" id="pfTagsHandle" title="上下拖动调整快捷标签窗口高度"></div></div>';
   }
   function videoFace(c){
@@ -642,6 +676,27 @@
         const sync = () => { g.prompt = sb.value; S.scriptText = sb.value; };
         sb.oninput = sync; sb.onchange = sync;
       }
+      /* 提示词卡片头部：字数统计 · 粘贴 / 清空 / 恢复（清空先存一份，可一键找回，不影响原有 M2 落盘） */
+      const pcard = wrap.closest('.pf-prompt-card') || pf;
+      const cntEl = pcard.querySelector('[data-prompt-count]');
+      const updCnt = () => { if(cntEl) cntEl.textContent = (sb.value || '').length + ' 字'; };
+      let _promptUndo = sb.value;
+      const setPromptVal = (v, msg) => { sb.value = v; try{ sb.dispatchEvent(new Event('input', { bubbles: true })); }catch{ if(sb.oninput) sb.oninput(); } updCnt(); if(msg) toast(msg); };
+      updCnt();
+      sb.addEventListener('input', updCnt);
+      const pClear = pcard.querySelector('[data-act="prompt-clear"]');
+      if(pClear) pClear.onclick = () => { if(!sb.value){ toast('提示词已经是空的'); return; } _promptUndo = sb.value; setPromptVal('', '已清空提示词（可点「恢复」找回）'); };
+      const pRestore = pcard.querySelector('[data-act="prompt-restore"]');
+      if(pRestore) pRestore.onclick = () => { if(sb.value === _promptUndo){ toast('当前已是最初的提示词'); return; } setPromptVal(_promptUndo, '已恢复清空前的提示词'); };
+      const pPaste = pcard.querySelector('[data-act="prompt-paste"]');
+      if(pPaste) pPaste.onclick = async () => {
+        try {
+          const t = await navigator.clipboard.readText();
+          if(!t){ toast('剪贴板里没有文字'); return; }
+          _promptUndo = sb.value;
+          setPromptVal(sb.value ? (sb.value.replace(/\s*$/, '') + '\n' + t) : t, '已粘贴剪贴板文字');
+        } catch { toast('浏览器不让读剪贴板，请用 Ctrl+V 粘贴到框里'); }
+      };
     }
     // 需求④：右下角「快捷输入标签」图标 → 从提示词面板下方弹起标签库子窗（面板内、高度可拖、可收起）
     const qBtn = pf.querySelector('[data-act="quick-tags"]'), dock = pf.querySelector('#pfTagsDock');
