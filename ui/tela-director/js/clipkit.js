@@ -49,6 +49,9 @@
     '.toneDots input[type=color]{width:26px; height:22px; padding:0; border:1px solid var(--line); border-radius:5px; background:#1c1c22; cursor:pointer}',
     '.tab-clip{color:var(--cyan) !important}',
     '.pf-tabs .ovf-btn{flex:none}',
+    // 5 大分类按钮默认宽度全部可见零收纳（预算紧凑：内边距/间距收紧，窄窗仍由 OverflowBar ▾ 收纳）
+    '.pf-tabs{gap:2px;padding:3px 4px}',
+    '.pf-tab{padding:1px 4px 2px;gap:2px}',
     // P23-P25：右键菜单（共同骨架 + 快捷键列 + ▸ 子页入口）
     '.ctxm{position:fixed; z-index:72; min-width:248px; background:#14151b; border:1px solid #303647; border-radius:10px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.55); display:flex; flex-direction:column; gap:1px}',
     '.ctxm[hidden]{display:none}',
@@ -112,7 +115,7 @@
     ['edit', '视频编辑', '✂', [['pic', '画面', '▤'], ['audio', '音频', '♪'], ['speed', '变速', '⏩'], ['anim', '动画', '✨'], ['adjust', '调整', '◐']]],
     ['replace', '人物替换', '👤', []],
     ['upscale', '超分', '⬆', []],
-    ['ai', 'AI导演', 'AI', []],
+['ai', 'AI导演', '✧', []], // 需求⑥：图标与「AI导演」文字不重复（原 'AI' 拼出「AIAI导演」）
   ];
   const VIDEO_TABS = [['prompt', '提示词'], ['sample', '采样'], ['engine', '引擎'], ['model', '模型'], ['ai', 'AI导演'], ['pic', '画面'], ['audio', '音频'], ['speed', '变速'], ['anim', '动画'], ['adjust', '调整']];
   let videoGroup = 'gen', videoTab = 'prompt';
@@ -128,7 +131,7 @@
     // 视频素材（含空视频占位符/未生成内容）都进这套默认菜单；无 c 时仍显示五按钮+空内容区
     const grp = VIDEO_GROUPS.find(g => g[0] === videoGroup) || VIDEO_GROUPS[0];
     let head = '<div class="pf-tabs" id="pfGroups">';
-    VIDEO_GROUPS.forEach(([k, lb, ic]) => { head += '<button type="button" class="pf-tab' + (videoGroup === k ? ' on' : '') + '" data-pgroup="' + k + '"><span class="gi">' + ic + '</span> ' + lb + '</button>'; });
+    VIDEO_GROUPS.forEach(([k, lb, ic]) => { head += '<button type="button" class="pf-tab' + (videoGroup === k ? ' on' : '') + '" data-pgroup="' + k + '"><span class="gi">' + ic + '</span>' + lb + '</button>'; });
     head += '</div><div class="pf-tabbody">';
     if(grp[3].length){
       head += '<div class="pf-side" data-pgroup-side="' + grp[0] + '">';
