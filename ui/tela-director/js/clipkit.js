@@ -183,6 +183,73 @@
   function pfSec(t){ return '<div class="pf-sec">' + t + '</div>'; }
   function optList(list, cur){ return list.map(([v, lb]) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>').join(''); }
   function browseBtn(act, title){ return '<button type="button" class="btn" data-act="' + act + '" title="' + esc(title || '打开本机文件选择框') + '">浏览…</button>'; }
+  /* —— 单一数据源同步（ratio/width/height/sound ↔ request.size/frames/audio/firstFrame/lastFrame ↔ 片段 dur/headSlot/tailSlot） —— */
+  const RATIO_SIZES = {
+    '16:9': ['864x480', '1280x720', '1920x1080'],
+    '9:16': ['480x832', '720x1280'],
+    '1:1': ['640x640', '960x960'],
+    '4:3': ['640x480', '1280x960'],
+    '3:4': ['480x640', '960x1280'],
+    '21:9': ['1280x548', '1920x822']
+  };
+  const FRAME_OPTS = [41, 59, 77, 125, 173, 221]; // H3 帧数规律 5+17k
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  function ratioOf(w, h){
+    const COMMON = [[16,9],[9,16],[1,1],[4,3],[3,4],[21,9]];
+    const hit = COMMON.find(([a, b]) => Math.abs(w / h - a / b) < 0.025);
+    if(hit) return hit[0] + ':' + hit[1];
+    const d = gcd(w, h) || 1; return (w / d) + ':' + (h / d);
+  }
+  function sizesForRatio(r){ return RATIO_SIZES[r] || [String(r || '16:9').replace(':', 'x')]; }
+  function canForcedAudio(c){
+    if(!c || c.driveAudio || c.ph) return false;
+    const f = c.file || c.cfile || (c.versions && c.versions[c.cur]) || '';
+    return c.mediaKind === 'vid' || /\.(mp4|mov|webm|m4v)$/i.test(String(f));
+  }
+  function syncGenFromClip(c){ // 时间轴 → genParams（选段/播放头/裁剪后刷新）
+    const g = window.ensureGenParams ? window.ensureGenParams(c) : (c && c.genParams);
+    if(!g) return null;
+    const r = g.request || (g.request = {});
+    r.firstFrame = (c.headSlot && c.headSlot.img) || '';
+    r.lastFrame = (c.tailSlot && c.tailSlot.img) || '';
+    r.frames = Math.max(1, Math.round((Number(c.dur) || 0) * 24));
+    if(c.driveAudio) r.audio = 'none'; // 音频驱动固定无声
+    if(!['generate', 'none', 'forced'].includes(r.audio)) r.audio = 'generate';
+    if(r.audio === 'forced' && !canForcedAudio(c)) r.audio = 'generate';
+    if(r.size && /^\d+x\d+$/i.test(r.size)){
+      const [w, h] = r.size.split('x').map(Number);
+      g.width = w; g.height = h; g.ratio = ratioOf(w, h);
+    }
+    g.sound = r.audio !== 'none';
+    return g;
+  }
+  function syncClipFromGen(c){ // genParams → 时间轴（改采样页后同步 dur / headSlot / tailSlot / 胶囊）
+    const g = window.ensureGenParams ? window.ensureGenParams(c) : (c && c.genParams);
+    if(!g || !g.request) return;
+    const r = g.request;
+    const m = /^(\d+)x(\d+)$/i.exec(String(r.size || ''));
+    if(m){ g.width = +m[1]; g.height = +m[2]; g.ratio = ratioOf(g.width, g.height); }
+    g.sound = r.audio !== 'none';
+    if(r.frames > 0 && c.dur != null){
+      const nd = Math.round((r.frames / 24) * 1000) / 1000;
+      if(Math.abs(nd - c.dur) > 0.005){
+        c.dur = nd;
+        if(window.layout) window.layout(); // 顺延后续段并刷新轨道/时间读数
+      }
+    }
+    if(r.firstFrame !== undefined){
+      c.headSlot = c.headSlot || { img: null, source: null };
+      c.headSlot.img = r.firstFrame || null; c.headSlot.source = 'manual';
+    }
+    if(r.lastFrame !== undefined){
+      c.tailSlot = c.tailSlot || { img: null, source: null };
+      c.tailSlot.img = r.lastFrame || null; c.tailSlot.source = 'manual';
+    }
+    if(c.genMode !== undefined && window.TelaSlots && TelaSlots.getClipGenMode) c.genMode = TelaSlots.getClipGenMode(c);
+    if(window.renderClips) window.renderClips();
+    if(window.updateGenChip) window.updateGenChip();
+    if(window.TelaStore) TelaStore.markDirty();
+  }
   function groupOfTab(k){ return VIDEO_GROUPS.find(g => g[3].some(t => t[0] === k)); }
   function openVideoGroup(gk){
     const grp = VIDEO_GROUPS.find(g => g[0] === gk) || VIDEO_GROUPS[0];
@@ -238,14 +305,26 @@
       out += pfRow('引导方式 guidance', '<input type="text" data-act="gguidance" value="' + esc(r.guidance || '') + '" placeholder="留空 = 默认">', '只有 CFG 大于 1 时才生效，用来稳住构图；不懂就留空。');
       out += pfRow('SLG 跳层', '<input type="text" data-act="gslg" value="' + esc(r.slg || '') + '" placeholder="留空 = 关闭">', '减轻高光过曝，数值越大抑制越强；小白留空即可。');
       out += pfRow('种子 seed', '<input type="number" data-act="gseed" min="-1" max="2147483647" step="1" value="' + esc(r.seed) + '">', '同一个种子 + 同一套参数 = 复现同一段画面；填 -1 每次随机。');
-      // 画面与时长（用户明确：不建二级菜单，直接并进采样页）
+      // 画面与时长（用户明确：不建二级菜单，直接并进采样页；与时间轴胶囊/片段双向联动）
+      syncGenFromClip(c);
+      const curRatio = g.ratio || '16:9', szList = sizesForRatio(curRatio);
+      const szCur = szList.indexOf(r.size) >= 0 ? r.size : szList[0];
+      r.size = szCur; // 非法组合自动纠正到本比例合法值，单一来源
       out += pfSec('画面与时长（直接在这里调）');
-      out += pfRow('分辨率 / 画幅', '<select data-act="gres">' + optList([['864x480','864×480 · 16:9 快'],['1280x720','1280×720 · 16:9 高清'],['480x832','480×832 · 9:16 竖屏'],['640x640','640×640 · 1:1 方图']], r.size) + '</select>', '分辨率越高越清晰但越慢、越吃显存；横屏视频选 864×480 起步最稳。');
-      const FRAMES = [[41,'约 1.7 秒（41 帧）'],[59,'约 2.5 秒（59 帧）'],[77,'约 3.2 秒（77 帧）'],[125,'约 5.2 秒（125 帧）'],[173,'约 7.2 秒（173 帧）'],[221,'约 9.2 秒（221 帧）']];
-      out += pfRow('时长 / 帧数', '<select data-act="gdur">' + optList(FRAMES, r.frames) + '</select>', 'H3 帧数按 5+17k 的规律生成，选时长自动换帧数；越长越慢越吃显存。');
-      out += pfRow('声音模式', '<select data-act="gaudio">' + optList([['generate','生成声音（配乐/台词）'],['none','无声（更快）'],['forced','用原片声音']], r.audio) + '</select>', '「生成声音」自动配乐台词；「无声」最快；「原片声音」仅在参考视频带声音时可用。');
-      out += pfRow('首帧图（可选）', '<input type="text" data-act="gfirst" value="' + esc(r.firstFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-first', '选首帧图片'), '指定第一帧画面时，新视频会从这张图开始长出来。');
-      out += pfRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc(r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '指定最后一帧，让视频过渡到这张图。');
+      out += pfRow('比例', '<select data-act="gratio">' + optList(Object.keys(RATIO_SIZES).map(k => [k, k + (k === '16:9' ? ' · 横屏' : k === '9:16' ? ' · 竖屏' : k === '1:1' ? ' · 方图' : '')]), curRatio) + '</select>', '先选横屏/竖屏/方图，下面「分辨率/画幅」只列符合该比例的清晰档；也会同步到时间轴胶囊。');
+      out += pfRow('分辨率 / 画幅', '<select data-act="gres">' + optList(szList.map(s => [s, s.replace('x', '×') + ' · ' + (s === szList[0] ? '快' : s === szList[szList.length - 1] ? '高清' : '均衡')]), szCur) + '</select>', '同一比例下分辨率越高越清晰但越慢、越吃显存；改画幅比例会自动跟着变。');
+      const curFrames = Math.round((Number(c.dur) || 0) * 24);
+      const FRAMES = FRAME_OPTS.map(f => [f, '约 ' + (f / 24).toFixed(1) + ' 秒（' + f + ' 帧）']);
+      if(FRAME_OPTS.indexOf(curFrames) < 0) FRAMES.push([curFrames, '实测 ' + (c.dur || 0).toFixed(2) + ' 秒（' + curFrames + ' 帧）']);
+      out += pfRow('时长 / 帧数', '<select data-act="gdur">' + optList(FRAMES, curFrames) + '</select>', 'H3 帧数按 5+17k 的规律生成；这里改会同步改时间轴片段时长，时间轴裁剪后这里也会跟着回显。');
+      const forcedOk = canForcedAudio(c);
+      let audioOpts = [['generate', '生成声音（AI 配乐/台词）'], ['none', c.driveAudio ? '无声（音频驱动）' : '无声（更快）']];
+      if(c.driveAudio) audioOpts = [['none', '无声（音频驱动 · 声音来自驱动音频轨）']];
+      else if(forcedOk) audioOpts.push(['forced', '原声（沿用参考视频原片声音）']);
+      else audioOpts.push(['forced', '原片声音（没有带声参考视频，不可用）']);
+      out += pfRow('声音模式', '<select data-act="gaudio"' + (c.driveAudio ? ' disabled' : '') + '>' + optList(audioOpts, r.audio) + '</select>', c.driveAudio ? '音频驱动片段画面不生成 AI 声音，声音来自绑定的驱动音频轨。' : '「生成声音」自动配乐台词；「无声」最快；「原声」只在片段本身是带声视频时可选，会同步到时间轴胶囊。');
+      out += pfRow('首帧图（可选）', '<input type="text" data-act="gfirst" value="' + esc((c.headSlot && c.headSlot.img) || r.firstFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-first', '选首帧图片'), '与时间轴上的「首帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
+      out += pfRow('尾帧图（可选）', '<input type="text" data-act="glast" value="' + esc((c.tailSlot && c.tailSlot.img) || r.lastFrame || '') + '" placeholder="留空 = 不指定">' + browseBtn('browse-last', '选尾帧图片'), '与时间轴上的「尾帧占位符」同一份数据：改这里徽章同步，拖图到徽章这里也同步。');
       out += pfRow('负面词（可选）', '<textarea data-act="gneg" rows="2" style="width:100%;font-size:11px" placeholder="不希望出现的元素，如 模糊、畸变、水印">' + esc(g.neg || '') + '</textarea>', '写上不想出现的东西；留空即可，不懂不用填。');
       out += '<div class="pf-row" style="margin-top:6px"><button type="button" class="btn" data-act="gcmd">查看真实命令</button><button type="button" class="btn primary" data-act="grun">用这套参数生成</button></div>'
         + '<div class="pf-note" id="genCmdBox" hidden></div>';
@@ -579,6 +658,70 @@
         el.onchange = () => { const g = gp(), P = TELA_DEFAULTS.presets[el.value]; if(!P) return;
           Object.assign(g.request, { preset: el.value, sampler: P.sampler, steps: P.steps, cfg: P.cfg, knots: P.knots, shiftVideo: P.shiftVideo, shiftAudio: P.shiftAudio, guidance: P.guidance, slg: P.slg });
           renderFace(); toast('已套用「' + P.label + '」'); };
+        return;
+      }
+      /* —— 与时间轴胶囊/片段双向联动的四组字段 —— */
+      if(act === 'gratio'){
+        el.onchange = () => {
+          const c = selectedClip(); if(!c) return;
+          const g = gp(), list = sizesForRatio(el.value);
+          g.ratio = el.value;
+          g.request.size = list[0]; // 换比例→过滤画幅并自动选合法值
+          syncClipFromGen(c); renderFace();
+          toast('比例已改 ' + el.value + ' · 画幅同步为 ' + list[0] + '，时间轴胶囊已更新');
+        };
+        return;
+      }
+      if(act === 'gres'){
+        el.onchange = () => {
+          const c = selectedClip(); if(!c) return;
+          const g = gp(), m = /^(\d+)x(\d+)$/i.exec(el.value); if(!m) return;
+          g.request.size = m[1] + 'x' + m[2]; // 改画幅→比例自动跟着变
+          syncClipFromGen(c); renderFace();
+          toast('画幅已改 ' + g.request.size + ' · 比例同步为 ' + g.ratio);
+        };
+        return;
+      }
+      if(act === 'gdur'){
+        el.onchange = () => {
+          const c = selectedClip(); if(!c) return;
+          const g = gp(), f = parseInt(el.value, 10); if(!(f > 0)) return;
+          g.request.frames = f;
+          syncClipFromGen(c); // c.dur = frames/24 + layout()
+          renderFace();
+          toast('时长已改 ' + (f / 24).toFixed(2) + ' 秒（' + f + ' 帧），时间轴已同步');
+        };
+        return;
+      }
+      if(act === 'gaudio'){
+        el.onchange = () => {
+          const c = selectedClip(); if(!c) return;
+          const g = gp();
+          if(c.driveAudio){ g.request.audio = 'none'; g.sound = false; renderFace(); return; }
+          if(el.value === 'forced' && !canForcedAudio(c)){
+            g.request.audio = 'generate'; g.sound = true; renderFace();
+            toast('没有参考视频，原声用不了，已自动改为生成声音'); return;
+          }
+          g.request.audio = el.value; g.sound = el.value !== 'none';
+          syncClipFromGen(c); renderFace();
+          toast('声音模式：' + (el.value === 'generate' ? '🔊 生成声音' : el.value === 'none' ? '🔇 无声' : '🎵 原声'));
+        };
+        return;
+      }
+      if(act === 'gfirst' || act === 'glast'){
+        const side = act === 'gfirst' ? 'headSlot' : 'tailSlot';
+        const commit = () => {
+          const c = selectedClip(); if(!c) return;
+          const g = gp(), v = el.value.trim();
+          g.request[act === 'gfirst' ? 'firstFrame' : 'lastFrame'] = v;
+          c[side] = c[side] || { img: null, source: null };
+          c[side].img = v || null; c[side].source = v ? 'manual' : null;
+          if(c.genMode !== undefined && window.TelaSlots && TelaSlots.getClipGenMode) c.genMode = TelaSlots.getClipGenMode(c);
+          if(window.renderClips) window.renderClips();
+          if(window.updateGenChip) window.updateGenChip();
+          if(window.TelaStore) TelaStore.markDirty();
+        };
+        el.onchange = commit; el.oninput = commit;
         return;
       }
       // 字段到 genParams 的统一映射：目标对象 + 键名 + 数值类型
@@ -1300,6 +1443,28 @@
     showFace: showFace,
     openVideoTab: (tab, c) => { const grp = groupOfTab(tab || 'prompt'); if(grp){ videoGroup = grp[0]; videoTab = tab || 'prompt'; } showFace('video'); if(c) curClip = c; },
     refreshFace: () => renderFace(), // T2：音频静音/字幕字号等顶行图标改完数据后刷新右面板回显（旧「脚本面」已删除，恒刷新）
+    syncSampleFromClip: (c) => { // 播放头/时间轴裁剪/首尾帧占位符变化 → 只刷新采样页联动控件，不重建 DOM
+      if(!c || face !== 'video' || videoGroup !== 'gen' || videoTab !== 'sample') return;
+      const pf = $id('paramFace'); if(!pf) return;
+      const g = syncGenFromClip(c), r = g && g.request; if(!r) return;
+      const set = (act, val) => { const e = pf.querySelector('[data-act="' + act + '"]'); if(e && e.value !== String(val)) e.value = String(val); };
+      set('gratio', g.ratio || '16:9');
+      const list = sizesForRatio(g.ratio || '16:9');
+      const szEl = pf.querySelector('[data-act="gres"]');
+      if(szEl){
+        const want = list.indexOf(r.size) >= 0 ? r.size : list[0];
+        if(szEl.dataset.ratio !== g.ratio){ szEl.innerHTML = optList(list.map(s => [s, s.replace('x', '×')]), want); szEl.dataset.ratio = g.ratio; }
+        if(szEl.value !== want) szEl.value = want;
+      }
+      const frames = Math.round((Number(c.dur) || 0) * 24);
+      const duEl = pf.querySelector('[data-act="gdur"]');
+      if(duEl){
+        const vals = [...duEl.options].map(o => Number(o.value));
+        if(vals.indexOf(frames) < 0){ const o = document.createElement('option'); o.value = frames; o.textContent = '实测 ' + (c.dur || 0).toFixed(2) + ' 秒（' + frames + ' 帧）'; duEl.appendChild(o); }
+        if(duEl.value !== String(frames)) duEl.value = String(frames);
+      }
+      set('gaudio', r.audio); set('gfirst', (c.headSlot && c.headSlot.img) || ''); set('glast', (c.tailSlot && c.tailSlot.img) || '');
+    },
     fitRows: fitRows,
     deleteSelected: deleteSelected, // T1②/T2：统一删除入口（主轨波纹 / 音频 / 字幕）
     // D1：轨道头状态变化后，若当前面依赖的选中对象已被清掉，则退回时间轴属性面

@@ -679,7 +679,7 @@ window.clearAssetPreview = function(){
     const SHRINK_W = 92;      // 收缩态搜索框宽度：完整露出放大镜 +「搜索」二字
     const EXPAND_SEL = '.m-tools'; // 需求④：工具组内按钮作为独立项逐个收纳
     function visible(el){
-      if(el === btn || (el.classList && (el.classList.contains('tl-prio') || el.classList.contains('ovf')
+      if(el === btn || (el.id !== 'genChip' && el.classList && (el.classList.contains('tl-prio') || el.classList.contains('ovf')
         || el.classList.contains('pw-bar') || el.classList.contains('ovf-btn')
         || el.classList.contains('tl-keep')))) return false;
       if(shrinkSel && el.matches && el.matches(shrinkSel)) return false;

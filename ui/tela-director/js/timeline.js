@@ -1870,7 +1870,9 @@ function setSlotImage(c, side, url, source){
   const slot = c[key]; if(!slot) return false;
   slot.img = url; slot.source = source || 'manual'; slot.updatedAt = Date.now();
   c.genMode = getClipGenMode(c);
+  if(c.genParams && c.genParams.request) c.genParams.request[side === 'head' ? 'firstFrame' : 'lastFrame'] = url || '';
   renderClips(); updateInfo();
+  if(window.updateGenChip) window.updateGenChip();
   return true;
 }
 function addSlotToSelected(side){
@@ -1932,7 +1934,7 @@ function appendSlotBadge(v, c, side){
     hideSlotHover();
     toast((side === 'head' ? '首帧' : '尾帧') + '占位符已设为「' + a.name + '」· 模式：' + genModeLabel(getClipGenMode(c)));
   });
-  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); delete c[side === 'head' ? 'headSlot' : 'tailSlot']; delete c.genMode; renderClips(); updateInfo(); hideSlotHover(); toast('已移除' + (side === 'head' ? '首帧' : '尾帧') + '图片占位符（不再影响生成模式）'); });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); delete c[side === 'head' ? 'headSlot' : 'tailSlot']; delete c.genMode; if(c.genParams && c.genParams.request) c.genParams.request[side === 'head' ? 'firstFrame' : 'lastFrame'] = ''; renderClips(); updateInfo(); if(window.updateGenChip) window.updateGenChip(); hideSlotHover(); toast('已移除' + (side === 'head' ? '首帧' : '尾帧') + '图片占位符（不再影响生成模式）'); });
   v.appendChild(el);
 }
 if($('btnSlotAdd')) $('btnSlotAdd').onclick = e => { e.stopPropagation(); if(_slotMenuEl) closeSlotMenu(); else openSlotMenu(); };
@@ -2698,27 +2700,46 @@ function buildTlToolbar(){
 }
 buildTlToolbar();
 
-/* ================= W1：胶囊信息条（运行按钮前 · 只显示不设置） =================
-   内容 = 当前选中片段（无选中=播放头所在片段）的 比例 · 分辨率 · 时长 · 声道；
-   数据源 = 片段自己的 genParams（W2 的 9 菜单参数面板写这里，随 S 快照持久化）；
-   声道：正常=🔊；genParams.sound===false（不生成声音）=红斜线静音喇叭。窄窗按 tl-prio 让位进 ≫。 */
+/* ================= W1 恢复：胶囊信息条（▶运行左侧 · 只显示不设置 · 去时长） =================
+   内容 = 比例 · 宽×高 · 声音三态（🔊生成声音 / 🔇无声 / 🎵原声；未选中灰「未选中」）；
+   单一数据源 = genParams.request.audio / size 与 genParams.ratio/width/height/sound 由 syncGenParams 统一同步；
+   窄窗按 OverflowBar 既有 ▾ 让位口径（genChip 参与预算，不得半截字）。 */
 function ensureGenParams(c){
   if(!c) return null;
   if(!c.genParams || typeof c.genParams !== 'object') c.genParams = {};
   const g = c.genParams;
+  g.request = g.request || {};
+  const r = g.request;
+  // 旧存档兼容迁移：优先 request.size，其次旧 width/height，最后默认 1280x720
+  let size = String(r.size || '');
+  if(!/^\d+x\d+$/i.test(size)) size = (g.width && g.height) ? (g.width + 'x' + g.height) : '1280x720';
+  const m = /^(\d+)x(\d+)$/i.exec(size);
+  const w = m ? +m[1] : 1280, h = m ? +m[2] : 720;
+  r.size = w + 'x' + h;
+  g.width = w; g.height = h;
+  // 比例由宽高自动推导：优先归到常用比例（如 480x832 → 9:16），避免 gcd 化成 15:26 导致画幅下拉失配
+  const COMMON = [[16,9],[9,16],[1,1],[4,3],[3,4],[21,9]];
+  const hit = COMMON.find(([a, b]) => Math.abs(w / h - a / b) < 0.025);
+  const gcd = (a, b) => b ? gcd(b, a % b) : a, d = gcd(w, h) || 1;
+  g.ratio = hit ? (hit[0] + ':' + hit[1]) : ((w / d) + ':' + (h / d));
+  // 声音三态：forced=原声 / none=无声 / generate=生成声音；音频驱动固定无声
+  let audio = r.audio;
+  if(audio == null || audio === '') audio = (g.sound === false || c.driveAudio) ? 'none' : 'generate';
+  if(c.driveAudio) audio = 'none'; // 音频驱动素材：画面不生成 AI 声音，声音来自驱动音频轨
+  if(!['generate', 'none', 'forced'].includes(audio)) audio = 'generate';
+  r.audio = audio;
+  g.sound = audio !== 'none';
   if(!g.ratio) g.ratio = (c.crop && c.crop.ratio && c.crop.ratio !== 'free') ? c.crop.ratio : '16:9';
-  if(!g.width) g.width = 1280;
-  if(!g.height) g.height = 720;
-  if(g.sound == null) g.sound = true;
   return g;
 }
+window.syncGenParams = ensureGenParams;
 function updateGenChip(){
   let el = $('genChip');
   const runBtn = $('btnRun');
   if(!el){
     el = document.createElement('span');
-    el.id = 'genChip'; el.className = 'gen-chip tl-prio'; // 需求②：比例/分辨率/时长/声道提示信息已在属性面板显示，从顶栏移出，给操作按钮腾出空间
-    el.title = '当前片段生成参数摘要（只显示 · 修改请去右侧参数面板）';
+    el.id = 'genChip'; el.className = 'gen-chip tl-prio';
+    el.title = '当前片段生成参数摘要（只显示 · 修改请去右侧「AI生成→采样」页）';
     const host = (runBtn && runBtn.parentElement) || document.querySelector('.tl-a');
     if(host){ if(runBtn && runBtn.parentElement === host) host.insertBefore(el, runBtn); else host.appendChild(el); }
   }
@@ -2726,9 +2747,11 @@ function updateGenChip(){
   if(!c){ el.classList.add('off'); el.innerHTML = '<span class="gc-none">未选中</span>'; return; }
   el.classList.remove('off');
   const g = ensureGenParams(c);
-  const snd = g.sound !== false;
-  el.innerHTML = '<b>' + esc(g.ratio) + '</b> · ' + g.width + '×' + g.height + ' · ' + Number(c.dur).toFixed(1) + 's'
-    + ' <span class="spk' + (snd ? '' : ' mute') + '" title="' + (snd ? '声道：正常生成声音' : '已选「不生成声音」') + '">🔊</span>';
+  const SND = { generate: ['🔊', '生成声音'], none: ['🔇', c.driveAudio ? '无声（音频驱动）' : '无声'], forced: ['🎵', '原声（沿用参考视频原片声音）'] };
+  const [ic, tip] = SND[g.request.audio] || SND.generate;
+  el.innerHTML = '<b>' + esc(g.ratio) + '</b> · ' + g.width + '×' + g.height
+    + ' <span class="spk' + (g.request.audio === 'none' ? ' mute' : '') + '" title="声音：' + esc(tip) + '">' + ic + '</span>';
+  if(window.ClipKit && window.ClipKit.syncSampleFromClip) window.ClipKit.syncSampleFromClip(c);
 }
 window.ensureGenParams = ensureGenParams;
 window.updateGenChip = updateGenChip;
