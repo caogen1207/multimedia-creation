@@ -565,9 +565,22 @@ window.resolveNoOverlap = resolveNoOverlap;
 window.TLEnsureAudLanes = ensureAudLaneMeta;
 
 function ensureAudLaneDom(){
-  ensureTlAudStyle(); ensureAudLaneMeta();
+  ensureTlAudStyle();
+  /* 空音频轨自动删除 + 紧凑重编号（含主轨 lane0）：有音频的轨从第 1 条连续排，
+     不让「拖音频到空白 / 分离音频」因 lane=audLaneMax()+1 而留下空的主音频轨 */
+  const usedLanes = [...new Set((S.auds || []).map(a => audLaneOf(a)))].sort((a,b) => a-b);
+  const remap = new Map(usedLanes.map((l, i) => [l, i]));
+  (S.auds || []).forEach(a => { const l = audLaneOf(a); if(remap.has(l) && remap.get(l) !== l) a.lane = remap.get(l); });
+  const max = usedLanes.length ? usedLanes.length - 1 : 0;
+  document.querySelectorAll('.tl-atrack.aud-extra,.tk-row.aud-extra-row').forEach(el => {
+    const l = Number(el.dataset.lane || 0);
+    if(l < 1 || l > max){
+      if(l > max && S.trackState) delete S.trackState[audKeyOf(l)];
+      el.remove();
+    }
+  });
+  ensureAudLaneMeta();
   const cv = $('tlCanvas'); if(!cv) return;
-  const max = audLaneMax();
   cv.querySelectorAll('.tl-atrack.aud-extra').forEach(el => { if((Number(el.dataset.lane) || 0) > max) el.remove(); });
   document.querySelectorAll('.tk-row.aud-extra-row').forEach(el => { if((Number(el.dataset.lane) || 0) > max) el.remove(); });
   let anchor = $('aTrack'), hAnchor = $('tkRowAud');
