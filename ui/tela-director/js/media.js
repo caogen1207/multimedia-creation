@@ -487,7 +487,7 @@ function openCardMenu(a, x, y){
   cardMenu.querySelector('[data-cm="del"]').onclick = () => {
     closeCardMenu();
     if(S.src === 'import' && a.impAbs){
-      _impFiles = _impFiles.filter(f => _impDir + '/' + f.rel !== a.impAbs);
+      _impFiles = _impFiles.filter(f => impJoin(_impDir, f.rel) !== a.impAbs);
       renderImportView();
     } else { window.mediaDeleteAsset(a); renderAll(); }
     toast('已从列表移除：' + a.name);
@@ -504,7 +504,7 @@ function openCardMenu(a, x, y){
       });
       const j = await r.json();
       if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
-      if(S.src === 'import' && a.impAbs){ _impFiles = _impFiles.filter(f => _impDir + '/' + f.rel !== a.impAbs); renderImportView(); }
+      if(S.src === 'import' && a.impAbs){ _impFiles = _impFiles.filter(f => impJoin(_impDir, f.rel) !== a.impAbs); renderImportView(); }
       else { window.mediaDeleteAsset(a); renderAll(); }
       toast('已从本机删除并移出列表：' + (a.name || '素材') + (j.deleted && j.deleted.length > 1 ? '（含同名 JSON）' : ''));
     } catch(e){ toast('本地删除失败：' + e.message); }
@@ -1004,25 +1004,22 @@ function syncImportView(){
   if(searchEl) searchEl.style.display = on ? 'none' : '';
   if(lib) lib.style.display = on ? 'none' : '';
   if(imp) imp.hidden = !on;
+  document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => x.classList.toggle('on', x.dataset.src === S.src));
   if(on) renderImportView();
 }
 window.syncImportView = syncImportView;
 
-function pickImportFolder(){
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.webkitdirectory = true;
-  inp.style.cssText = 'position:fixed;right:8px;bottom:8px;width:1px;height:1px;opacity:.01;border:none;padding:0;z-index:5';
-  document.body.appendChild(inp);
-  inp.onchange = () => {
-    const f = inp.files && inp.files[0];
-    let dir = f && (f.path ? f.path.slice(0, f.path.length - f.webkitRelativePath.length).replace(/[\\/]+$/, '') : '');
-    inp.remove();
-    if(!dir) dir = prompt('请输入要扫描的本地文件夹完整路径：', _impDir || 'D:\\') || '';
-    dir = String(dir || '').trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '');
-    if(dir){ _impDir = dir; try { localStorage.setItem(IMP_LS, dir); } catch {} renderImportView(); }
-  };
-  inp.click();
+/* 路径拼接：兼容 / 与 \，以及盘符根（D:\ 或 D:/） */
+function impJoin(dir, rel){
+  const d = String(dir || ''), r = String(rel || '');
+  if(!d) return r;
+  const sep = d.indexOf('\\') >= 0 ? '\\' : '/';
+  const base = d.replace(/[\\/]+$/, '');
+  return base + sep + r.replace(/[\\/]+/g, sep);
 }
+window.impJoin = impJoin;
+/* 「📁 选择文件夹」打开自绘目录选择窗（见 js/impview.js，后端列盘符/目录；不再用浏览器上传框） */
+function pickImportFolder(){ if(window.__openImpDirPicker) window.__openImpDirPicker(); }
 
 async function renderImportView(){
   const row = $('impRootRow'), body = $('impBody');
@@ -1034,11 +1031,24 @@ async function renderImportView(){
   tri.style.cssText = 'border:none;background:transparent;color:#9fb3c8;font-size:10px;width:14px;padding:0;cursor:pointer;line-height:16px';
   tri.disabled = !has;
   tri.onclick = () => { _impCollapsed['__root'] = !_impCollapsed['__root']; renderImportView(); };
-  const pathSpan = document.createElement('span');
-  pathSpan.textContent = _impDir || '选择本地文件夹…';
-  pathSpan.style.cssText = 'font-size:11px;color:#c8d6e5;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;cursor:text';
-  pathSpan.title = '点击可直接输入/修改文件夹路径';
-  pathSpan.onclick = () => { const v = prompt('请输入要扫描的本地文件夹完整路径：', _impDir || 'D:\\'); if(v != null && v.trim()){ _impDir = v.trim().replace(/[\\/]+$/, ''); try { localStorage.setItem(IMP_LS, _impDir); } catch {} renderImportView(); } };
+  /* 路径输入框：占满整行按窗口宽度显示完整路径（不省略号、可横向看全，回车/失焦确认扫描） */
+  const pathSpan = document.createElement('input');
+  pathSpan.type = 'text'; pathSpan.id = 'impPathInput';
+  pathSpan.value = _impDir || '';
+  pathSpan.placeholder = '点右侧 📁 选择本地文件夹，或在此输入完整路径后回车';
+  pathSpan.title = _impDir || '完整文件夹路径';
+  pathSpan.style.cssText = 'flex:1;min-width:0;width:100%;height:16px;line-height:16px;font-size:11px;color:#dfe9ef;background:transparent;border:none;outline:none;padding:0;font-family:inherit';
+  const commitImpPath = () => {
+    let v = String(pathSpan.value || '').trim().replace(/^["']|["']$/g, '');
+    if(!v){ _impDir = ''; try { localStorage.removeItem(IMP_LS); } catch {} renderImportView(); return; }
+    if(/^[a-zA-Z]:$/.test(v)) v += '\\';
+    if(v === _impDir && _impFiles.length) return;
+    _impDir = v; try { localStorage.setItem(IMP_LS, _impDir); } catch {}
+    renderImportView();
+  };
+  pathSpan.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); commitImpPath(); } else if(e.key === 'Escape'){ pathSpan.value = _impDir; pathSpan.blur(); } };
+  pathSpan.onblur = () => { if(String(pathSpan.value || '').trim() !== _impDir) commitImpPath(); };
+  pathSpan.onclick = () => { try { pathSpan.setSelectionRange(0, 0); pathSpan.scrollLeft = 0; } catch {} };
   const folderBtn = document.createElement('button');
   folderBtn.type = 'button'; folderBtn.textContent = '📁'; folderBtn.title = '选择本地文件夹';
   folderBtn.style.cssText = 'border:none;background:transparent;font-size:12px;padding:0 2px;cursor:pointer;line-height:16px';
@@ -1060,26 +1070,25 @@ async function renderImportView(){
   const groups = new Map();
   _impFiles.forEach(f => { if(!groups.has(f.dir)) groups.set(f.dir, []); groups.get(f.dir).push(f); });
   const extUrl = abs => '/api/qwen-studio/tela-director/__ext/' + btoa(unescape(encodeURIComponent(abs))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  const grid = document.createElement('div');
-  grid.className = 'grid';
-  grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr));gap:4px;padding:2px 6px';
   for(const [dir, files] of groups){
+    const dep = dir ? dir.split('/').length : 0;
     if(dir){
-      const dep = dir.split('/').length;
       const hr = document.createElement('div');
-      hr.style.cssText = 'grid-column:1/-1;display:flex;align-items:center;gap:3px;height:16px;padding-left:' + (6 + dep * 10) + 'px;font-size:10px;color:#8fb3d9;line-height:16px;cursor:pointer';
+      hr.style.cssText = 'display:flex;align-items:center;gap:3px;height:16px;padding-left:' + (6 + (dep - 1) * 12) + 'px;font-size:10px;color:#8fb3d9;line-height:16px;cursor:pointer';
       const key = 'd:' + dir, c = _impCollapsed[key];
       hr.innerHTML = '<span style="width:12px">' + (c ? '▸' : '▾') + '</span><span>📁 ' + dir.split('/').pop() + '</span>';
       hr.onclick = () => { _impCollapsed[key] = !c; renderImportView(); };
       body.appendChild(hr);
       if(c) continue;
     }
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr));gap:4px;padding:2px 6px' + (dir ? ';padding-left:' + (12 + dep * 12) + 'px' : '');
     for(const f of files){
-      const abs = _impDir + '/' + f.rel.split('/').join('/');
+      const abs = impJoin(_impDir, f.rel);
       const url = extUrl(abs);
       const card = document.createElement('div');
       card.className = 'card';
-      card.style.paddingLeft = (dir ? (6 + dir.split('/').length * 10) + 'px' : '');
       card.innerHTML = '<div class="thumb">' + (f.kind === 'img'
           ? '<img src="' + url + '" loading="lazy" decoding="async" alt="">'
           : f.kind === 'vid' ? '<video muted preload="none" playsinline src="' + url + '"></video>'
@@ -1095,8 +1104,8 @@ async function renderImportView(){
       };
       grid.appendChild(card);
     }
+    body.appendChild(grid);
   }
-  body.appendChild(grid);
 }
 window.renderImportView = renderImportView;
 
