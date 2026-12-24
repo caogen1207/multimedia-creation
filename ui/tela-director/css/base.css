@@ -94,11 +94,14 @@ body{
 .tb-run{ height:24px; font-size:12px; }
 .mediascroll{flex:1; min-width:0; overflow:auto; padding:10px 12px}
 /* 批次D1-5：--cardAR 由 media.js 布局三选写入（竖向 3/4 · 横向 16/9 · 方图 1/1），默认 3/4 与旧观感一致 */
-.card{ position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+.card{ position:relative; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; overflow:hidden;
   background:#000; aspect-ratio:var(--cardAR,3/4); cursor:pointer; }
+.card .thumb{ position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#000; }
+.card .thumb .aud-art{ display:flex; align-items:center; justify-content:center; height:100%; color:var(--dim); }
 .card img,.card video{width:100%; height:100%; object-fit:cover; display:block;}
-.card .tag{ position:absolute; left:4px; bottom:4px; background:rgba(0,0,0,.7);
-  font-size:10px; padding:1px 6px; border-radius:4px; color:#fff; }
+.card .tag{ flex:none; box-sizing:border-box; display:block; height:17px; line-height:16px; font-size:10px;
+  padding:0 6px; background:rgba(0,0,0,.74); border-top:1px solid rgba(255,255,255,.07); color:#fff; text-align:center;
+  white-space:nowrap; overflow:hidden; text-overflow:clip; letter-spacing:0; font-variant-numeric:tabular-nums; }
 .card .num{ position:absolute; left:4px; top:4px; background:rgba(0,0,0,.7);
   width:16px; height:16px; border-radius:4px; color:#fff; font-size:10px;
   display:flex; align-items:center; justify-content:center; }
@@ -115,8 +118,12 @@ body{
 /* 批次C：视频/音频卡右下时长徽章（与左下名字对称，P20 片段徽章同款视觉，不复用 timeline.css 以免跨文件耦合） */
 .card .mdur{ position:absolute; right:4px; top:4px; background:rgba(0,0,0,.72); color:#fff; font-size:10px; padding:1px 6px; border-radius:4px; font-variant-numeric:tabular-nums; }
 .addcard{ border:1px dashed var(--line); border-radius:8px; aspect-ratio:var(--cardAR,3/4);
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  color:var(--dim2); cursor:pointer; font-size:12px; gap:4px; }
+  display:flex; flex-direction:column; overflow:hidden;
+  color:var(--dim2); cursor:pointer; font-size:12px; }
+.addcard .thumb{ flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; }
+.addcard .ac-plus{ font-size:20px; }
+.addcard .ac-name{ flex:none; box-sizing:border-box; height:17px; line-height:16px; font-size:10px; padding:0 6px;
+  text-align:center; white-space:nowrap; overflow:hidden; color:var(--dim2); border-top:1px dashed rgba(255,255,255,.07); }
 .addcard:hover{border-color:var(--blue); color:var(--blue);}
 /* 批次D3：悬停完整预览浮层（fixed——浮在网格上方，不占布局位不挤卡片） */
 #cardHover{ position:fixed; z-index:70; width:220px; height:160px; background:#000; border:1px solid #39424e; border-radius:10px; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,.55); display:none; pointer-events:none; }

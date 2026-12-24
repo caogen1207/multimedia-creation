@@ -18,8 +18,8 @@
 function refCardEl(r, idx){
   const d = document.createElement('div');
   d.className = 'card' + (r.sel ? ' sel' : '');
-  d.innerHTML = '<img src="' + r.url + '"><span class="num">' + (idx + 1) +
-    '</span><span class="tag">' + esc(r.name) + '</span><span class="del">&#10005;</span>';
+  d.innerHTML = '<div class="thumb"><img src="' + esc(r.url) + '" alt="' + esc(r.name || '') + '"></div><span class="num">' + (idx + 1) +
+    '</span>' + nameRowHtml(r.name) + '<span class="del">&#10005;</span>';
   d.onclick = e => {
     if(e.target.classList.contains('del')){
       S.refs = S.refs.filter(x => x !== r);
@@ -41,10 +41,11 @@ function renderRefs(){
   S.refs.forEach((r, idx) => g.appendChild(refCardEl(r, idx)));
   const add = document.createElement('div');
   add.className = 'addcard';
-  add.innerHTML = '<span style="font-size:20px">＋</span><span>添加参考图</span>';
+  add.innerHTML = '<div class="thumb"><span class="ac-plus">＋</span></div><span class="ac-name">添加参考图</span>'; // 操作卡：名称行同高同位，但不参与截断（短标签原样显示）
   add.onclick = () => pickFiles('ref');
   g.appendChild(add);
   applyGridLayout(S.layout);
+  fitCardNames(g); watchGridFit(g); // 片段视图参考卡同样一行 + 中间省略
 }
 
 function isUsedAsset(a){ return S.clips.concat(S.clips2).some(c => c.srcId === a.id) || S.auds.some(x => x.srcId === a.id || x.url === a.url); } // P1：已排进时间轴的素材标"已添加"（批次B起只作角标，不再是筛选项）
@@ -84,7 +85,7 @@ function sortAssets(arr){
 }
 const GCELL_STEPS = [34, 45, 57, 71, 85, 90, 120, 160, 210]; // 批次D1-4：− 向下扩 5 档（34/45/57/71/85），34 为真正下限才禁用
 function applyGridZoom(){ const g = $('allGrid'); if(g) g.style.setProperty('--gcell', (S.gcell || 90) + 'px'); }
-function setGridZoom(v){ S.gcell = v; lsSetK(GCELL_LS, String(v)); applyGridZoom(); if(window.TelaStore) TelaStore.markDirty(); }
+function setGridZoom(v){ S.gcell = v; lsSetK(GCELL_LS, String(v)); applyGridZoom(); scheduleFit(); if(window.TelaStore) TelaStore.markDirty(); } // 卡宽一变 → 名称行可用宽一变：缩放后重算一轮中间省略（120ms 去抖）
 function smartCutName(name, max){
   name = String(name || ''); const m = name.match(/\.[^.]{1,6}$/); const ext = m ? m[0] : ''; const stem = name.slice(0, name.length - ext.length);
   if(name.length <= max) return name;
@@ -93,6 +94,75 @@ function smartCutName(name, max){
   return stem.slice(0, headN) + '…' + stem.slice(stem.length - tailN) + ext;
 }
 function fmtDur(v){ if(!Number.isFinite(v) || v <= 0) return ''; const s = Math.round(v); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+
+/* —— 素材卡名称行（一行显示 + 省略「中间」）——
+   名称行在缩略图【正下方】，white-space:nowrap 不换行；装不下时不是砍尾巴，而是「头部 + … + 尾部」，
+   尾部优先保住有用信息（扩展名 .mp4/.png、时长串 00:05 / 22:35:49、末尾序号）。
+   截断长度不写死字符数：用 canvas.measureText 按该卡名称行的实际可用宽二分求最大可容纳的头尾组合
+   （字体度量走字号缓存，同一宽度的一组卡只取一次度量）。渲染后统一 fit；
+   窗口缩放 / 侧栏折叠 / 网格 −＋ 缩放 后由 ResizeObserver + scheduleFit 重算一次。
+   只改显示层：完整名称留在 data-full / title / aria-label，媒体架数据与拖拽数据一概不碰。 */
+const NAME_ELL = '…';
+const NAME_HEAD_MIN = 4;
+let _nameCv = null;
+const _nameW = new Map();
+function nameCtx(font){ if(!_nameCv) _nameCv = document.createElement('canvas'); const c = _nameCv.getContext('2d'); if(c && c.font !== font) c.font = font; return c; }
+function nameFontStr(el){ const cs = getComputedStyle(el); return [cs.fontStyle || '', cs.fontWeight || '', cs.fontSize || '10px', cs.fontFamily || 'sans-serif'].join(' ').trim(); }
+function nameW(s, font){ const k = font + '\u0001' + s; const hit = _nameW.get(k); if(hit !== undefined) return hit; const c = nameCtx(font); const w = c ? c.measureText(s).width : s.length * 6; if(_nameW.size > 4000) _nameW.clear(); _nameW.set(k, w); return w; }
+function nameTailKeep(stem, ext){ // 尾部优先保住的「有用信息」：时长串 → 末尾序号 → 只剩扩展名
+  const t = stem.match(/\d{1,2}:\d{2}(?::\d{2})?$/); if(t) return t[0].length;
+  const n = stem.match(/(#[0-9]{1,6}|[0-9]{2,6})$/); if(n) return n[0].length;
+  return 0;
+}
+function fitMiddleName(name, room, font){
+  name = String(name || ''); if(!name) return name;
+  const wFull = nameW(name, font);
+  if(wFull <= room) return name;                                  // 放得下就完整显示
+  const extM = name.match(/\.[^.]{1,6}$/), ext = extM ? extM[0] : '';
+  const stem = name.slice(0, name.length - ext.length);
+  const ellW = nameW(NAME_ELL, font);
+  const maxTail = Math.max(0, stem.length - NAME_HEAD_MIN);
+  const avgW = Math.max(1, wFull / name.length);
+  const budget = Math.max(NAME_HEAD_MIN + 2, Math.floor((room - ellW) / avgW));
+  let tailN = Math.min(maxTail, Math.max(nameTailKeep(stem, ext), Math.floor(budget * 0.4))); // 尾 ≈ 预算 40%，且不少于时长串/序号
+  while(tailN > 0){ // 收缩尾部直到「头(≥4) + … + 尾」确实装得下
+    if(nameW(stem.slice(stem.length - tailN) + ext, font) + ellW + nameW(stem.slice(0, NAME_HEAD_MIN), font) <= room) break;
+    tailN = Math.max(0, tailN - Math.max(1, Math.ceil(tailN / 4)));
+  }
+  const tailStr = tailN > 0 ? stem.slice(stem.length - tailN) + ext : ext;
+  const left = room - ellW - nameW(tailStr, font);
+  let lo = 0, hi = stem.length - tailN, headN = 0;                 // 二分头部
+  while(lo <= hi){ const mid = (lo + hi) >> 1; if(nameW(stem.slice(0, mid), font) <= left){ headN = mid; lo = mid + 1; } else hi = mid - 1; }
+  if(headN <= 0){ // 极窄卡（网格 − 到 34px 档）连「头(≥1) + … + 扩展名」都装不下：退守「头部 + …」，宁可少保尾也不空无一物
+    const left2 = room - ellW;
+    let lo2 = 0, hi2 = stem.length, h2 = 0;
+    while(lo2 <= hi2){ const mid = (lo2 + hi2) >> 1; if(nameW(stem.slice(0, mid), font) <= left2){ h2 = mid; lo2 = mid + 1; } else hi2 = mid - 1; }
+    if(h2 > 0) return stem.slice(0, h2) + NAME_ELL;
+    return NAME_ELL;
+  }
+  return stem.slice(0, headN) + NAME_ELL + tailStr;
+}
+function fitCardNames(grid){
+  if(!grid) return 0;
+  const rows = grid.querySelectorAll('.card > .tag[data-full]');
+  if(!rows.length) return 0;
+  const byW = new Map(); let n = 0;
+  rows.forEach(el => {
+    const cw = el.clientWidth; if(!(cw > 0)) return;
+    let g = byW.get(cw);
+    if(!g){ const cs = getComputedStyle(el); g = { font: nameFontStr(el), room: cw - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) }; byW.set(cw, g); }
+    const cut = fitMiddleName(el.dataset.full || el.getAttribute('title') || '', g.room, g.font);
+    if(el.textContent !== cut){ el.textContent = cut; }
+    n++;
+  });
+  return n;
+}
+let _fitTimer = null;
+function scheduleFit(){ if(_fitTimer) clearTimeout(_fitTimer); _fitTimer = setTimeout(() => { _fitTimer = null; fitCardNames($('allGrid')); fitCardNames($('clipRefsGrid')); }, 120); }
+const _gridWatched = new WeakMap();
+function watchGridFit(grid){ if(!grid || _gridWatched.has(grid)) return; _gridWatched.set(grid, 1); if(typeof ResizeObserver === 'undefined') return; new ResizeObserver(scheduleFit).observe(grid); } // 窗口/侧栏/网格宽变 → 重算一轮
+function nameRowHtml(full){ const f = String(full == null ? '' : full); return '<span class="tag" data-full="' + esc(f) + '" title="' + esc(f) + '" aria-label="' + esc(f) + '">' + esc(smartCutName(f, 26)) + '</span>'; } // 初值用旧字符预算，渲染后 fitCardNames 按真实宽度精修
+window.fitCardNames = fitCardNames; window.scheduleNameFit = scheduleFit;
 
 /* —— 片段视图：当前选中片段（轨道段/音频段）引用的素材集合 —— */
 function selectedRefIds(){
@@ -144,9 +214,10 @@ function renderAll(){
     d.className = 'card' + (isUsedAsset(a) ? ' used' : '');
     let inner;
     if(a.kind === 'vid') inner = '<video src="' + esc(a.url) + '" muted preload="metadata" playsinline></video>';
-    else if(a.kind === 'aud') inner = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim)">&#127925;</div>';
+    else if(a.kind === 'aud') inner = '<div class="aud-art">&#127925;</div>';
     else inner = '<img src="' + esc(a.url) + '" loading="lazy" decoding="async" alt="' + esc(a.name || '') + '">';
-    d.innerHTML = inner + (isFav(a) ? '<span class="favmark">★</span>' : '') + '<span class="tag" title="' + esc(a.name) + '">' + esc(smartCutName(a.name, 26)) + '</span>' + (a.kind !== 'img' && Number.isFinite(a.dur) ? '<span class="mdur">' + fmtDur(a.dur) + '</span>' : '') + '<span class="added">已添加</span><span class="del">&#10005;</span>';
+    // 缩略图区(.thumb) + 其下的名称行(.tag)：名称行完整名存 data-full/title/aria-label，可见文本只是显示层
+    d.innerHTML = '<div class="thumb">' + inner + '</div>' + (isFav(a) ? '<span class="favmark">★</span>' : '') + nameRowHtml(a.name) + (a.kind !== 'img' && Number.isFinite(a.dur) ? '<span class="mdur">' + fmtDur(a.dur) + '</span>' : '') + '<span class="added">已添加</span><span class="del">&#10005;</span>';
     d.draggable = true;
     d.ondragstart = e => {
       e.dataTransfer.setData('application/x-tela-asset', JSON.stringify({ id: a.id, kind: a.kind, name: a.name, url: a.url, dur: a.dur, rel: a.rel, subtype: a.subtype }));
@@ -176,6 +247,7 @@ function renderAll(){
     d.onmouseleave = () => { closeCardHover(); };
     g.appendChild(d);
   });
+  fitCardNames(g); watchGridFit(g); // 本轮渲染完 → 按每张卡真实可用宽精修名称行（筛选/搜索/收藏/导入后都走到这里）
   updateStat(list); // 批次D2-7：把 renderAll 的交集合交给两维文案
   renderRefs(); // 批次D2-6：片段视图的参考图网格随每次重渲染同步（非片段视图时内部直接隐藏返回）
 }
