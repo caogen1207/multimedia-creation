@@ -33,8 +33,7 @@ $('btnRun').onclick = async () => {
   };
   S.running = true;
   $('btnRun').disabled = true;
-  $('runBadge').textContent = '运行中';
-  $('runBadge').style.color = 'var(--amber)';
+  const rb1 = $('runBadge'); if(rb1){ rb1.textContent = '运行中'; rb1.style.color = 'var(--amber)'; }
   $('runState').textContent = '运行中…';
   $('overlay').classList.add('show');
   $('ovBar').style.width = '8%';
@@ -97,8 +96,7 @@ $('btnRun').onclick = async () => {
   } finally {
     S.running = false;
     $('btnRun').disabled = false;
-    $('runBadge').textContent = '空闲';
-    $('runBadge').style.color = '';
+    const rb2 = $('runBadge'); if(rb2){ rb2.textContent = '空闲'; rb2.style.color = ''; }
     $('overlay').classList.remove('show');
     if(window.renderGenInfo) window.renderGenInfo();
   }

@@ -26,10 +26,10 @@ function renderModels(){
 }
 renderModels();
 
-document.querySelector('[data-act="settings"]').onclick = () => $('modal').classList.add('show');
+const _setBtn = document.querySelector('[data-act="settings"]'); if(_setBtn) _setBtn.onclick = () => $('modal').classList.add('show');
 $('modalX').onclick = () => $('modal').classList.remove('show');
 $('modal').onclick = e => { if(e.target === $('modal')) $('modal').classList.remove('show'); };
 $('btnDownloadAll').onclick = () => { MODELS.forEach(m => m[2] = 'ok'); renderModels(); toast('已一键下载全部缺失模型（演示）'); };
 $('btnPickDir').onclick = () => toast('选择 ComfyUI 模型目录（演示）');
 $('btnFillParams').onclick = () => toast('已自动填好采样器/步数/CFG（演示）');
-document.querySelector('[data-act="log"]').onclick = () => toast('日志：tela-server 运行于 127.0.0.1:8765');
+const _logBtn = document.querySelector('[data-act="log"]'); if(_logBtn) _logBtn.onclick = () => toast('日志：tela-server 运行于 127.0.0.1:8765');

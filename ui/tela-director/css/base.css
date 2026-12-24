@@ -14,21 +14,6 @@ body{
 }
 .wrap{display:flex; height:100vh;}
 
-/* ---------- 左导航条 ---------- */
-.rail{ width:64px; background:#101013; border-right:1px solid var(--line);
-  display:flex; flex-direction:column; align-items:center; padding:8px 0; gap:4px; flex:none; }
-.rail .item{ width:52px; padding:8px 0 6px; border-radius:8px; text-align:center;
-  color:var(--dim); cursor:pointer; font-size:11px; line-height:1.3; }
-.rail .item .ic{font-size:16px; display:block; margin-bottom:2px;}
-.rail .item:hover{background:#1a1a20; color:var(--txt);}
-.rail .item.on{background:#1d2740; color:var(--blue);}
-.rail .spacer{flex:1;}
-.rail .mon{ width:52px; background:#141419; border:1px solid var(--line); border-radius:8px;
-  padding:5px 4px; font-size:10px; color:var(--dim); text-align:center; margin:3px 0; }
-.rail .mon b{display:block; color:var(--cyan); font-size:11px;}
-.rail .badge{ width:52px; text-align:center; font-size:10px; color:var(--green);
-  border:1px solid #1d3a2c; background:#12241b; border-radius:6px; padding:3px 0; margin-bottom:6px; }
-
 /* ---------- 主区 ---------- */
 .main{flex:1; display:flex; min-width:0;}
 .leftcol{flex:1; display:flex; flex-direction:column; min-width:0;}

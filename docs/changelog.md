@@ -535,3 +535,4 @@
 
 - 2026-12-25 修复提示词窗文案自动保存时被写空（用户反馈「改了之后提示词不显示，JSON 应该能还原」）：根因 `tela-store.js buildSnapshot()` 写 `scriptText: scriptEl ? scriptEl.value : ''`——切到采样/引擎/模型/生成信息等页签时 `#scriptBox` 不在 DOM，自动保存就把 `state.scriptText` 覆盖成空串，刷新后提示词丢失（`config/params-manifest.json` 是参数总账、只快照参数默认值，不存临时输入文案；提示词窗文案的真正落盘位置是 `config/tela-director-state.json` 的 `state.scriptText`）。改为 `scriptEl ? scriptEl.value : (typeof S !== 'undefined' && typeof S.scriptText === 'string' ? S.scriptText : '')`，任一页签自动保存都保住 S.scriptText。实测：提示词页输入→切采样页触发自动保存→镜像 `state.scriptText` 保留原文、`#scriptBox` 不在 DOM 仍不丢；切回提示词页与刷新还原均原样显示。纯前端改动，刷新即生效。
   - 文件：js/tela-store.js（buildSnapshot.scriptText 回落 S.scriptText）。
+- 2026-12-25 彻底删除老版左导航条 .rail（启动闪现根因）：删除 index.html 的 .rail DOM、base.css 的 .rail 样式、main.js 的导航高亮与假 GPU/CPU 监控定时器；run.js/settings.js 的 runBadge/settings/log 旧绑定加空转防护（设置/日志功能仍由菜单提供）。纯前端，刷新即生效；四测 smoke115/td24/audit66/shrink30 全绿。

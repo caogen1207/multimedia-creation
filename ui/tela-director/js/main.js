@@ -80,24 +80,6 @@ function renderTagPresets(){ // 预设区：纯标签固定列网格（无分类
   });
 }
 
-/* ---------- 左导航高亮 ---------- */
-document.querySelectorAll('.rail .item[data-nav]').forEach(it => {
-  it.onclick = () => {
-    document.querySelectorAll('.rail .item[data-nav]').forEach(x => x.classList.remove('on'));
-    it.classList.add('on');
-  };
-});
-
-/* ---------- GPU/CPU 假监控 ---------- */
-setInterval(() => {
-  const g = S.running ? 70 + Math.random() * 25 : 3 + Math.random() * 6;
-  const v = S.running ? 14 + Math.random() * 6 : 1.2 + Math.random() * 0.8;
-  const c = S.running ? 30 + Math.random() * 30 : 5 + Math.random() * 8;
-  $('mGpu').textContent = g.toFixed(0) + '%';
-  $('mVram').textContent = v.toFixed(1) + '/22G';
-  $('mCpu').textContent = c.toFixed(0) + '%';
-}, 1500);
-
 /* ---------- 预置演示数据（对齐视频 t=520 状态） ---------- */
 function seed(){
   const refDefs = [['主角', '#233a5e'], ['背景2', '#3a2a4e'], ['对手A', '#4e2330']];
