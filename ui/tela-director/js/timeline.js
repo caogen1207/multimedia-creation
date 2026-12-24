@@ -718,6 +718,8 @@ function wireAudioLane(at, lane){
     const dl = Math.abs(e.clientX - (h.rect.left + h.a.start * S.zoom));
     const drr = Math.abs(e.clientX - (h.rect.left + (h.a.start + h.a.dur) * S.zoom));
     if(dl <= 8 || drr <= 8) return null; // 左右边缘 8px 仍归裁剪热区
+    const cx = h.rect.left + (h.a.start + (Number(h.a.dur) || 0) / 2) * S.zoom;
+    if(Math.abs(e.clientX - cx) > 9) return null; // 仅中心音量圆点小热区，不吞掉块中部拖动（否则拖音频到另一块上只弹音量提示）
     const y = e.clientY - r.top;
     if(Math.abs(y - waveVolY(h.a, r.height)) <= 6) return { a: h.a, x: e.clientX - r.left, y, AH: r.height };
     return null;
@@ -1652,6 +1654,11 @@ function startClipTrim(c, tkKey, edge, e){
   const sx = e.clientX, origStart = c.start, origDur = c.dur, origIn = Number(c.inPoint) || 0;
   const isDrive = !!c.driveAudio;
   const minD = 2 / FPS, maxDur = isDrive ? Math.min(origDur, (Number(c.driveAudio.dur) || origDur) - origIn) : clipMaxTimelineDur(c);
+  // B 方案：空视频素材占位符拖边时吸附到整数秒（跟手映射→取最近整秒落点，既不是固定 +1s 步进、也不会留小数秒）
+  const isPh = !!c.ph;
+  // 上限也向下取整到整秒（如音频驱动 5.4s → 最多吸到 5s），保证结果永远是整数秒且不越界
+  const snapPhCap = maxDur >= 1 ? Math.floor(maxDur) : maxDur;
+  const snapPhDur = v => Math.max(minD, Math.min(snapPhCap, Math.max(1, Math.round(v))));
   const DRIVE_TIP = '音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）';
   let moved = false, driveWarned = false;
   const warnDrive = () => { if(!driveWarned){ driveWarned = true; toast(DRIVE_TIP); } };
@@ -1664,6 +1671,7 @@ function startClipTrim(c, tkKey, edge, e){
       let nd = Math.round((origDur + dx) * FPS) / FPS;
       if(isDrive && nd > origDur + 0.005){ warnDrive(); nd = origDur; }
       nd = Math.max(minD, Math.min(maxDur, nd));
+      if(isPh) nd = snapPhDur(nd);
       c.dur = Math.round(nd * 1000) / 1000;
     } else {
       let d = dx;
@@ -1676,6 +1684,7 @@ function startClipTrim(c, tkKey, edge, e){
       let nd = Math.round((origDur - d) * FPS) / FPS;
       if(isDrive) nd = Math.min(origDur, nd);
       nd = Math.max(minD, Math.min(maxDur, nd));
+      if(isPh) nd = snapPhDur(nd);
       const actualDelta = origDur - nd; // 正=裁掉头部；负=向左延长
       c.dur = Math.round(nd * 1000) / 1000;
       if(isTimed) c.inPoint = Math.round(Math.max(0, origIn + actualDelta) * 1000) / 1000;
@@ -1691,7 +1700,7 @@ function startClipTrim(c, tkKey, edge, e){
     if(c.dur !== origDur || c.start !== origStart || (Number(c.inPoint) || 0) !== origIn){
       pushUndo('边框裁剪（' + (edge === 'tail' ? '尾边框' : '前边框') + '）', snapBefore);
       if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
-      toast('已裁剪片段' + (edge === 'tail' ? '尾部' : '头部') + '：时长 ' + c.dur.toFixed(3) + 's' + (isTimed && c.inPoint ? ' · 素材入点 ' + Number(c.inPoint).toFixed(3) + 's' : ''));
+      toast('已裁剪片段' + (edge === 'tail' ? '尾部' : '头部') + '：时长 ' + c.dur.toFixed(3) + 's' + (isPh ? '（整秒吸附）' : '') + (isTimed && c.inPoint ? ' · 素材入点 ' + Number(c.inPoint).toFixed(3) + 's' : ''));
     }
   };
   window.addEventListener('pointermove', onMove);

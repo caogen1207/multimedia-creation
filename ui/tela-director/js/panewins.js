@@ -19,7 +19,7 @@
 	const TRACKS = [
 		{ id: "media", target: "#panelMedia", axis: "w", min: 180, maxRatio: 0.62 },
 		{ id: "right", target: ".rightcol", axis: "w", min: 240, maxRatio: 0.72 },
-		{ id: "tl", target: ".bottomrow", axis: "h", min: 160, maxRatio: 0.62 }, // v3：160=顶行菜单34+刻度24+主轨最小可读48+折叠指示与边距54：P27 折叠保底——最小也要完整露出主轨（次级轨会自动折叠，见 tlFit）
+		{ id: "tl", target: ".bottomrow", axis: "h", min: 112, maxRatio: 0.62 }, // 最小限值=顶行菜单34+刻度24+主轨48+边距6；拉到最低只留主轨，其它轨道折叠隐藏（见 tlFit）
 		{ id: "tags", target: "#panelTags", axis: "h", min: 30, maxRatio: 0.7 },
 	];
 	const $ = (s, r) => (r || document).querySelector(s);
@@ -214,7 +214,7 @@
 		const brow = document.querySelector(".bottomrow"); if (!brow) return;
 		const bodyEl = brow.querySelector(".tl-body");
 		const bodyH = bodyEl ? bodyEl.getBoundingClientRect().height : Math.max(150, brow.getBoundingClientRect().height - 40); // v3：窗口只剩顶行菜单34+余量（参数条/横幅/左槽都不再常驻）
-		const RULER = 24, MAIN_MIN = 48, SUB_MIN = 40, AUD_MIN = 28;
+		const RULER = 24, MAIN_MIN = 48, SUB_MIN = 40, AUD_MIN = 48;
 		const root = document.documentElement.style;
 		const sEl = brow.querySelector("#vTrack2"), aEl = brow.querySelector("#aTrack");
 		const gS = brow.querySelector(".g-tracks2"), gA = brow.querySelector(".g-aud");
@@ -226,21 +226,15 @@
 		const hasV2 = !!((TS.clips2 && TS.clips2.length) || TS.createV2);
 		let aShow = !!aEl && hasAud && !S.tlHideAud, sShow = !!sEl && hasV2 && !S.tlHideSub;
 		let subShow = !!strk && hasSub && !S.tlHideSubs;
-		let need = RULER + MAIN_MIN + (subShow ? SUBH : 0) + (aShow ? AUD_MIN : 0) + (sShow ? SUB_MIN : 0);
+		/* 轨道高度恒定，不随窗口高度伸缩：拉高只还原被折叠的轨道、多余留白留在底部；拉低只按序折叠，不改任何轨道自身高度 */
+		const prefH = window.TLPrefs && Number(window.TLPrefs.trackHeight);
+		const v = Number.isFinite(prefH) && prefH > 0 ? Math.max(MAIN_MIN, Math.min(140, Math.round(prefH))) : MAIN_MIN;
+		let need = RULER + v + (subShow ? SUBH : 0) + (aShow ? AUD_MIN : 0) + (sShow ? SUB_MIN : 0);
 		if (bodyH < need && aShow) { aShow = false; need -= AUD_MIN; } // 折叠顺序自下而上：音频轨先收（剪映）
 		if (bodyH < need && subShow) { subShow = false; need -= SUBH; } // 字幕轨第二收
 		if (bodyH < need && sShow) { sShow = false; need -= SUB_MIN; }  // 最后收次级视频轨；主轨永远保留（硬规则）
-		const avail = Math.max(MAIN_MIN, bodyH - RULER - (subShow ? SUBH : 0));
-		const mins = MAIN_MIN + (sShow ? SUB_MIN : 0) + (aShow ? AUD_MIN : 0);
-		const extra = Math.max(0, avail - mins);
-		let v = MAIN_MIN + Math.round(extra * 0.62); // 富余高度按「主轨 62% · 轨道2 22% · 音频轨其余」分配（剪映式：窗口变高轨道跟着长高）
-		const prefH = window.TLPrefs && Number(window.TLPrefs.trackHeight); // T4：轨道高度滑杆偏好（真实改主视频轨行高）
-		if(Number.isFinite(prefH) && prefH > 0){
-			const maxV = Math.max(MAIN_MIN, bodyH - RULER - (subShow ? SUBH : 0) - (sShow ? SUB_MIN : 0) - (aShow ? AUD_MIN : 0));
-			v = Math.max(MAIN_MIN, Math.min(prefH, maxV));
-		}
-		const s = sShow ? SUB_MIN + Math.round(extra * 0.22) : 0;
-		const a = aShow ? AUD_MIN + Math.max(0, extra - Math.round(extra * 0.62) - Math.round(extra * 0.22)) : 0;
+		const s = sShow ? SUB_MIN : 0;
+		const a = aShow ? AUD_MIN : 0;
 		root.setProperty("--vtrackH", v + "px");
 		root.setProperty("--vtrack2H", s + "px");
 		root.setProperty("--atrackH", a + "px");
@@ -304,9 +298,9 @@
 		const hasV2 = !!((TS.clips2 && TS.clips2.length) || TS.createV2);
 		const root = document.documentElement.style;
 		const prefH = window.TLPrefs && Number(window.TLPrefs.trackHeight); // T4：轨道高度偏好
-		const hMain = Number.isFinite(prefH) && prefH > 0 ? Math.max(48, Math.min(140, prefH)) : 96;
+		const hMain = Number.isFinite(prefH) && prefH > 0 ? Math.max(48, Math.min(140, prefH)) : 48;
 		root.setProperty("--vtrackH", hMain + "px");
-		root.setProperty("--vtrack2H", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.55)) : 44) + "px");
+		root.setProperty("--vtrack2H", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.55)) : 40) + "px");
 		root.setProperty("--atrackH", (Number.isFinite(prefH) && prefH > 0 ? Math.max(28, Math.round(hMain * 0.5)) : 48) + "px");
 		const aShow = hasAud && !S.tlHideAud, sShow = hasV2 && !S.tlHideSub, subShow = hasSub && !S.tlHideSubs;
 		const setDisp = (sel, on) => { const el = brow.querySelector(sel); if (el) el.style.display = on ? "" : "none"; };
