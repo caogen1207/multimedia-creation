@@ -1015,7 +1015,18 @@ $('btnPlay').onclick = togglePlay;
    点播放 → 从播放头当前位置起，所有视频轨画面叠层合成 + 音频轨同步出声。
    视频元素 muted（声音来自音频轨 S.auds）；叠层 z-index：主轨在底、轨道2在上。
    暂停/继续/拖动播放头均多轨同步。到总时长自动停。 */
-window._mt = { videos: [], audios: [], active: false };
+window._mt = { videos: [], audios: [], active: false, playing: false };
+/* 多轨引擎全局权威播放态：所有异步回调（loadedmetadata/canplay/play promise/补播）在真正 play() 前
+   都实时查这里，暂停后任何晚到的回调都不许再起播。 */
+function _mtWantsPlay(){ const M = window._mt; return !!(M && M.active && M.playing && S.playing); }
+function _mtPlayGuarded(el){
+  if(!el) return;
+  if(!_mtWantsPlay()){ try{ if(!el.paused) el.pause(); }catch{} return; }
+  try {
+    const p = el.play();
+    if(p && p.then) p.then(() => { if(!_mtWantsPlay()){ try{ el.pause(); }catch{} } }).catch(() => {});
+  } catch {}
+}
 
 function _mtStage(){ return $('stage'); }
 
@@ -1050,6 +1061,7 @@ function _mtFindActive(t, includeDrive){
 
 function _mtTeardown(){
   const M = window._mt;
+  M.playing = false; // 先落权威态，再拆元素：晚到的回调立刻失效
   for(const v of M.videos){ try{ v.el.pause(); }catch{} v.el.remove(); }
   for(const a of M.audios){ try{ a.el.pause(); }catch{} a.el.remove(); }
   M.videos = []; M.audios = []; M.active = false;
@@ -1068,10 +1080,13 @@ function _mtMakeVideo(v, t, playing){
     const local = Math.max(0, Math.min(v.clip.dur, t - v.clip.start));
     const srcT = clipSourceTime(v.clip, local);
     applyClipAudioFx(el, v.clip, local); // 返修①：音频页音量/淡入淡出/立体声平衡真实作用到多轨预览视频（不再一律静音）；播放中 audible→解除静音、音量按包络
-    el.addEventListener('loadedmetadata', () => {
-      try{ el.currentTime = srcT; }catch{}
-      if(playing){ const p = el.play(); if(p&&p.catch) p.catch(()=>{}); }
-    }, { once: true });
+    const seekAndPlay = () => {
+      if(!_mtWantsPlay()) return; // 暂停/拆轨后不再定位也不再起播
+      try{ if(el.readyState >= 1 && Math.abs(el.currentTime - srcT) > 0.05) el.currentTime = srcT; }catch{}
+      _mtPlayGuarded(el);
+    };
+    el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+    el.addEventListener('canplay', seekAndPlay, { once: true });
   } else {
     el = document.createElement('img');
     el.src = src;
@@ -1091,8 +1106,9 @@ function _mtMakeAudio(a, t, playing){
   const local = Math.max(0, Math.min(a.dur, t - a.start));
   const srcT = (Number(a.inPoint) || 0) + local;
   const seekAndPlay = () => {
+    if(!_mtWantsPlay()) return; // 权威态：暂停(或拆轨)后 loadedmetadata/canplay 晚到也不许 play()
     try{ if(el.readyState >= 1 && Math.abs(el.currentTime - srcT) > 0.05) el.currentTime = srcT; }catch{}
-    if(playing && el.paused){ const p = el.play(); if(p&&p.catch) p.catch(()=>{}); }
+    if(el.paused) _mtPlayGuarded(el);
   };
   el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
   el.addEventListener('canplay', seekAndPlay, { once: true }); // 元数据未就绪时首次赋值可能被忽略：可播后再定位
@@ -1105,13 +1121,14 @@ function _mtSetup(t, playing){
   // 切到多轨：清掉单片段预览残留的 _pvEl（它 muted 且占据 #stage 首个 video，会干扰音频参数生效与画面合成）
   if(_pvEl){ try{ _pvEl.pause(); }catch{} _pvEl.remove(); _pvEl = null; _pvKind = ''; _pvSrc = ''; _pvTailing = false; }
   const M = window._mt;
+  M.active = true;
+  M.playing = !!playing; // 权威态先立：随后创建的监听器都实时查 _mtWantsPlay()
   const st = _mtStage();
   const ph = $('stagePh'); if(ph) ph.style.display = 'none';
   const meta = $('stageMeta');
   const { videos, audios } = _mtFindActive(t, playing);
   for(const v of videos){ const item = _mtMakeVideo(v, t, playing); if(item) M.videos.push(item); }
   for(const a of audios){ const item = _mtMakeAudio(a, t, playing); if(item) M.audios.push(item); }
-  M.active = true;
   if(meta){
     meta.style.display = 'block';
     meta.textContent = '▶ 多轨播放 · ' + M.videos.length + ' 视频 + ' + M.audios.length + ' 音频';
@@ -1120,12 +1137,14 @@ function _mtSetup(t, playing){
 
 function _mtPause(){
   const M = window._mt;
+  M.playing = false; // 第一件事：封死所有异步补播，再逐个 pause
   for(const v of M.videos){ if(v.el.tagName !== 'VIDEO') continue; try{ v.el.pause(); }catch{} }
   for(const a of M.audios){ try{ a.el.pause(); }catch{} }
 }
 
 function _mtResume(t){
   const M = window._mt;
+  M.playing = true; // 与 S.playing 一起构成权威态（_mtWantsPlay 两者都查）
   /* 恢复前同步位置（防漂移） */
   for(const v of M.videos){
     if(v.el.tagName !== 'VIDEO') continue;
@@ -1138,8 +1157,8 @@ function _mtResume(t){
     const srcT = (Number(a.aud.inPoint) || 0) + local;
     try{ if(Math.abs(a.el.currentTime - srcT) > 0.35) a.el.currentTime = srcT; }catch{}
   }
-  for(const v of M.videos){ if(v.el.tagName !== 'VIDEO') continue; const p = v.el.play(); if(p&&p.catch) p.catch(()=>{}); }
-  for(const a of M.audios){ const p = a.el.play(); if(p&&p.catch) p.catch(()=>{}); }
+  for(const v of M.videos){ if(v.el.tagName !== 'VIDEO') continue; _mtPlayGuarded(v.el); }
+  for(const a of M.audios){ _mtPlayGuarded(a.el); }
 }
 
 function _mtUpdate(t){
@@ -1156,26 +1175,26 @@ function _mtUpdate(t){
     if(!activeAuds.has(a.aud.id)){ try{ a.el.pause(); }catch{} a.el.remove(); return false; }
     if(a.aud && a.aud.id != null && !String(a.aud.id).startsWith('drive-')){
       // 普通音频段：起播被瞬态策略拦时自动补播
-      if(S.playing && a.el.paused){ const p = a.el.play(); if(p && p.catch) p.catch(()=>{}); }
+      if(a.el.paused) _mtPlayGuarded(a.el);
       return true;
     }
     // 音频驱动占位符：按当前 playT 对齐（inPoint + 片段内偏移），漂移超 0.35s 立即校正；起播晚到则补播
-    if(a.aud && a.aud.drive && S.playing){
+    if(a.aud && a.aud.drive && _mtWantsPlay()){
       const local = Math.max(0, Math.min(a.aud.dur, t - a.aud.start));
       const want = (Number(a.aud.inPoint) || 0) + local;
       try{ if(a.el.readyState >= 1 && Math.abs(a.el.currentTime - want) > 0.35) a.el.currentTime = want; }catch{}
-      if(a.el.paused && a.el.currentTime < (a.el.duration || a.aud.dur || 0) - 0.05){ const p = a.el.play(); if(p && p.catch) p.catch(()=>{}); }
+      if(a.el.paused && a.el.currentTime < (a.el.duration || a.aud.dur || 0) - 0.05) _mtPlayGuarded(a.el);
     }
     return true;
   });
   /* 添加新入的 */
   const existV = new Set(M.videos.map(v => v.clip.id));
   for(const v of videos){
-    if(!existV.has(v.clip.id)){ const item = _mtMakeVideo(v, t, true); if(item) M.videos.push(item); }
+    if(!existV.has(v.clip.id)){ const item = _mtMakeVideo(v, t, _mtWantsPlay()); if(item) M.videos.push(item); }
   }
   const existA = new Set(M.audios.map(a => a.aud.id));
   for(const a of audios){
-    if(!existA.has(a.id)){ const item = _mtMakeAudio(a, t, true); if(item) M.audios.push(item); }
+    if(!existA.has(a.id)){ const item = _mtMakeAudio(a, t, _mtWantsPlay()); if(item) M.audios.push(item); }
   }
 }
 
