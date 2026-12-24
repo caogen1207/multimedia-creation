@@ -73,7 +73,7 @@
     '.pf-main .pf-comp-group{border:1px solid rgba(56,189,248,.16);border-radius:8px;background:rgba(56,189,248,.04);padding:2px 3px;margin:2px 0 3px}',
     '.pf-secbox .pf-comp-group{border:none;background:transparent;padding:0;margin:0}', // 性能组已在外层 .pf-secbox 卡片内：去掉重复边框/底色
     // 提示词页：同款淡青卡片包裹 + 标题行(字数/粘贴/清空/恢复) + 舒展易读文本框
-    '.pf-main.pf-prompt-main .pf-prompt-card{flex:1; min-height:0; display:flex; flex-direction:column; margin:2px 0 1px; padding:2px 2px 3px}',
+    '.pf-main.pf-prompt-main .pf-prompt-card{position:relative; flex:1; min-height:0; display:flex; flex-direction:column; margin:2px 0 1px; padding:2px 2px 3px}',
     '.pf-main.pf-prompt-main .pf-prompt-head{display:flex; align-items:center; gap:4px; flex:none; padding-bottom:1px; margin-bottom:2px; border-bottom:1px dashed #23232a; min-height:19px}',
     '.pf-main.pf-prompt-main .pf-prompt-head .pf-sec{border:none; margin:0; padding:0; font-size:11.5px; line-height:1.2}',
     '.pf-main.pf-prompt-main .pf-prompt-meta{margin-left:auto; display:flex; align-items:center; gap:2px}',
@@ -86,7 +86,7 @@
     // 提示词页底部「案例」图标 + 浮窗（复刻图片生成界面案例：方形缩略图/待生成、悬停看完整提示词、点击填入）
     '.pf-case-btn{width:20px;height:18px;padding:0 3px;font-size:13px;line-height:1;border-radius:4px;border:1px solid transparent;background:transparent;color:#aab3c5;cursor:pointer}',
     '.pf-case-btn:hover,.pf-case-btn.on{color:var(--cyan);border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12)}',
-    '.pf-cases-pop{position:absolute;right:4px;bottom:24px;width:min(330px,calc(100% - 8px));max-height:min(430px,70vh);z-index:30;display:flex;flex-direction:column;background:#0e1117;border:1px solid rgba(56,189,248,.38);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden}',
+    '.pf-cases-pop{position:absolute;right:4px;bottom:24px;width:min(330px,calc(100% - 8px));max-height:min(430px,calc(100% - 30px));z-index:30;display:flex;flex-direction:column;background:#0e1117;border:1px solid rgba(56,189,248,.38);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.6);overflow:hidden}',
     '.pf-cases-pop[hidden]{display:none}',
     '.pf-cases-pop .tpl-head{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;font-size:11px;font-weight:700;color:var(--cyan);border-bottom:1px solid var(--line);background:rgba(56,189,248,.07);flex:none}',
     '.pf-cases-pop .tpl-list{flex:1;min-height:0;overflow:auto}',
@@ -698,6 +698,7 @@
 
   /* ---------- 参数面事件绑定（滑杆↔数值双向、组折叠、编辑落数据） ---------- */
   function bindFace(pf){
+    let _caseFillBusy = false; // 案例填充期间屏蔽「手改清归属」逻辑
     // 同步搬入「提示词」页大文本框（#scriptBox 节点，保留 M2 快照 scriptText 与标签库联动）
     const promptText = (typeof S !== 'undefined' && typeof S.scriptText === 'string') ? S.scriptText : '';
     const wrap = pf.querySelector('[data-prompt-wrap]');
@@ -710,11 +711,12 @@
       wrap.appendChild(sb);
     }
     if(wrap && sb){
+      const clearCaseTag = () => { if(_caseFillBusy) return; S._activeCaseTitle = ''; const cur = selectedClip(); if(cur && cur.caseTitle) delete cur.caseTitle; };
       if(sb.parentElement !== wrap) wrap.appendChild(sb);
       sb.hidden = false; sb.style.display = ''; // [hidden] 真隐藏曾压过内联 display:''，必须显式清属性
       if(!sb.value && promptText) sb.value = promptText; // 回填当前提示词（含 M2 镜像还原/用户编辑），不因切页丢失
       // 用户编辑实时同步 S.scriptText，供 M2 快照 buildSnapshot 落盘（视频提示词页 = 原提示词窗界面，不丢）
-      sb.oninput = () => { S.scriptText = sb.value; };
+      sb.oninput = () => { S.scriptText = sb.value; clearCaseTag(); };
       const cc = selectedClip();
       if(cc){
         const g = window.ensureGenParams ? window.ensureGenParams(cc) : (cc.genParams = cc.genParams || {});
@@ -722,7 +724,7 @@
         if(g.prompt) sb.value = g.prompt;
         else if(sb.value) g.prompt = sb.value;
         S.scriptText = sb.value;
-        const sync = () => { g.prompt = sb.value; S.scriptText = sb.value; if(window.GenInfo) window.GenInfo.prompt = sb.value; };
+        const sync = () => { g.prompt = sb.value; S.scriptText = sb.value; if(window.GenInfo) window.GenInfo.prompt = sb.value; clearCaseTag(); };
         sb.oninput = sync; sb.onchange = sync;
       }
       /* 提示词卡片头部：字数统计 · 粘贴 / 清空 / 恢复（清空先存一份，可一键找回，不影响原有 M2 落盘） */
@@ -815,8 +817,13 @@
           row.addEventListener('focus', () => showCasePrev(item));
           const fill = () => {
             const sb = $id('scriptBox');
-            if(sb){ sb.value = item.p; sb.dispatchEvent(new Event('input', { bubbles:true })); sb.dispatchEvent(new Event('change', { bubbles:true })); }
-            S.scriptText = item.p; S._activeCaseTitle = item.t;
+            _caseFillBusy = true;
+            try {
+              if(sb){ sb.value = item.p; sb.dispatchEvent(new Event('input', { bubbles:true })); sb.dispatchEvent(new Event('change', { bubbles:true })); }
+              S.scriptText = item.p; S._activeCaseTitle = item.t;
+              const cur = selectedClip(); if(cur) cur.caseTitle = item.t; // 归属到片段，避免切换片段/手改后错配
+              const cntEl2 = pf.querySelector('.pf-prompt-card [data-prompt-count]') || pf.querySelector('[data-prompt-count]'); if(cntEl2) cntEl2.textContent = item.p.length + ' 字';
+            } finally { _caseFillBusy = false; }
             casePop.hidden = true; caseBtn.classList.remove('on');
             toast('已填入案例「' + item.t + '」提示词，生成后会自动显示预览图');
           };
@@ -844,6 +851,11 @@
         casePop.hidden = !open;
         caseBtn.classList.toggle('on', open);
       };
+      (pf.querySelector('.pf-prompt-card') || pf).addEventListener('click', ev => {
+        if(casePop.hidden) return;
+        if(casePop.contains(ev.target) || caseBtn.contains(ev.target)) return;
+        casePop.hidden = true; caseBtn.classList.remove('on');
+      });
     }
     pf.querySelectorAll('.pf-hd').forEach(hd => {
       hd.onclick = () => {
@@ -1772,14 +1784,17 @@
     onSubSelect: (s) => { curSub = s; showFace('subs'); }, // P6：点字幕小块 → 提示词窗字幕面
     showFace: showFace,
     openVideoTab: (tab, c) => { const grp = groupOfTab(tab || 'prompt'); if(grp){ videoGroup = grp[0]; videoTab = tab || 'prompt'; } showFace('video'); if(c) curClip = c; },
-    captureCaseCover: (url) => { // 用案例生成视频后抓首帧作方形缩略图，随导演台存档持久（零后端改动）
-    const title = S._activeCaseTitle;
+    captureCaseCover: (url, clip) => { // 用案例生成视频后抓首帧作方形缩略图，随导演台存档持久（零后端改动）
+    const title = clip ? (clip.caseTitle || '') : (S._activeCaseTitle || '');
     if(!title || !url) return;
+    if(clip && clip.caseTitle) delete clip.caseTitle;
     S._activeCaseTitle = '';
     try {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto';
-      v.onloadeddata = () => {
+      let done = false;
+      const draw = () => {
+        if(done) return; done = true;
         try {
           const c = document.createElement('canvas'); c.width = 96; c.height = 96;
           const g = c.getContext('2d');
@@ -1789,8 +1804,10 @@
           S.caseCovers[title] = c.toDataURL('image/png');
           if(window.TelaStore && window.TelaStore.markDirty) window.TelaStore.markDirty();
           toast('案例「' + title + '」预览图已保存');
-        } catch(e){ }
+        } catch(e){ if(window.console) console.warn('案例封面抓帧失败', e); }
       };
+      v.onloadeddata = draw;
+      v.onerror = () => { done = true; };
       v.src = url;
     } catch(e){ }
   },

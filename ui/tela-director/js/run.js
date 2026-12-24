@@ -128,7 +128,7 @@ $('btnRun').onclick = async () => {
       if(window.updateInfo) updateInfo();
       if(window.TelaStore && typeof window.TelaStore.markDirty === 'function') window.TelaStore.markDirty();
     }
-    try { if(window.ClipKit && window.ClipKit.captureCaseCover) window.ClipKit.captureCaseCover(url); } catch(e){ }
+    try { if(window.ClipKit && window.ClipKit.captureCaseCover) window.ClipKit.captureCaseCover(url, c); } catch(e){ }
     try { if(window.mediaReloadAssets) await window.mediaReloadAssets(); } catch(e){ }
     try {
       if(window.previewAsset) window.previewAsset({ kind: 'vid', url, name: c ? c.name : j.file });
