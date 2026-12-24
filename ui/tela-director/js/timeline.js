@@ -2258,14 +2258,31 @@ function openModePop(anchor){
     m => m.querySelectorAll('[data-md]').forEach(b => b.onclick = ev => { ev.stopPropagation(); closeTlPop(); tlSetMode(b.dataset.md); }));
 }
 function tlNameKey(){ return (typeof TL_NAME_KEY !== 'undefined' && TL_NAME_KEY) ? TL_NAME_KEY : 'qstudio.tl.name'; } // clipkit 内的 TL_NAME_KEY 不是全局量，这里兜底同名键
+/* ===== G2 返修：时间线序号体系（标题「播放器-时间线0n」的 n 必须跟随当前时间线） =====
+   规则：每条时间线（含当前活动条）都有稳定序号 ord（1 基），当前活动条序号存 S.tlIndex 并镜像到 localStorage qstudio.tl.ord
+   （S.timelines 只存"非当前"的其它条，所以活动条以前不在序号体系里——lead 实测「列表里只有时间轴1、标题还显示01」的真因）。
+   新建 = 旧活动条带自己序号进列表、新条取「已用最大序号+1」；切换 = 两条序号互换。不改动 S.clips 现场机制。 */
+const TL_ORD_KEY = 'qstudio.tl.ord';
+function tlPad(n){ return String(Math.max(1, Math.round(Number(n) || 1))).padStart(2, '0'); }
+function tlCurOrd(){
+  const inMem = Number(S.tlIndex);
+  if(Number.isFinite(inMem) && inMem >= 1) return inMem;
+  let ls = 0; try { ls = Number(localStorage.getItem(TL_ORD_KEY)); } catch (e) { }
+  if(Number.isFinite(ls) && ls >= 1) return ls;
+  const m = /(\d+)/.exec(localStorage.getItem(tlNameKey()) || '');
+  return m ? Math.max(1, parseInt(m[1], 10)) : 1;
+}
+function tlSetOrd(n){ S.tlIndex = Math.max(1, Math.round(Number(n) || 1)); try { localStorage.setItem(TL_ORD_KEY, String(S.tlIndex)); } catch (e) { } if(window.setPlayerTitle) try { window.setPlayerTitle('timeline'); } catch (e) { } return S.tlIndex; }
+function tlMaxOrd(list){ return (list || []).reduce((mx, t) => Math.max(mx, Number(t && t.ord) || 0), 0); }
 function createNewTimeline(){
   S.timelines = S.timelines || [];
   const prev = (localStorage.getItem(tlNameKey()) || '时间轴 1');
-  S.timelines.push({ name: prev, clips: JSON.parse(JSON.stringify(S.clips)), clips2: JSON.parse(JSON.stringify(S.clips2)), auds: JSON.parse(JSON.stringify(S.auds)), subs: JSON.parse(JSON.stringify(S.subs)), marks: JSON.parse(JSON.stringify(S.marks || [])), zoom: S.zoom, playT: S.playT });
-  const n = S.timelines.length + 1;
-  const nm = '时间线' + String(n).padStart(2, '0');
+  S.timelines.push({ name: prev, ord: tlCurOrd(), clips: JSON.parse(JSON.stringify(S.clips)), clips2: JSON.parse(JSON.stringify(S.clips2)), auds: JSON.parse(JSON.stringify(S.auds)), subs: JSON.parse(JSON.stringify(S.subs)), marks: JSON.parse(JSON.stringify(S.marks || [])), zoom: S.zoom, playT: S.playT });
+  const n = Math.max(tlMaxOrd(S.timelines) + 1, S.timelines.length + 1); // G2：序号=已用最大序号+1（切换过也不会重复编号）
+  const nm = '时间线' + tlPad(n);
   S.clips.length = 0; S.clips2.length = 0; S.auds.length = 0; S.subs.length = 0; S.marks = []; S.playT = 0;
   try { localStorage.setItem(tlNameKey(), nm); } catch { }
+  tlSetOrd(n); // G2：即时把标题刷成「播放器-时间线0n」
   const chip = $('tlNameChip'); if(chip) chip.textContent = nm;
   _tlUndo = []; _tlRedo = []; updateHistoryUI();
   layout();
@@ -2277,24 +2294,28 @@ function switchTimeline(idx){
   const cur = localStorage.getItem(tlNameKey()) || '时间轴 1';
   const mine = { name: cur, clips: JSON.parse(JSON.stringify(S.clips)), clips2: JSON.parse(JSON.stringify(S.clips2)), auds: JSON.parse(JSON.stringify(S.auds)), subs: JSON.parse(JSON.stringify(S.subs)), marks: JSON.parse(JSON.stringify(S.marks || [])), zoom: S.zoom, playT: S.playT };
   const t = S.timelines[idx];
+  const myOrd = tlCurOrd();
+  const tOrd = (Number(t.ord) >= 1) ? Number(t.ord) : (idx + 1);
+  mine.ord = myOrd; t.ord = tOrd; // G2：序号互换——切过去就用那条的序号，被换走的带原序号进列表
   S.timelines[idx] = mine;
   const put = (arr, src) => { arr.length = 0; (src || []).forEach(x => arr.push(JSON.parse(JSON.stringify(x)))); };
   put(S.clips, t.clips); put(S.clips2, t.clips2); put(S.auds, t.auds); put(S.subs, t.subs);
   S.marks = JSON.parse(JSON.stringify(t.marks || []));
   S.zoom = t.zoom || 18; S.playT = t.playT || 0;
   try { localStorage.setItem(tlNameKey(), t.name); } catch { }
+  tlSetOrd(tOrd); // G2：切回第一条 → 标题即时回「播放器-时间线01」
   const chip = $('tlNameChip'); if(chip) chip.textContent = t.name;
   _tlUndo = []; _tlRedo = []; updateHistoryUI();
   layout();
   toast('已切换到「' + t.name + '」（原时间线已存回列表）');
 }
-window.Timelines = { create: createNewTimeline, switch: switchTimeline, list: () => (S.timelines || []) };
+window.Timelines = { create: createNewTimeline, switch: switchTimeline, list: () => (S.timelines || []), index: tlCurOrd, pad: tlPad, ordKey: TL_ORD_KEY };
 function openTimelinePop(anchor){
   closeTlPop(); closeSlotMenu();
   const cur = localStorage.getItem(tlNameKey()) || '时间轴 1';
   const list = (S.timelines || []);
-  openTlPop(anchor, '<div class="slot-menu-hd">时间线列表（当前：' + esc(cur) + '）</div>'
-    + list.map((t, i) => '<button type="button" data-tl="' + i + '">' + esc(t.name || ('时间线' + (i + 1))) + ' · ' + ((t.clips || []).length) + ' 段</button>').join('')
+  openTlPop(anchor, '<div class="slot-menu-hd">时间线列表（当前：' + tlPad(tlCurOrd()) + ' ' + esc(cur) + '）</div>'
+    + list.map((t, i) => '<button type="button" data-tl="' + i + '">' + tlPad(t && t.ord ? t.ord : (i + 1)) + ' ' + esc((t && t.name) || ('时间线' + (i + 1))) + ' · ' + ((t.clips || []).length) + ' 段</button>').join('')
     + '<button type="button" data-tl="new">＋ 新建空时间线</button>'
     + '<div class="slot-menu-note">多条时间线各自独立（当前条内容随 M2 存档保存；列表本机内存保留，刷新后从列表里切换过的条目需重新新建）。</div>',
     m => m.querySelectorAll('[data-tl]').forEach(b => b.onclick = ev => {
@@ -2352,8 +2373,13 @@ function buildTlToolbar(){
   [$('btnPlay'), prev, next, dup, add, $('btnDriveAud'), $('btnSlotAdd')].forEach(b => b && g2.appendChild(b));
   const spacer = document.createElement('span'); spacer.style.flex = '1';
   const chip = $('tlNameChip'); // 先抓引用：下一步 appendChild 会把它移出文档树，getElementById 就找不到了
+  /* G2 返修：时间线名字胶囊是多时间线的唯一入口，不得被窄窗折叠——实测 1400×900 下 tl-prio 整组 display:none，
+     胶囊 rect 全 0（点不到、也看不见），用户根本无法新建/切换时间线（标题序号自然也就不会变）。
+     现把名字胶囊单独放进 tl-keep 组（fitRows 核心常驻，永不收），其余信息胶囊仍按 tl-prio 优先让位。 */
+  const keep = document.createElement('span'); keep.className = 'tb-group tl-keep';
   const prio = document.createElement('span'); prio.className = 'tb-group tl-prio'; // tl-prio：窄窗时信息胶囊组整体先让位进 ≫（与既有 fitRows 优先级一致）
-  [$('projChip'), $('tlNameChip'), $('segIdx') && $('segIdx').closest('.tl-info'), $('frameNo') && $('frameNo').closest('.tl-info'), $('totFrames') && $('totFrames').closest('.tl-info'), $('runState')].forEach(el => el && prio.appendChild(el));
+  if(chip) keep.appendChild(chip);
+  [$('projChip'), $('segIdx') && $('segIdx').closest('.tl-info'), $('frameNo') && $('frameNo').closest('.tl-info'), $('totFrames') && $('totFrames').closest('.tl-info'), $('runState')].forEach(el => el && prio.appendChild(el));
   const g3 = document.createElement('span'); g3.className = 'tb-group tl-opt'; g3.id = 'tlToggles';
   [$('tgMagnet'), $('tgSnap'), $('tgLink'), $('tgLinkCaret')].forEach(b => b && g3.appendChild(b));
   const g4 = document.createElement('span'); g4.className = 'tb-group tl-opt';
@@ -2362,7 +2388,7 @@ function buildTlToolbar(){
   // 名字胶囊点击 → 时间线列表（V0 多时间线）
   if(chip && !chip._u4wired){ chip._u4wired = true; chip.style.cursor = 'pointer'; chip.title = '时间线列表：点击切换 / 新建多条时间线'; chip.addEventListener('click', ev => { ev.stopPropagation(); openTimelinePop(chip); }); }
   [...bar.children].forEach(c => { if(c.classList && (c.classList.contains('pw-bar') || c.classList.contains('ovf'))) return; c.remove(); });
-  [g1, g2, spacer, prio, gv, ga, gt, g3, g4, runBtn].forEach(el => el && bar.appendChild(el));
+  [g1, g2, spacer, keep, prio, gv, ga, gt, g3, g4, runBtn].forEach(el => el && bar.appendChild(el));
   // 选中换组（T2）重新接线后置灰刷新
   if(window.ClipKit && window.ClipKit.fitRows) setTimeout(() => window.ClipKit.fitRows(), 0);
   if(typeof updateToolStates === 'function') updateToolStates();

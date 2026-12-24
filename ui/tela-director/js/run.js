@@ -117,9 +117,19 @@ $('btnMode').onclick = () => {
    V1 标题（左上）：选中时间轴对象 →「播放器-时间线0n」；点素材库素材 →「正在预览-视频/图片/音频」。
    V3 底部条：左下 时间码 时:分:秒:帧 / 总时长 · 正中 ▶播放（从时间轴顶行搬来）· 右下 缩放(适应/50/100/200)+全屏。 */
 function tlNumber(){
+  /* G2 返修：n 必须是「当前时间线在所有时间线中的序号」——优先取序号体系 S.tlIndex（timeline.js 维护、含当前活动条，
+     并镜像 localStorage qstudio.tl.ord 以便刷新后仍是同一序号）；没有序号体系时才退回从名字里抠数字。 */
+  try {
+    if(window.Timelines && typeof window.Timelines.index === 'function'){
+      const ord = Number(window.Timelines.index());
+      if(Number.isFinite(ord) && ord >= 1) return String(Math.round(ord)).padStart(2, '0');
+    }
+  } catch (e) { }
+  let ord = NaN; try { ord = Number(localStorage.getItem('qstudio.tl.ord')); } catch (e) { }
+  if(Number.isFinite(ord) && ord >= 1) return String(Math.round(ord)).padStart(2, '0');
   const cur = (window.tlNameKey ? window.tlNameKey() : 'qstudio.tl.name');
   let nm = '';
-  try { nm = localStorage.getItem(cur) || ''; } catch { }
+  try { nm = localStorage.getItem(cur) || ''; } catch (e) { }
   const m = /(\d+)/.exec(nm);
   return m ? String(parseInt(m[1], 10)).padStart(2, '0') : '01';
 }
@@ -135,6 +145,7 @@ function setPlayerTitle(kind, a){
     el.dataset.mode = 'timeline';
   }
 }
+window.setPlayerTitle = setPlayerTitle; // G2：timeline.js 新建/切换时间线后即时刷标题
 function buildPlayerBar(){
   const run = $('panelRun'); if(!run || run._vBuilt) return; run._vBuilt = true;
   // V1 标题：顶行左侧（cbar 之前）
