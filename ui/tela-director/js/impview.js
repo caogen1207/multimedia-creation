@@ -134,7 +134,7 @@
       _impDir = cur;
       try { localStorage.setItem(IMP_LS, _impDir); } catch (e) { }
       closePicker();
-      try { renderImportView(); } catch (e) { }
+      try { renderImportView(true); } catch (e) { }
     };
     initDrives();
   };

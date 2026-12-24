@@ -125,7 +125,7 @@ function sortAssets(arr){
   arr.sort((a, b) => dir * (f(a, b) || String(a.id).localeCompare(String(b.id))));
 }
 const GCELL_STEPS = [34, 45, 57, 71, 85, 90, 120, 160, 210]; // 批次D1-4：− 向下扩 5 档（34/45/57/71/85），34 为真正下限才禁用
-function applyGridZoom(){ const g = $('allGrid'); if(g) g.style.setProperty('--gcell', (S.gcell || 90) + 'px'); }
+function applyGridZoom(){ const g = $('allGrid'); if(g) g.style.setProperty('--gcell', (S.gcell || 90) + 'px'); const iv = $('importView'); if(iv) iv.style.setProperty('--gcell', (S.gcell || 90) + 'px'); }
 function setGridZoom(v){ S.gcell = v; lsSetK(GCELL_LS, String(v)); applyGridZoom(); scheduleFit(); if(window.TelaStore) TelaStore.markDirty(); } // 卡宽一变 → 名称行可用宽一变：缩放后重算一轮中间省略（120ms 去抖）
 function smartCutName(name, max){
   name = String(name || ''); const m = name.match(/\.[^.]{1,6}$/); const ext = m ? m[0] : ''; const stem = name.slice(0, name.length - ext.length);
@@ -270,6 +270,8 @@ let _moreState = null; // 素材首屏限量渲染的滚动追加状态（必须
 function renderAll(){
   const g = $('allGrid');
   g.innerHTML = '';
+  /* 导入页也共用这一条筛选栏：类型/搜索/排序变化都从这里转发到导入视图 */
+  if(S.src === 'import'){ if(window.renderImportView) window.renderImportView(); return; }
   const q = (S.q || '').trim().toLowerCase();
   const src = S.src || 'all', m = S.mtype || 'all';
   /* 「引用」页：优先显示当前选中片段的 AI 生成输入引用（genRefs）；无时间轴选中时回退点选素材卡的引用关系 */
@@ -467,7 +469,7 @@ const LAYOUT_LABEL = { tall: '竖向 3:4', wide: '横向 16:9', square: '方图 
 function applyGridLayout(k){
   if(!LAYOUT_AR[k]) k = 'tall';
   S.layout = k;
-  ['allGrid', 'clipRefsGrid'].forEach(id => { const g = $(id); if(g) g.style.setProperty('--cardAR', LAYOUT_AR[k]); });
+  ['allGrid', 'clipRefsGrid', 'importView'].forEach(id => { const g = $(id); if(g) g.style.setProperty('--cardAR', LAYOUT_AR[k]); });
 }
 let layoutMenu = null;
 function closeLayoutMenu(){ if(layoutMenu){ layoutMenu.remove(); layoutMenu = null; } }
@@ -1036,18 +1038,18 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 
 /* ================= 导入视图（文件夹浏览）+ 素材库多选（Ctrl/Shift + 框选） ================= */
-let _impDir = '', _impFiles = [], _impCollapsed = {};
+let _impDir = '', _impFiles = [], _impCollapsed = {}, _impScanDir = '';
 const IMP_LS = 'qstudio.tela.importDir';
 try { _impDir = localStorage.getItem(IMP_LS) || ''; } catch {}
 
 function syncImportView(){
   const on = S.src === 'import';
   const searchEl = document.querySelector('.m-search'), lib = $('libraryView'), imp = $('importView');
-  if(searchEl) searchEl.style.display = on ? 'none' : '';
+  if(searchEl) searchEl.style.display = '';
   if(lib) lib.style.display = on ? 'none' : '';
   if(imp) imp.hidden = !on;
   document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => x.classList.toggle('on', x.dataset.src === S.src));
-  if(on) renderImportView();
+  if(on) renderImportView(true);
 }
 window.syncImportView = syncImportView;
 
@@ -1068,7 +1070,7 @@ window.impExtUrl = impExtUrl;
 /* 「📁 选择文件夹」打开自绘目录选择窗（见 js/impview.js，后端列盘符/目录；不再用浏览器上传框） */
 function pickImportFolder(){ if(window.__openImpDirPicker) window.__openImpDirPicker(); }
 
-async function renderImportView(){
+async function renderImportView(forceScan){
   const row = $('impRootRow'), body = $('impBody');
   if(!row || !body) return;
   row.innerHTML = ''; body.innerHTML = '';
@@ -1087,11 +1089,12 @@ async function renderImportView(){
   pathSpan.style.cssText = 'flex:1;min-width:0;width:100%;height:16px;line-height:16px;font-size:11px;color:#dfe9ef;background:transparent;border:none;outline:none;padding:0;font-family:inherit';
   const commitImpPath = () => {
     let v = String(pathSpan.value || '').trim().replace(/^["']|["']$/g, '');
-    if(!v){ _impDir = ''; try { localStorage.removeItem(IMP_LS); } catch {} renderImportView(); return; }
+    if(!v){ _impDir = ''; _impScanDir = ''; try { localStorage.removeItem(IMP_LS); } catch {} renderImportView(); return; }
     if(/^[a-zA-Z]:$/.test(v)) v += '\\';
     if(v === _impDir && _impFiles.length) return;
     _impDir = v; try { localStorage.setItem(IMP_LS, _impDir); } catch {}
-    renderImportView();
+    _impScanDir = '';
+    renderImportView(true);
   };
   pathSpan.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); commitImpPath(); } else if(e.key === 'Escape'){ pathSpan.value = _impDir; pathSpan.blur(); } };
   pathSpan.onblur = () => { if(String(pathSpan.value || '').trim() !== _impDir) commitImpPath(); };
@@ -1104,24 +1107,52 @@ async function renderImportView(){
   row.append(tri, pathSpan, folderBtn);
   if(!has || !open) return;
   if(!window.TelaStore || !TelaStore.isHttp()) return;
-  try {
-    const r = await fetch('/api/qwen-studio/tela-fs', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'scan', dir: _impDir })
-    });
-    const j = await r.json();
-    if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
-    _impFiles = j.files || [];
-  } catch(e){ body.textContent = '扫描失败：' + e.message; return; }
+  if(forceScan || _impScanDir !== _impDir){
+    try {
+      const r = await fetch('/api/qwen-studio/tela-fs', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'scan', dir: _impDir })
+      });
+      const j = await r.json();
+      if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+      _impFiles = j.files || [];
+      _impScanDir = _impDir;
+    } catch(e){ _impScanDir = ''; body.textContent = '扫描失败：' + e.message; return; }
+  }
   if(!_impFiles.length){ body.textContent = '该文件夹下没有视频/音频/图片'; return; }
+  /* 与「全部」页同一套筛选栏：类型下拉 + 搜索 + 排序 + 缩放/布局（只在缓存扫描结果上过滤，不重复读盘） */
+  const m = S.mtype || 'all', q = String(S.q || '').trim().toLowerCase();
+  const isVoicePath = f => /(^|\/)(语音|配音|voice|voices|tts|旁白|朗读)(\/|$)/i.test(String(f.rel || ''));
+  const impMatch = f => {
+    if(m === 'img' && f.kind !== 'img') return false;
+    if(m === 'vid' && f.kind !== 'vid') return false;
+    if(m === 'mus' && !(f.kind === 'aud' && !isVoicePath(f))) return false;
+    if(m === 'voi' && !(f.kind === 'aud' && isVoicePath(f))) return false;
+    if(m === 'char' || m === 'scene' || m === 'prop' || m === 'comp') return false;
+    if(q && String(f.name || '').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  };
+  const cmpStr = (x, y) => String(x || '').localeCompare(String(y || ''), 'zh-CN');
+  const dirMul = S.sortDir === 'asc' ? 1 : -1;
+  const impCmp = (a, b) => {
+    let r = 0;
+    if(S.sort === 'name') r = cmpStr(a.name, b.name);
+    else if(S.sort === 'type') r = cmpStr(a.ext || a.kind, b.ext || b.kind) || cmpStr(a.name, b.name);
+    else if(S.sort === 'dur') r = (Number(a.dur) || 0) - (Number(b.dur) || 0) || cmpStr(a.name, b.name);
+    else r = cmpStr(a.rel, b.rel);
+    return r * dirMul;
+  };
+  const shownFiles = _impFiles.filter(impMatch).slice().sort(impCmp);
+  if(!shownFiles.length){ body.textContent = '没有符合当前「类型 × 检索」条件的素材'; return; }
   const groups = new Map();
-  _impFiles.forEach(f => { if(!groups.has(f.dir)) groups.set(f.dir, []); groups.get(f.dir).push(f); });
+  shownFiles.forEach(f => { if(!groups.has(f.dir)) groups.set(f.dir, []); groups.get(f.dir).push(f); });
   const extUrl = abs => '/api/qwen-studio/tela-director/__ext/' + btoa(unescape(encodeURIComponent(abs))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   for(const [dir, files] of groups){
     const dep = dir ? dir.split('/').length : 0;
     if(dir){
       const hr = document.createElement('div');
-      hr.style.cssText = 'display:flex;align-items:center;gap:3px;height:16px;padding-left:' + (6 + (dep - 1) * 12) + 'px;font-size:10px;color:#8fb3d9;line-height:16px;cursor:pointer';
+      hr.className = 'imp-folder-row';
+      hr.style.cssText = 'display:flex;align-items:center;gap:3px;height:16px;padding-left:' + (6 + dep * 12) + 'px;font-size:10px;color:#8fb3d9;line-height:16px;cursor:pointer';
       const key = 'd:' + dir, c = _impCollapsed[key];
       hr.innerHTML = '<span style="width:12px">' + (c ? '▸' : '▾') + '</span><span>📁 ' + dir.split('/').pop() + '</span>';
       hr.onclick = () => { _impCollapsed[key] = !c; renderImportView(); };
@@ -1129,8 +1160,8 @@ async function renderImportView(){
       if(c) continue;
     }
     const grid = document.createElement('div');
-    grid.className = 'grid';
-    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr));gap:4px;padding:2px 6px' + (dir ? ';padding-left:' + (12 + dep * 12) + 'px' : '');
+    grid.className = 'grid imp-grid';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr));gap:4px;padding:2px 6px';
     for(const f of files){
       const abs = impJoin(_impDir, f.rel);
       const url = extUrl(abs);
