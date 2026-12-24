@@ -1674,8 +1674,9 @@ function startClipTrim(c, tkKey, edge, e){
   const snapPhCap = maxDur >= 1 ? Math.floor(maxDur) : maxDur;
   const snapPhDur = v => Math.max(minD, Math.min(snapPhCap, Math.max(1, Math.round(v))));
   const DRIVE_TIP = '音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）';
-  let moved = false, driveWarned = false;
+  let moved = false, driveWarned = false, phWarned = false;
   const warnDrive = () => { if(!driveWarned){ driveWarned = true; toast(DRIVE_TIP); } };
+  const warnPhCap = () => { if(!phWarned){ phWarned = true; toast('模型最长 15 秒，已按 15 秒限制'); } };
   const isTimed = !!(c.mediaKind === 'vid' || isClipVideoMedia(c) || c.driveAudio);
   const onMove = ev => {
     const dx = (ev.clientX - sx) / S.zoom;
@@ -1684,6 +1685,7 @@ function startClipTrim(c, tkKey, edge, e){
     if(edge === 'tail'){
       let nd = Math.round((origDur + dx) * FPS) / FPS;
       if(isDrive && nd > origDur + 0.005){ warnDrive(); nd = origDur; }
+      if(isPh && origDur + dx > 15 + 0.005) warnPhCap();
       nd = Math.max(minD, Math.min(maxDur, nd));
       if(isPh) nd = snapPhDur(nd);
       c.dur = Math.round(nd * 1000) / 1000;
@@ -1697,6 +1699,7 @@ function startClipTrim(c, tkKey, edge, e){
       }
       let nd = Math.round((origDur - d) * FPS) / FPS;
       if(isDrive) nd = Math.min(origDur, nd);
+      if(isPh && origDur + dx > 15 + 0.005) warnPhCap();
       nd = Math.max(minD, Math.min(maxDur, nd));
       if(isPh) nd = snapPhDur(nd);
       const actualDelta = origDur - nd; // 正=裁掉头部；负=向左延长
@@ -1727,6 +1730,7 @@ function startClipTrim(c, tkKey, edge, e){
 function clipSpeed(c){ const s = Number(c && c.speed); return (Number.isFinite(s) && s > 0) ? s : 1; }
 function clipMaxTimelineDur(c){
   if(!c) return 3600;
+  if(c.ph) return 15; // 模型硬上限：空视频素材最长 15 秒（360 帧 @24fps）
   if(c.srcDur != null && isFinite(c.srcDur) && c.srcDur > 0 && (c.mediaKind === 'vid' || isClipVideoMedia(c) || c.driveAudio || c.srcDur)) return Math.max(c.dur, c.srcDur / clipSpeed(c));
   if(c.mediaKind === 'img' || !c.gen || c.mediaKind === 'aud') return 3600;
   return 3600;
@@ -3182,6 +3186,14 @@ window.syncGenParams = ensureGenParams;
 function updateGenChip(){
   let el = $('genChip');
   const runBtn = $('btnRun');
+  // 运行按钮启用条件：仅当前选中「空视频素材」(c.ph) 时可用；其它情况灰态禁用
+  if(runBtn && !S.running){
+    const okPh = !!(selectedClip() && selectedClip().ph);
+    runBtn.disabled = !okPh;
+    runBtn.title = okPh ? '运行生成：按当前空视频素材时长与 AI生成页参数真生成' : '请先在时间轴选中一个空视频素材';
+    runBtn.style.opacity = okPh ? '' : '.45';
+    runBtn.style.filter = okPh ? '' : 'grayscale(.6)';
+  }
   if(!el){
     el = document.createElement('span');
     el.id = 'genChip'; el.className = 'gen-chip tl-prio';
@@ -3226,8 +3238,8 @@ function genShortOptions(ratio){
   return [...map.entries()].sort((x, y) => x[0] - y[0]); // [[short, 'WxH'], ...]
 }
 function genFramesForSec(sec){
-  const s = Math.max(1, Math.min(60, Number(sec) || 5));
-  return 5 + 17 * Math.ceil((s * 24 - 5) / 17);
+  const s = Math.max(1, Math.min(15, Number(sec) || 5)); // 模型硬上限 15 秒（360 帧）
+  return Math.min(360, 5 + 17 * Math.ceil((s * 24 - 5) / 17));
 }
 function genCanForced(c){
   if(!c || c.driveAudio || c.ph) return false;
@@ -3250,7 +3262,7 @@ function genPopHtml(c){
     + '<div class="gp-custom" data-gp-custom hidden><input type="text" data-gp="cratio" placeholder="如 16:9" value="' + esc(g.ratio) + '"><button type="button" class="gp-btn" data-gp="apply-ratio">应用</button></div>'
     + '<div class="gp-sec">分辨率<span class="gp-val">短边 ' + short + '</span></div><div class="gp-grid cols4">' + shortBtns + '</div>'
     + '<div class="gp-sec">时长<span class="gp-val">' + (c.driveAudio ? '音频驱动·只能缩短' : '秒') + '</span></div>'
-    + '<div class="gp-dur"><input type="range" data-gp="secRange" min="1" max="' + (c.driveAudio ? sec.toFixed(2) : 60) + '" step="0.1" value="' + sec + '"><input type="number" data-gp="secNum" min="1" max="' + (c.driveAudio ? sec.toFixed(2) : 60) + '" step="0.1" value="' + sec + '"></div>'
+    + '<div class="gp-dur"><input type="range" data-gp="secRange" min="1" max="' + (c.driveAudio ? sec.toFixed(2) : 15) + '" step="0.1" value="' + sec + '"><input type="number" data-gp="secNum" min="1" max="' + (c.driveAudio ? sec.toFixed(2) : 60) + '" step="0.1" value="' + sec + '"></div>'
     + '<div class="gp-ticks">' + GEN_TICKS.map(t => '<button type="button" data-gp="tick" data-v="' + t + '"' + (c.driveAudio && t > sec + 0.05 ? ' disabled' : '') + '>' + t + 's</button>').join('') + '</div>'
     + '<div class="gp-frames">生成 <b>' + frames + '</b> 帧（按 5+17k 规律取整，' + (frames / 24).toFixed(2) + 's）</div>'
     + '<div class="gp-sec">声音</div><div class="gp-grid">' + snd + '</div>';
@@ -3278,7 +3290,7 @@ function openGenPop(){
   positionGenPop();
   const range = pop.querySelector('[data-gp="secRange"]'), num = pop.querySelector('[data-gp="secNum"]');
   const setSec = v => {
-    const sec = Math.max(1, Math.min(60, parseFloat(v) || 5));
+    const sec = Math.max(1, Math.min(15, parseFloat(v) || 5));
     if(range) range.value = sec; if(num) num.value = sec;
     const fr = pop.querySelector('.gp-frames'); if(fr) fr.innerHTML = '生成 <b>' + genFramesForSec(sec) + '</b> 帧（按 5+17k 规律取整，' + (genFramesForSec(sec) / 24).toFixed(2) + 's）';
   };

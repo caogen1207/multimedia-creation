@@ -259,7 +259,7 @@
     '3:4': ['480x640', '960x1280'],
     '21:9': ['1280x548', '1920x822']
   };
-  const FRAME_OPTS = [41, 59, 77, 125, 173, 221]; // H3 帧数规律 5+17k
+  const FRAME_OPTS = [41, 59, 77, 125, 173, 221, 360]; // H3 帧数规律 5+17k；360=15 秒模型硬上限
   const gcd = (a, b) => b ? gcd(b, a % b) : a;
   function ratioOf(w, h){
     const COMMON = [[16,9],[9,16],[1,1],[4,3],[3,4],[21,9]];
@@ -279,7 +279,7 @@
     const r = g.request || (g.request = {});
     r.firstFrame = (c.headSlot && c.headSlot.img) || '';
     r.lastFrame = (c.tailSlot && c.tailSlot.img) || '';
-    r.frames = Math.max(1, Math.round((Number(c.dur) || 0) * 24));
+    r.frames = Math.max(1, Math.min(360, Math.round((Number(c.dur) || 0) * 24))); // 空素材/生成硬上限 15 秒=360 帧
     if(c.driveAudio) r.audio = 'none'; // 音频驱动固定无声
     if(!['generate', 'none', 'forced'].includes(r.audio)) r.audio = 'generate';
     if(r.audio === 'forced' && !canForcedAudio(c)) r.audio = 'generate';
@@ -298,6 +298,7 @@
     if(m){ g.width = +m[1]; g.height = +m[2]; g.ratio = ratioOf(g.width, g.height); }
     g.sound = r.audio !== 'none';
     if(r.frames > 0 && c.dur != null){
+      if(c.ph && r.frames > 360){ r.frames = 360; toast('模型最长 15 秒，已按 15 秒限制'); }
       if(c.driveAudio && r.frames > Math.round(c.dur * 24)){
         r.frames = Math.round(c.dur * 24); // 音频驱动片段禁止拉长：夹回当前时长（缩短才同步裁音频）
         toast('音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）');
@@ -399,7 +400,7 @@
       out += pfSec('画面与时长（直接在这里调）');
       out += pfCompRow('比例', '<select data-act="gratio">' + optList(Object.keys(RATIO_SIZES).map(k => [k, k + (k === '16:9' ? ' · 横屏' : k === '9:16' ? ' · 竖屏' : k === '1:1' ? ' · 方图' : '')]), curRatio) + '</select>', '先选横屏/竖屏/方图，下面「分辨率/画幅」只列符合该比例的清晰档；也会同步到时间轴胶囊。');
       out += pfCompRow('分辨率 / 画幅', '<select data-act="gres">' + optList(szList.map(s => [s, s.replace('x', '×') + ' · ' + (s === szList[0] ? '快' : s === szList[szList.length - 1] ? '高清' : '均衡')]), szCur) + '</select>', '同一比例下分辨率越高越清晰但越慢、越吃显存；改画幅比例会自动跟着变。');
-      const curFrames = Math.round((Number(c.dur) || 0) * 24);
+      const curFrames = Math.max(1, Math.min(360, Math.round((Number(c.dur) || 0) * 24)));
       const FRAMES = FRAME_OPTS.map(f => [f, '约 ' + (f / 24).toFixed(1) + ' 秒（' + f + ' 帧）']);
       if(FRAME_OPTS.indexOf(curFrames) < 0) FRAMES.push([curFrames, '实测 ' + (c.dur || 0).toFixed(2) + ' 秒（' + curFrames + ' 帧）']);
       out += pfCompRow('时长 / 帧数', '<select data-act="gdur">' + optList(FRAMES, curFrames) + '</select>', 'H3 帧数按 5+17k 的规律生成；这里改会同步改时间轴片段时长，时间轴裁剪后这里也会跟着回显。');
@@ -826,7 +827,9 @@
       if(act === 'gdur'){
         el.onchange = () => {
           const c = selectedClip(); if(!c) return;
-          const g = gp(), f = parseInt(el.value, 10); if(!(f > 0)) return;
+          const g = gp(), f0 = parseInt(el.value, 10); if(!(f0 > 0)) return;
+          const f = Math.min(360, f0);
+          if(f0 > 360) toast('模型最长 15 秒，已按 15 秒限制');
           g.request.frames = f;
           syncClipFromGen(c); // c.dur = frames/24 + layout()
           renderFace();
@@ -1693,8 +1696,8 @@
       }
       if(patch.size) r.size = patch.size;
       if(patch.seconds != null){
-        const sec = Math.max(1, Math.min(60, Number(patch.seconds) || 5));
-        let f = 5 + 17 * Math.ceil((sec * 24 - 5) / 17); // 5+17k 帧规律
+        const sec = Math.max(1, Math.min(15, Number(patch.seconds) || 5)); // 模型硬上限 15 秒
+        let f = Math.min(360, 5 + 17 * Math.ceil((sec * 24 - 5) / 17)); // 5+17k 帧规律，钳 360 帧
         if(c.driveAudio && f > Math.round(c.dur * 24)){
           f = Math.round(c.dur * 24);
           toast('音频驱动模式不能拉长，只能缩短（缩短会同时裁切音频，作为视频生成时长）');
