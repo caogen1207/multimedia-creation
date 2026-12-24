@@ -29,7 +29,8 @@ $('btnRun').onclick = async () => {
   const GI = (window.GenInfo = window.GenInfo || {});
   const c = selectedClip();
   const sb = $('scriptBox');
-  const prompt = (sb && sb.value) || (c && c.genParams && c.genParams.prompt) || '';
+  // 提示词以「AI生成→提示词」页的 #scriptBox 当前值为准；空串必须被校验拦下，不回退成片段旧 prompt 掩盖问题
+  const prompt = sb ? sb.value : ((c && c.genParams && c.genParams.prompt) || '');
   if(location.protocol === 'file:'){
     toast('file:// 下无生成后端，请在 DSH 插件网页中打开导演台后运行');
     return;
@@ -38,9 +39,15 @@ $('btnRun').onclick = async () => {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj)
   }).then(async r => {
     let j = {}; try { j = await r.json(); } catch { throw new Error('后端返回非 JSON（HTTP ' + r.status + '，可能未重载插件）'); }
-    if(!r.ok || !j.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); if(j.logFile) e.logFile = j.logFile; throw e; }
+    if(!r.ok || !j.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; if(j.missing) e.missing = j.missing; if(j.logFile) e.logFile = j.logFile; throw e; }
     return j;
   });
+  const showMissing = (missing) => {
+    alert('生成参数未配置完整，请逐项检查：\n- ' + missing.join('\n- '));
+    Object.assign(GI, { status: 'error', log: '参数未配置完整：' + missing[0], updatedAt: new Date().toISOString() });
+    if(window.renderGenInfo) window.renderGenInfo();
+    $('runState').textContent = '参数未配置完整';
+  };
   // 启用条件：必须选中空视频素材；生成帧数=选中空素材时长（钳 1..360 帧，模型最长 15 秒）
   if(!c || !c.ph){ toast('请先在时间轴选中一个空视频素材'); return; }
   const g0 = (window.ensureGenParams && c) ? window.ensureGenParams(c) : (c && c.genParams) || {};
@@ -51,9 +58,10 @@ $('btnRun').onclick = async () => {
     engine: g0.engine, profile: g0.profile, request: g0.request
   };
   try {
-    const v = await post(Object.assign({ action: 'gen-validate' }, payloadCheck));
+    // action 必须放最后：payloadCheck 自带 action:'render'，放前面会被覆盖导致校验从未发出
+    const v = await post(Object.assign({}, payloadCheck, { action: 'gen-validate' }));
     if(v.missing && v.missing.length){
-      alert('生成参数未配置完整，请逐项检查：\n- ' + v.missing.join('\n- '));
+      showMissing(v.missing);
       return;
     }
   } catch(e){ toast('参数校验失败：' + e.message); return; }
@@ -140,6 +148,7 @@ $('btnRun').onclick = async () => {
     toast('生成完成：' + j.file + '（已更新当前片段与媒体架）');
   };
   const fail = (e) => {
+    if(e && e.missing && e.missing.length){ showMissing(e.missing); return; }
     const msg = String((e && e.message) || e) + (e && e.logFile ? ('\n运行日志：' + e.logFile) : '');
     Object.assign(GI, { status: 'error', log: msg, updatedAt: new Date().toISOString() });
     $('runState').textContent = '生成失败';
