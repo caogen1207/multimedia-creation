@@ -113,7 +113,14 @@ function drawClipWaves(){
     if(!real){
       if(RealPeakState[src] === 'noaudio' || RealPeakState[src] === 'failed'){ cv.dataset.peaks = 'none'; g.clearRect(0, 0, w, h); return; } // 无音轨/提取失败：不画假波纹
       if(RealPeakState[src] === 'loading' || VideoPeakState[src] === 'loading'){ cv.dataset.peaks = 'pending'; return; }
-      if(src && /^file:|^https?:|^\//i.test(src)){ telaRealPeaks(src, 128); requestVideoPeaks(peakSrc); cv.dataset.peaks = 'pending'; return; }
+      // 修复：旧白名单只认 file:/http(s):// 开头，漏掉 DSH 桌面版 dsh-app://app/... 协议 →
+      // 音频驱动空占位符的波形既不取后端 ffmpeg 真峰值、也不走 WebAudio 解码，画布一直空白。
+      // 改为只要不是 data:/blob: 就去取真峰值（blob: 导入素材走 WebAudio 解码）；file:// 页面在 telaRealPeaks 内自然跳过。
+      if(src && !/^data:/i.test(src)){
+        if(!/^blob:/i.test(src)) telaRealPeaks(src, 128);
+        requestVideoPeaks(peakSrc);
+        cv.dataset.peaks = 'pending'; return;
+      }
     }
     const peaks = real || videoWavePeaks(peakSrc); if(!peaks) return;
     if(!real) requestVideoPeaks(peakSrc);
