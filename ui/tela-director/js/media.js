@@ -340,6 +340,26 @@ setInterval(() => {
   }
 }, 600);
 
+/* —— 批次D 打回①修复：真实点选片段直接触发自动进「片段」视图 ——
+   指纹轮询只能观察「选中态变化」，看不见「再点已选中片段」（开页 showcase 已默认选中首片段，用户真实点击不改变状态 → 轮询永不触发，lead 67 号截图实证）。
+   全局点击捕获：点在时间轴片段本体(类名含 clip/seg)→ 等 clipkit 选中链同步完成(150ms) → 有选中片段即进片段视图。
+   与手动的「全部/收藏」页签不冲突（页签不是片段元素）；轮询保留兜底程序化选择(Ctrl+A 等)。 */
+document.addEventListener('click', (e) => {
+  try {
+    const cel = e.target && e.target.closest ? e.target.closest('[class*="clip"],[class*="seg"]') : null;
+    if(!cel || !cel.closest('.timeline')) return; // 时间轴窗(class .timeline——面板无 id="timeline"，e 脚本实证)；提示词窗 tab-clip 不在时间轴窗内，天然排除
+    setTimeout(() => {
+      const hasSel = S.clips.concat(S.clips2).some(c => c.sel) || S.auds.some(a => a.sel);
+      if(hasSel && S.src !== 'clip'){
+        S.src = 'clip';
+        lastSelFp = S.clips.concat(S.clips2, S.auds).filter(x => x.sel).map(x => x.id).join(',') + '|' + S.clips.length + '/' + S.clips2.length + '/' + S.auds.length;
+        document.querySelectorAll('#mTabs .mt[data-src]').forEach(x => { if(x.dataset.src !== 'import') x.classList.toggle('on', x.dataset.src === S.src); });
+        renderAll();
+      }
+    }, 150);
+  } catch (err) { }
+}, true);
+
 /* —— 导入（顶行动作位）：导入文件（单/多个）或导入整目录 —— */
 let importMenu = null;
 function closeImportMenu(){ if(importMenu){ importMenu.remove(); importMenu = null; } }
@@ -426,12 +446,13 @@ function onPickFiles(inp){
 /* —— 批次C：导入素材 IndexedDB 持久化（blob 存浏览器本地，跨会话复活；快照 imported 数组是复活白名单——被移除的导入项不会还魂） —— */
 const IMP_DB = 'qstudio.tela.imports';
 let _impdb = null;
-function impDb(){ if(_impdb !== null) return Promise.resolve(_impdb); return new Promise(res => { try { const rq = indexedDB.open(IMP_DB, 1); rq.onupgradeneeded = () => { if(!rq.result.objectStoreNames.contains('blobs')) rq.result.createObjectStore('blobs'); }; rq.onsuccess = () => { _impdb = rq.result; res(_impdb); }; rq.onerror = () => { _impdb = false; res(false); }; } catch { _impdb = false; res(false); } }); }
+function _impDiag(t){ try { (window.__impDiag = window.__impDiag || []).push(t + '@' + (Date.now() % 1000000)); } catch (e) { } } // 批次C返修诊断埋点：open/写/读/退避全记录，复活异常可溯源(轻量常驻)
+function impDb(){ if(_impdb !== null) return Promise.resolve(_impdb); return new Promise(res => { try { const rq = indexedDB.open(IMP_DB, 1); rq.onupgradeneeded = () => { if(!rq.result.objectStoreNames.contains('blobs')) rq.result.createObjectStore('blobs'); }; rq.onsuccess = () => { _impdb = rq.result; res(_impdb); }; rq.onerror = () => { res(false); }; rq.onblocked = () => { res(false); }; } catch { res(false); } }); } // 批次D 返修：open 瞬时失败/blocked 不再永久缓存 false（一次抖动毁掉本页全部读写→复活恒空），下轮调用可重开
 /* 批次D 返修：卸载页立即释放 IDB 连接——旧页连接 lingering 会让重开页的 open/读排到其后，复活晚于可见窗口(实测重开页 n=177 假象) */
 window.addEventListener('pagehide', () => { try { if(_impdb && _impdb.close){ _impdb.close(); } } catch(e){ } _impdb = null; });
-function impPut(id, blob, meta){ impDb().then(db => { if(!db) return; try { const tx = db.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put({ blob, meta }, id); } catch { } }); }
+function impPut(id, blob, meta){ impDb().then(db => { if(!db){ _impDiag('put-nodb'); return; } try { const tx = db.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put({ blob, meta }, id); tx.oncomplete = () => { _impDiag('put-ok'); }; tx.onerror = () => { _impDiag('put-err'); }; tx.onabort = () => { _impDiag('put-abort'); _impdb = null; impDb().then(db2 => { if(db2){ try { db2.transaction('blobs', 'readwrite').objectStore('blobs').put({ blob, meta }, id); } catch { } } }); }; } catch { _impDiag('put-throw'); } }); } // 写 tx 被 abort(连接竞争)时换连接重试一次
 function impDel(id){ impDb().then(db => { if(!db) return; try { db.transaction('blobs', 'readwrite').objectStore('blobs').delete(id); } catch { } }); }
-async function impGetAll(){ const db = await impDb(); if(!db) return []; return await Promise.race([new Promise(res => { try { const tx = db.transaction('blobs', 'readonly'); const store = tx.objectStore('blobs'); const vk = store.getAllKeys(); const vv = store.getAll(); let k = null, v = null, settled = false; const fin = () => { if(settled || k === null || v === null) return; settled = true; res(k.map((kk, i) => ({ id: kk, val: v[i] }))); }; vk.onsuccess = () => { k = vk.result; fin(); }; vv.onsuccess = () => { v = vv.result; fin(); }; tx.onerror = () => { settled = true; res([]); }; tx.onabort = () => { settled = true; res([]); }; } catch { res([]); } }), new Promise(res => setTimeout(() => res([]), 6000))]); } // 读超时 6s 兜底：open/读排在旧页连接之后时不无限悬挂（超时=本轮不复活，下轮 init 仍会重试）
+async function impGetAll(){ const db = await Promise.race([impDb(), new Promise(r => setTimeout(() => { _impDiag('open-wait4s'); r(null); }, 4000))]); if(!db){ _impDiag('get-nodb'); return []; } return await Promise.race([new Promise(res => { try { const tx = db.transaction('blobs', 'readonly'); const store = tx.objectStore('blobs'); const vk = store.getAllKeys(); const vv = store.getAll(); let k = null, v = null, settled = false; const fin = () => { if(settled || k === null || v === null) return; settled = true; res(k.map((kk, i) => ({ id: kk, val: v[i] }))); }; vk.onsuccess = () => { k = vk.result; fin(); }; vv.onsuccess = () => { v = vv.result; fin(); }; tx.onerror = () => { settled = true; _impDiag('get-txerr'); res([]); }; tx.onabort = () => { settled = true; _impDiag('get-txabort'); res([]); }; } catch { res([]); } }), new Promise(res => setTimeout(() => { _impDiag('get-timeout6s'); res([]); }, 6000))]); } // 读超时 6s 兜底 + open 等待 4s 上限：open/读排在旧页连接之后时不无限悬挂（本轮拿不到就走退避重试）
 async function restoreImported(){
   if(!navigator.storage || !navigator.storage.estimate) return 0; // file:// 下 IndexedDB 不可用
   try { if(window.TelaStore && TelaStore.whenRestoreSettled) await TelaStore.whenRestoreSettled(); } catch(e){ } // 复活必须晚于还原链落定（applyStateToMemory 的 S.all 重建会覆盖先 push 的复活项——上轮实测乱序即丢）；白名单三级取源兜底 manifest 慢加载
@@ -442,7 +463,10 @@ async function restoreImported(){
     return null;
   })();
   try { const est = await navigator.storage.estimate(); if(est && est.indexedDB < 1024 && !(wl && wl.size)) return 0; } catch { if(!(wl && wl.size)) return 0; } // 库里无字节且白名单为空 → 没有要复活的东西，不去开库（避免给外部 deleteDatabase 挂上 blocked 连接；白名单非空时必须开——配额统计可能滞后于刚写入的导入）
-  const list = await impGetAll(); if(!list.length) return 0;
+  let list = await impGetAll();
+  for(let att = 1; att <= 4 && !list.length && wl && wl.size; att++){ _impDiag('empty-retry' + att); await new Promise(r => setTimeout(r, 2000)); list = await impGetAll(); } // 白名单非空却没读到：open 可能排在同源残留连接释放之后(origin 级阻塞可跨页，探针实证 delete-blocked)——退避 2s×至多4 再读，复活不缺席
+  if(wl && wl.size) _impDiag('read-' + list.length);
+  if(!list.length) return 0;
   const whitelist = wl; // null(无存档老档)=全放行；有集合(哪怕空)=按白名单
   let n = 0;
   list.forEach(({ id, val }) => {

@@ -53,6 +53,8 @@ body{
 .filters .stat{margin-left:auto; color:var(--dim2); font-size:11px; align-self:center;}
 .mediascroll{flex:1; overflow:auto; padding:10px 12px;}
 .subhead{display:flex; justify-content:space-between; color:var(--dim); font-size:12px; margin:4px 0 8px;}
+/* 批次D 打回②修复：hidden 属性的 UA 规则会被 .subhead 等 author display 规则压过——「片段参考图·当前段用」信息条曾在「全部」视图残留(lead 50/66 实拍)。全局强制：hidden 必真隐藏(同时根治 ctxm 等同族隐患) */
+[hidden]{display:none !important;}
 .subhead .add{color:var(--blue); cursor:pointer;}
 .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(var(--gcell,90px),1fr)); gap:8px;} /* P9：素材列数随列宽自适应，每张卡硬底线 90px（剪映式），列再窄也不会把卡片压碎；批次C：--gcell 由媒体架 −/＋ 缩放钮控制(90/120/160/210) */
 /* P2：媒体架三层漏斗——①检索框（名字实时过滤）②状态列（全部/已用/未用）③类型列（图/视频/音频），竖列不占横向阅读区 */
