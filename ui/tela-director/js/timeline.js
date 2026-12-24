@@ -1090,10 +1090,12 @@ function _mtMakeAudio(a, t, playing){
   el.volume = a.vol != null ? Math.max(0, Math.min(1, Number(a.vol))) : 1;
   const local = Math.max(0, Math.min(a.dur, t - a.start));
   const srcT = (Number(a.inPoint) || 0) + local;
-  el.addEventListener('loadedmetadata', () => {
-    try{ el.currentTime = srcT; }catch{}
-    if(playing){ const p = el.play(); if(p&&p.catch) p.catch(()=>{}); }
-  }, { once: true });
+  const seekAndPlay = () => {
+    try{ if(el.readyState >= 1 && Math.abs(el.currentTime - srcT) > 0.05) el.currentTime = srcT; }catch{}
+    if(playing && el.paused){ const p = el.play(); if(p&&p.catch) p.catch(()=>{}); }
+  };
+  el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+  el.addEventListener('canplay', seekAndPlay, { once: true }); // 元数据未就绪时首次赋值可能被忽略：可播后再定位
   document.body.appendChild(el);
   return { el, aud: a };
 }
@@ -1152,7 +1154,18 @@ function _mtUpdate(t){
   });
   M.audios = M.audios.filter(a => {
     if(!activeAuds.has(a.aud.id)){ try{ a.el.pause(); }catch{} a.el.remove(); return false; }
-    if(S.playing && a.el.paused){ const p = a.el.play(); if(p && p.catch) p.catch(()=>{}); } // 首帧 loadedmetadata 后 play 被瞬态策略拦时自动补播
+    if(a.aud && a.aud.id != null && !String(a.aud.id).startsWith('drive-')){
+      // 普通音频段：起播被瞬态策略拦时自动补播
+      if(S.playing && a.el.paused){ const p = a.el.play(); if(p && p.catch) p.catch(()=>{}); }
+      return true;
+    }
+    // 音频驱动占位符：按当前 playT 对齐（inPoint + 片段内偏移），漂移超 0.35s 立即校正；起播晚到则补播
+    if(a.aud && a.aud.drive && S.playing){
+      const local = Math.max(0, Math.min(a.aud.dur, t - a.aud.start));
+      const want = (Number(a.aud.inPoint) || 0) + local;
+      try{ if(a.el.readyState >= 1 && Math.abs(a.el.currentTime - want) > 0.35) a.el.currentTime = want; }catch{}
+      if(a.el.paused && a.el.currentTime < (a.el.duration || a.aud.dur || 0) - 0.05){ const p = a.el.play(); if(p && p.catch) p.catch(()=>{}); }
+    }
     return true;
   });
   /* 添加新入的 */
