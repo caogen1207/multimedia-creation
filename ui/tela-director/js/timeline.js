@@ -1978,6 +1978,17 @@ function tlGhostEl(){
   return g;
 }
 function hideTlGhost(){ const g = $('tlDropGhost'); if(g) g.remove(); }
+function clearTlRipplePreview(){ document.querySelectorAll('#vTrack .clip[data-id]').forEach(d => { d.style.transform = ''; d.style.zIndex = ''; }); }
+function showTlRipplePreview(t, dur){
+  clearTlRipplePreview();
+  let idx = S.clips.length;
+  for(let i = 0; i < S.clips.length; i++){ if(S.clips[i].start + S.clips[i].dur / 2 > t){ idx = i; break; } }
+  const shift = dur * S.zoom;
+  for(let i = idx; i < S.clips.length; i++){
+    const d = document.querySelector('#vTrack .clip[data-id="' + S.clips[i].id + '"]');
+    if(d) d.style.transform = 'translateX(' + shift + 'px)';
+  }
+}
 function showTlGhostAt(laneEl, start, dur, label, cls){
   const cv = $('tlCanvas'); if(!cv) return;
   const g = tlGhostEl(); g.className = 'tl-drop-ghost' + (cls ? ' ' + cls : '');
@@ -2077,6 +2088,7 @@ function tlDropHandlers(){
   const timeAt = e => { const rc = cv.getBoundingClientRect(); return Math.max(0, (e.clientX - rc.left) / S.zoom); };
   const preview = e => {
     const a = _tlDragAsset; if(!a) return;
+    clearTlRipplePreview();
     const kind = a.kind || 'vid';
     const lane = laneAt(e.target);
     const t = timeAt(e);
@@ -2093,10 +2105,16 @@ function tlDropHandlers(){
       }
     } else if(lane && (lane.kind === 'v1' || lane.kind === 'v2')){
       const dur = assetDurForDrop(a);
-      const start = lane.kind === 'v1' ? mainInsertStart(t) : t;
+      // 拖到空视频占位符上：视频素材按「占位符之后插入」预览（占位符本身当作一段真实视频）
+      const tgtEl = e.target.closest && e.target.closest('.clip');
+      const tgtClip = tgtEl ? S.clips.concat(S.clips2).find(x => String(x.id) === tgtEl.dataset.id) : null;
+      const effT = (lane.kind === 'v1' && tgtClip && tgtClip.ph) ? (tgtClip.start + tgtClip.dur - 0.001) : t;
+      const start = lane.kind === 'v1' ? mainInsertStart(effT) : effT;
       showTlGhostAt(lane.el, start, dur, (kind === 'img' ? '图片' : '视频') + '「' + (a.name || '') + '」');
+      if(lane.kind === 'v1') showTlRipplePreview(effT, dur); // 后面的片段实时右移让位，所见即所得
     } else {
       hideTlGhost();
+      clearTlRipplePreview();
     }
   };
   cv.addEventListener('dragover', e => {
@@ -2106,19 +2124,21 @@ function tlDropHandlers(){
     if(e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     preview(e);
   });
-  cv.addEventListener('dragleave', e => { if(!cv.contains(e.relatedTarget)) hideTlGhost(); });
+  cv.addEventListener('dragleave', e => { if(!cv.contains(e.relatedTarget)){ hideTlGhost(); clearTlRipplePreview(); } });
   cv.addEventListener('drop', e => {
     let raw = ''; try{ raw = e.dataTransfer.getData('application/x-tela-asset'); }catch{ }
     let a = null; try{ a = raw ? JSON.parse(raw) : _tlDragAsset; }catch{ a = _tlDragAsset; }
     _tlDragAsset = null; hideTlGhost();
+    clearTlRipplePreview();
     if(!a) return;
     e.preventDefault(); e.stopPropagation();
     const lane = laneAt(e.target);
     const t = timeAt(e);
     const tgtEl = e.target.closest && e.target.closest('.clip');
     const tgt = tgtEl ? S.clips.concat(S.clips2).find(x => String(x.id) === tgtEl.dataset.id) : null;
-    // U3：拖到片段上优先处理「空视频素材占位符 ← 音频驱动素材」绑定（只对占位符/音频组合生效）
-    if(tgt && tgt.ph){ return bindDriveAudio(tgt, a); }
+    // U3：只有「音频素材 → 空视频占位符」才走驱动绑定；视频/图片落到占位符上按视频段插入其后
+    if(tgt && tgt.ph && a.kind === 'aud'){ return bindDriveAudio(tgt, a); }
+    if(tgt && tgt.ph && a.kind !== 'aud'){ return dropAssetAt(a, lane, tgt.start + tgt.dur - 0.001); }
     if(tgt && a.kind === 'aud') return toast('请拖到空视频素材占位符上');
     // 兼容无坐标的合成 drop（旧测试 / 程序化投放）：按老逻辑追加到该轨末尾，不做落点插入
     if(!e.clientX && !e.clientY){
