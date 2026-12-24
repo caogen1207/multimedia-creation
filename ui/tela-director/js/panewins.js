@@ -371,8 +371,8 @@
 
 	const css = document.createElement("style");
 	css.textContent = [
-		".pw-gut{position:relative;z-index:7;touch-action:none;flex:0 0 7px}",
-		".pw-gut-v{cursor:col-resize;margin:0 -2.5px}.pw-gut-h{cursor:row-resize;margin:-2.5px 0}", // v3：线净宽 7-5=2px = 窗间 2px 缝隙本身（旧 -3px→1px 缝）
+    ".pw-gut{position:relative;z-index:7;touch-action:none;flex:0 0 9px}", // 批次D4：窗间缝隙 2→5px——线宽 9px 保持好拖的命中热区，负 margin 4px → 净缝 5px
+    ".pw-gut-v{cursor:col-resize;margin:0 -2px}.pw-gut-h{cursor:row-resize;margin:-2px 0}", // v3：线净宽 9-4=5px = 窗间 5px 缝隙本身（批次D4 前为 2px）
 		'.pw-gut::after{content:"";position:absolute;background:#3a3a45;transition:background .12s,width .12s,height .12s}',
 		".pw-gut-v::after{left:3px;top:0;bottom:0;width:1px}.pw-gut-h::after{top:3px;left:0;right:0;height:1px}",
 		".pw-gut:hover::after,.pw-gut:active::after{background:#6c8cff}",
