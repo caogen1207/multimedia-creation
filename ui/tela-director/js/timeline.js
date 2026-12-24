@@ -588,6 +588,12 @@ function ensureAudLaneDom(){
     hAnchor = h;
   }
   syncExtraAudVisibility();
+  const sc = $('tlScroll'), tc = $('tkCol');
+  if(sc && tc && !sc._audScrollSync){
+    sc._audScrollSync = true; let lock = false;
+    sc.addEventListener('scroll', () => { if(lock) return; lock = true; tc.scrollTop = sc.scrollTop; lock = false; });
+    tc.addEventListener('scroll', () => { if(lock) return; lock = true; sc.scrollTop = tc.scrollTop; lock = false; });
+  }
 }
 function syncExtraAudVisibility(){
   const base = $('aTrack'); const baseHidden = !base || base.style.display === 'none';
