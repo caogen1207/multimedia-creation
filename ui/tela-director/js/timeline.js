@@ -364,7 +364,11 @@ function renderTrackClips(v, list, numBase, tkKey){
     d.innerHTML = inner;
     const tbMedia = d.querySelector('.clip-body img, .clip-body video');
     if(tbMedia) applyMediaTransform(tbMedia, c); // U2b：缩略图同步镜像/裁剪视觉
-    clipBgFillInto(d.querySelector('.clip-body'), tbMedia, (((c.genParams || {}).pic) || {}).bgFill || 'blur'); // 返修③：模糊铺底真实化（每次渲染都重建）
+    /* 返修⑤：背景填充必须在每次渲染都重建（此前只在改参数那一刻写入，片段一重渲染就被 CSS 默认 #000 盖掉——lead 实测 bodyBg 为空的真因） */
+    const cBody = d.querySelector('.clip-body');
+    const bgCss = picBgCss(((c.genParams || {}).pic || {}).bgFill);
+    d.style.background = bgCss; if(cBody) cBody.style.background = bgCss;
+    clipBgFillInto(cBody, tbMedia, ((c.genParams || {}).pic || {}).bgFill || 'blur'); // 返修③：模糊铺底真实化（每次渲染都重建；默认铺底=模糊）
     d.dataset.id = c.id; // clipkit 右键菜单靠 DOM 反查片段
     if(window.getClipGenMode){
       const gm = window.getClipGenMode(c);
@@ -1763,10 +1767,12 @@ function applyMediaTransform(el, c){
   const pic = g.pic || {}, ad = g.adjust || {};
   const scalePct = Math.max(20, Math.min(300, Number(pic.scale) || 100)) / 100;
   const keepRatio = pic.keepRatio !== false; // 返修②：等比缩放真起作用——勾选=等比，取消=只横向拉伸（不再锁定宽高比）
-  const scaleTxt = (s) => keepRatio ? 'scale(' + s + ')' : 'scale(' + s + ', 1)';
+  const bodyK = 1 + Math.max(0, Math.min(100, Number(pic.body) || 0)) / 100 * 0.05; // 返修⑦：美体=纵向轻微比例近似（AI 重绘级需后端，界面已如实标注）
+  const scaleTxt = (s) => (keepRatio ? 'scale(' + s + ')' : 'scale(' + s + ', 1)') + (bodyK !== 1 ? ' scaleY(' + bodyK.toFixed(3) + ')' : '');
+  const zoomTxt = (s) => (s !== 1 || bodyK !== 1) ? ' ' + scaleTxt(s) : '';
   const transOverlay = transitionStyleAt(c);
   if(!crop || !crop.ratio || crop.ratio === 'free'){
-    el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + (scalePct !== 1 ? ' ' + scaleTxt(scalePct) : '') + (transOverlay ? ' ' + transOverlay.transform : '');
+    el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + zoomTxt(scalePct) + (transOverlay ? ' ' + transOverlay.transform : '');
     el.style.clipPath = transOverlay ? transOverlay.clipPath : maskClipPath(pic.mask, ad.mask, ad.feather || 0);
     el.style.opacity = transOverlay ? transOverlay.opacity : '';
     el.style.filter = visualFilter(c);
@@ -1777,13 +1783,13 @@ function applyMediaTransform(el, c){
   const a = (nat[0] || 16) / (nat[1] || 9);
   const RZ = { '1:1': 1, '16:9': 16 / 9, '9:16': 9 / 16, '4:3': 4 / 3 };
   const rz = RZ[crop.ratio];
-  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' ' + scaleTxt(scalePct); el.style.clipPath = ''; el.style.filter = visualFilter(c); return; }
+  if(!rz){ el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + zoomTxt(scalePct); el.style.clipPath = ''; el.style.filter = visualFilter(c); return; }
   const fr = a > rz ? (rz / a) : (a / rz);
   let iv = 0, ih = 0;
   if(a > rz) ih = (1 - fr) * 50; else iv = (1 - fr) * 50;
   const z = Math.max(1, Math.min(3, Number(crop.zoom) || 1));
   el.style.clipPath = transOverlay ? transOverlay.clipPath : 'inset(' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '% ' + iv.toFixed(2) + '% ' + ih.toFixed(2) + '%)';
-  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' ' + scaleTxt(z * scalePct) + (transOverlay ? ' ' + transOverlay.transform : '');
+  el.style.transform = (c.mirrored ? 'scaleX(-1)' : '') + ' ' + scaleTxt(z * scalePct) + (transOverlay ? ' ' + transOverlay.transform : ''); // 裁剪态下缩放始终生效，zoomTxt 不适用
   el.style.opacity = transOverlay ? transOverlay.opacity : '';
   el.style.filter = visualFilter(c);
 }
@@ -1887,17 +1893,26 @@ function clipBgFillInto(body, media, bg){
   return false;
 }
 window.clipBgFillInto = clipBgFillInto;
+/* 返修⑤：背景填充取色统一入口（渲染与改参数两条路都用它，避免只有一条路生效） */
+function picBgCss(bg){
+  return bg === 'white' ? '#f2f4f8' : bg === 'dark' ? '#0d0d12' : bg === 'stretch' ? '#101018' : 'linear-gradient(135deg,#1a1a24,#242434)';
+}
+window.picBgCss = picBgCss;
 function applyClipVisual(c){
   if(!c) return;
   const g = c.genParams || {}, pic = g.pic || {};
   const bg = pic.bgFill || 'blur';
-  const bgCss = bg === 'white' ? '#f2f4f8' : bg === 'dark' ? '#0d0d12' : bg === 'stretch' ? '#101018' : 'linear-gradient(135deg,#1a1a24,#242434)';
+  const bgCss = picBgCss(bg);
   document.querySelectorAll('#vTrack .clip[data-id="' + c.id + '"], #vTrack2 .clip[data-id="' + c.id + '"]').forEach(d => {
     const body = d.querySelector('.clip-body'); if(body) body.style.background = bgCss;
     d.style.background = bgCss;
     const m = d.querySelector('.clip-body img, .clip-body video'); if(m) applyMediaTransform(m, c);
     clipBgFillInto(body, m, bg);
   });
+  /* 返修⑥：改完参数必须看得见——播放头不在本段内时，把播放头移到本段起点，监视器立刻体现本次参数效果
+     （纯选中不移动蓝线，规则不变；用户手动拖蓝线也不受影响） */
+  const local = S.playT - c.start;
+  if(local < 0 || local > (Number(c.dur) || 0)){ try { setPlayT(c.start + 0.5 / FPS); } catch (e) { } }
   const p = document.getElementById('stage');
   if(p){
     p.style.background = bgCss;

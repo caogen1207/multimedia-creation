@@ -194,7 +194,7 @@
       out += rng('gpbeauty', '美颜', 'beauty', 0, 100, 1, '%');
       out += rng('gpbody', '美体', 'body', 0, 100, 1, '%');
       out += row('导出本段', '<button type="button" class="btn" data-act="export">⤓ 导出</button>');
-      out += '<div class="pf-note">画面参数按片段存 genParams.pic（随快照保存）。缩放/等比/蒙版/美颜与背景色在缩略图与监视器预览实时生效；「模糊铺底」对图片素材用自身画面做真模糊，视频片段暂无静帧底时退回暗色渐变底（如实说明）；美体属 AI 重绘，只存参数待后端。</div>';
+      out += '<div class="pf-note">画面参数按片段存 genParams.pic（随快照保存）。缩放/等比/蒙版/美颜/背景色在缩略图与监视器预览实时生效（改完参数若蓝线不在本段，蓝线会自动移到本段起点，监视器立刻可见效果）。「模糊铺底」对图片素材用自身画面做真模糊，视频片段暂无静帧底时退回暗色渐变底（如实说明）。美颜≈柔化+提亮近似；美体为纵向轻微比例近似，AI 重绘级需后端。</div>';
     } else if(videoTab === 'audio'){
       const a = g.audio || (g.audio = {});
       const rng = (act, label, key, min, max, step, unit) => row(label,
@@ -417,13 +417,15 @@
           gahue: ['adjust','hue'], gatemp: ['adjust','temperature'], gafeather: ['adjust','feather'],
         };
         const [box, key] = SPEC[act];
-        el.oninput = () => {
+        const commit = () => {
           const c = selectedClip(); if(!c) return;
           const g = window.ensureGenParams(c);
           g[box] = g[box] || {}; g[box][key] = parseFloat(el.value);
           const lbl = pf.querySelector('[data-val="' + act + '"]'); if(lbl) lbl.textContent = el.value;
           if(window.applyClipVisual) window.applyClipVisual(c);
         };
+        /* 返修⑧：滑杆同时绑 input 与 change——拖动手势 / 键盘调值 / 外部程序化只发 change，任何一条路都必须落数据并即时预览 */
+        el.oninput = commit; el.onchange = commit;
         return;
       }
       if(act === 'gpratio' || act === 'galoud' || act === 'gasep' || act === 'gavb'){
