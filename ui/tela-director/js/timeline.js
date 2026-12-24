@@ -3417,11 +3417,17 @@ function applyTlSelection(hits, mode){
 window.applyTlSelection = applyTlSelection;
 window.tlMarqueeHits = tlSelCandidates;
 (function wireTlMarquee(){
-  const cv = $('tlCanvas'); if(!cv) return;
-  cv.addEventListener('pointerdown', e => {
+  const cv = $('tlCanvas'), host = $('tlScroll') || cv; if(!cv || !host) return;
+  host.addEventListener('pointerdown', e => {
     if(e.button !== 0 || TL_MODE !== 'select') return;
     // 块/标尺/播放头交给各自原有处理器（拖动/裁剪/单选/播放头），不抢事件
-    if(e.target.closest && e.target.closest('.clip,.join,.clip-slot,.tl-sub-chunk,.tl-mark,.tl-drop-ghost,.tl-atrack,canvas,#playhead,.tl-ruler')) return;
+    if(e.target.closest && e.target.closest('.clip,.join,.clip-slot,.tl-sub-chunk,.tl-mark,.tl-drop-ghost,#playhead,.tl-ruler')) return;
+    // 音频轨：命中音频块时交给 wireAudioLane（选中/拖动/裁剪），轨道空白才进入框选
+    const atEl = e.target.closest && e.target.closest('.tl-atrack');
+    if(atEl){
+      const cr = cv.getBoundingClientRect(), lane = Number(atEl.dataset.lane || 0), x = e.clientX - cr.left;
+      if((S.auds || []).some(a => audLaneOf(a) === lane && x >= a.start * S.zoom && x <= (a.start + a.dur) * S.zoom)) return;
+    }
     // 屏蔽 tl-group.js 旧框选，统一由本模块接管
     e.stopImmediatePropagation();
     // 时间轴右侧完全空白、最底部轨道下方空白同样允许拉框；单击(<5px)只清选中、不拉框
@@ -3435,11 +3441,11 @@ window.tlMarqueeHits = tlSelCandidates;
       if(!active){
         active = true;
         ensureTlAudStyle();
-        box = document.createElement('div'); box.className = 'tl-marquee'; cv.appendChild(box);
+        box = document.createElement('div'); box.className = 'tl-marquee';
+        box.style.position = 'fixed'; document.body.appendChild(box);
       }
-      const cr = cv.getBoundingClientRect();
       const l = Math.min(x0, ev.clientX), t = Math.min(y0, ev.clientY), r = Math.max(x0, ev.clientX), b = Math.max(y0, ev.clientY);
-      box.style.left = (l - cr.left) + 'px'; box.style.top = (t - cr.top) + 'px';
+      box.style.left = l + 'px'; box.style.top = t + 'px';
       box.style.width = (r - l) + 'px'; box.style.height = (b - t) + 'px';
     };
     const up = ev => {
@@ -3457,7 +3463,7 @@ window.tlMarqueeHits = tlSelCandidates;
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }, true);
   window.addEventListener('keydown', e => {
-    if(e.key === 'Escape' && cv.querySelector('.tl-marquee')){ const b = cv.querySelector('.tl-marquee'); if(b) b.remove(); }
+    if(e.key === 'Escape'){ const b = document.querySelector('.tl-marquee'); if(b) b.remove(); }
   });
 })();
 
