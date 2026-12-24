@@ -423,9 +423,7 @@ function renderTrackClips(v, list, numBase, tkKey){
         const key = trackKeyOf(c);
         if(tkLocked(key)){ toast(tkLockName(key)); return; }
         if(tkHidden(key)) return;
-        c.sel = !c.sel;
-        layout();
-        if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+        tlSelectUnits([tlUnitOf(c)], 'toggle');
         return;
       }
       selectClip(c.id);
@@ -807,9 +805,7 @@ function wireAudioLane(at, lane){
     if(tkLocked(AK)){ toast(tkLockName(AK)); return; }
     // Ctrl/⌘ + 单击音频块 = 多选切换（不清除其它已选）
     if(e.ctrlKey || e.metaKey){
-      a.sel = !a.sel;
-      drawWave();
-      if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+      tlSelectUnits([tlUnitOf(a)], 'toggle');
       return;
     }
     if(window.ClipKit && window.ClipKit.onAudSelect) window.ClipKit.onAudSelect(a.id);
@@ -925,10 +921,7 @@ function renderSubs(){
     d.onclick = e => {
       e.stopPropagation();
       if(tkLocked('sub')){ toast(tkLockName('sub')); return; }
-      S.clips.forEach(x => x.sel = false); S.clips2.forEach(x => x.sel = false); S.auds.forEach(x => x.sel = false); // T2：三类互斥选中
-      S.subs.forEach(x => x.sel = (x === s));
-      renderClips(); drawWave();
-      renderSubs();
+      tlSelectUnits([tlUnitOf(s)], 'replace');
       if(window.ClipKit) window.ClipKit.onSubSelect(s);
     };
     st.appendChild(d);
@@ -968,10 +961,7 @@ function selectClip(id){
   if(tkLocked(key)){ toast(tkLockName(key)); return; } // D1：锁定的轨片段不可选
   if(tkHidden(key)) return; // 隐藏轨不可选（眼睛恢复后可选）
   if(target.disabled){ toast('片段已停用 · 右键可「启用片段」'); return; } // D2②：停用片段不参与选择/运行
-  [S.clips, S.clips2].forEach(arr => arr.forEach(c => { c.sel = (c === target); }));
-  S.auds.forEach(x => { x.sel = false; }); S.subs.forEach(x => { x.sel = false; }); // T2：选视频时清掉音频/字幕选中（互斥）
-  renderClips();
-  drawWave(); renderSubs();
+  tlSelectUnits([tlUnitOf(target)], 'replace');
   updateInfo();
   if(window.ClipKit) window.ClipKit.onSelect(target); // P21：选片段 → 提示词窗原位换脸（画面/音频面），不开新窗
 }
@@ -3379,10 +3369,10 @@ updateGenChip();
 });
 
 /* ================= 自由框选 / 跨轨多选（视频 + 音频 + 字幕） =================
-   空白按住拖动 ≥5px 拉出青色选框 → 相交的视频块(.clip)、音频块(按数据在 canvas 上算矩形)、字幕块全部选中；
-   Shift/Alt 拖框 = 追加选；单击空白仍走原「清选 + 定位播放头」；Esc / 追加空白点击取消。 */
+   空白按住拖动 ≥5px 拉出青色选框 → 与矩形有交集/被包含的「个体」全部选中（打组合的整组算一个体）；
+   普通框选 = 替换；Ctrl 框选 = 叠加；Shift 框选 = 减去；点击空白 = 清空所有选中。 */
 function tlSelCandidates(m){
-  const hits = [], cr = $('tlCanvas').getBoundingClientRect();
+  const hitSet = new Set(), cr = $('tlCanvas').getBoundingClientRect();
   const hit = r => r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom;
   // 视频块（DOM 真实矩形）
   document.querySelectorAll('#tlCanvas .clip[data-id]').forEach(d => {
@@ -3390,7 +3380,7 @@ function tlSelCandidates(m){
     const c = S.clips.concat(S.clips2).find(x => String(x.id) === String(id));
     if(!c || c.disabled) return;
     const key = trackKeyOf(c); if(tkLocked(key) || tkHidden(key)) return;
-    if(hit(d.getBoundingClientRect())) hits.push({ kind: 'clip', ref: c });
+    if(hit(d.getBoundingClientRect())) hitSet.add(c);
   });
   // 音频块（canvas 绘制，按数据算矩形）
   (S.auds || []).forEach(a => {
@@ -3400,32 +3390,28 @@ function tlSelCandidates(m){
     if(!host) return;
     const hr = host.getBoundingClientRect();
     const r = { left: cr.left + a.start * S.zoom, right: cr.left + (a.start + a.dur) * S.zoom, top: hr.top + 4, bottom: hr.top + hr.height - 4 };
-    if(hit(r)) hits.push({ kind: 'aud', ref: a });
+    if(hit(r)) hitSet.add(a);
   });
   // 字幕块
   document.querySelectorAll('#tlCanvas .tl-sub-chunk[data-id]').forEach(d => {
     const s = (S.subs || []).find(x => String(x.id) === String(d.dataset.id));
     if(!s || tkLocked('sub') || tkHidden('sub')) return;
-    if(hit(d.getBoundingClientRect())) hits.push({ kind: 'sub', ref: s });
+    if(hit(d.getBoundingClientRect())) hitSet.add(s);
   });
-  return hits;
+  // 命中成员映射到「个体」：未打组块各自一个体，打组合的整组合并为一个体
+  const seen = new Set(), units = [];
+  hitSet.forEach(x => { const u = tlUnitOf(x); if(u && !seen.has(u.key)){ seen.add(u.key); units.push(u); } });
+  return units;
 }
 function applyTlSelection(hits, mode){
-  if(mode === 'replace'){
-    S.clips.concat(S.clips2).forEach(x => { x.sel = false; });
-    S.auds.forEach(x => { x.sel = false; });
-    S.subs.forEach(x => { x.sel = false; });
-  }
-  hits.forEach(h => { h.ref.sel = mode !== 'subtract'; });
+  const total = tlSelectUnits(hits, mode);
   const selClip = S.clips.concat(S.clips2).filter(x => x.sel).length;
   const selAud = S.auds.filter(x => x.sel).length;
   const selSub = S.subs.filter(x => x.sel).length;
-  const total = selClip + selAud + selSub;
-  layout();
-  if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
-  if(mode === 'replace' && total > 1) toast('已框选 ' + total + ' 项（视频 ' + selClip + ' · 音频 ' + selAud + (selSub ? ' · 字幕 ' + selSub : '') + '）· 可整组拖动 / Ctrl+C / Delete');
-  else if(mode === 'add') toast('已叠加框选 ' + hits.length + ' 项，当前共 ' + total + ' 项');
-  else if(mode === 'subtract') toast('已从选中移除 ' + hits.length + ' 项，剩余 ' + total + ' 项');
+  const unitN = tlUnits().filter(u => u.members.some(m => m.sel)).length;
+  if(mode === 'replace' && unitN > 1) toast('已框选 ' + unitN + ' 个个体（视频 ' + selClip + ' · 音频 ' + selAud + (selSub ? ' · 字幕 ' + selSub : '') + '）· 可整组拖动 / Ctrl+C / Delete');
+  else if(mode === 'add') toast('已叠加框选 ' + hits.length + ' 个个体，当前共 ' + unitN + ' 个');
+  else if(mode === 'subtract') toast('已从选中移除 ' + hits.length + ' 个个体，剩余 ' + unitN + ' 个');
   return total;
 }
 window.applyTlSelection = applyTlSelection;
@@ -3440,7 +3426,7 @@ window.tlMarqueeHits = tlSelCandidates;
     e.stopImmediatePropagation();
     // 框选起点必须落在真实轨道行内：右侧超出内容的空白、最底部轨道下方的空白一律不启动框选
     const inTrack = e.target.closest && e.target.closest('.tl-vtrack,.tl-vtrack2,.tl-atrack,.tl-strack');
-    if(!inTrack){ if(window.ClipKit) window.ClipKit.onEmptySelect(); return; }
+    if(!inTrack){ tlClearSelection(); if(window.ClipKit) window.ClipKit.onEmptySelect(); return; }
     if(inTrack.closest('.tl-vtrack,.tl-vtrack2') && window.ClipKit) window.ClipKit.onEmptySelect();
     const x0 = e.clientX, y0 = e.clientY;
     const mode = (e.ctrlKey || e.metaKey) ? 'add' : e.shiftKey ? 'subtract' : 'replace';
@@ -3462,6 +3448,7 @@ window.tlMarqueeHits = tlSelCandidates;
       if(box) box.remove();
       if(!active){
         if(mode !== 'replace') return;
+        tlClearSelection();
         if(inTrack.closest('.tl-vtrack,.tl-vtrack2')) startScrub(ev);
         return;
       }
@@ -3521,3 +3508,33 @@ function startBatchClipDrag(c, tkKey, e){
   };
   window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
 }
+
+/* ================= 统一「个体」选中模型（视频/图片/占位/音频/字幕/组合） =================
+   个体 = 未打组的单个素材块，或同一 groupId 的全部成员（整体算一个个体）。
+   普通单击 = 只选一个个体；Ctrl+单击 = 逐个体切换；框选 = 与矩形有交集/被包含的个体全选；
+   普通框选替换 / Ctrl 框选叠加 / Shift 框选减去；点击空白处 = 清空所有选中。 */
+function tlAllItems(){ return (S.clips || []).concat(S.clips2 || [], S.auds || [], S.subs || []); }
+function tlKindOf(x){ return (S.auds || []).indexOf(x) >= 0 ? 'aud' : (S.subs || []).indexOf(x) >= 0 ? 'sub' : 'clip'; }
+function tlUnitOf(item){
+  if(!item) return null;
+  const gid = item.groupId ? String(item.groupId) : null;
+  const members = gid ? tlAllItems().filter(x => x.groupId && String(x.groupId) === gid) : [item];
+  return { key: gid ? 'g:' + gid : tlKindOf(item) + ':' + item.id, members, group: !!gid };
+}
+function tlUnits(){ const seen = new Set(), out = []; tlAllItems().forEach(x => { const u = tlUnitOf(x); if(u && !seen.has(u.key)){ seen.add(u.key); out.push(u); } }); return out; }
+function tlClearSelection(){ tlAllItems().forEach(x => { x.sel = false; }); layout(); if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace(); return 0; }
+function tlSelectUnits(units, mode){
+  mode = mode || 'replace';
+  if(mode === 'replace') tlAllItems().forEach(x => { x.sel = false; });
+  (units || []).forEach(u => {
+    if(!u) return;
+    const isSel = u.members.some(m => m.sel);
+    const on = mode === 'subtract' ? false : mode === 'toggle' ? !isSel : true;
+    u.members.forEach(m => { m.sel = on; });
+  });
+  layout();
+  if(window.ClipKit && window.ClipKit.refreshFace) window.ClipKit.refreshFace();
+  return tlAllItems().filter(x => x.sel).length;
+}
+window.tlAllItems = tlAllItems; window.tlUnitOf = tlUnitOf; window.tlUnits = tlUnits;
+window.tlClearSelection = tlClearSelection; window.tlSelectUnits = tlSelectUnits;

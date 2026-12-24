@@ -638,9 +638,9 @@
       // 切到其它一级/二级页时不能变成右列独立窗占位
       pt.style.display = 'none';
     }
-    const selN = (S.clips.concat(S.clips2).filter(x => x.sel).length + S.auds.filter(x => x.sel).length + S.subs.filter(x => x.sel).length);
+    const selN = window.tlUnits ? window.tlUnits().filter(u => u.members.some(m => m.sel)).length : 0;
     const multiBar = selN > 1
-      ? '<div class="pf-multi-bar" data-multi-bar>已选 <b>' + selN + '</b> 项（视频 ' + S.clips.concat(S.clips2).filter(x => x.sel).length + ' · 音频 ' + S.auds.filter(x => x.sel).length + '）'
+      ? '<div class="pf-multi-bar" data-multi-bar>已选 <b>' + selN + '</b> 个个体（视频 ' + S.clips.concat(S.clips2).filter(x => x.sel).length + ' · 音频 ' + S.auds.filter(x => x.sel).length + '）'
         + '<button type="button" class="btn" data-multi-act="copy">⧉ 复制</button>'
         + '<button type="button" class="btn" data-multi-act="del">🗑 删除</button>'
         + '<button type="button" class="btn" data-multi-act="clear">取消选择</button></div>'
@@ -1401,15 +1401,9 @@
         if(tkHidden('aud')) return;
       }
     }
-    S.auds.forEach(x => x.sel = (x.id === id)); drawWave();
     const a = S.auds.find(x => x.id === id) || null; curAud = a;
-    if(a){ // T2：选音频与视频/字幕互斥；清掉它们的选中高亮并切音频参数面
-      S.clips.concat(S.clips2).forEach(c => { c.sel = false; });
-      S.subs.forEach(s => { s.sel = false; });
-      curClip = null; curSub = null;
-    }
-    if(typeof renderClips === 'function') renderClips();
-    if(typeof renderSubs === 'function') renderSubs();
+    if(window.tlSelectUnits) window.tlSelectUnits(a ? [window.tlUnitOf(a)] : [], 'replace');
+    if(a){ curClip = null; curSub = null; }
     if(typeof updateToolStates === 'function') updateToolStates();
     if(a) showFace('audio');
   }
