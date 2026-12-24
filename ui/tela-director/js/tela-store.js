@@ -14,7 +14,10 @@
   const STATE_LS = 'qstudio.tela.state.v1';
   const PANEL_LS = 'qstudio.pw.tela.v1';
   const TL_NAME_KEY = 'qstudio.tl.name';
-  const isHttp = () => location.protocol === 'http:' || location.protocol === 'https:';
+  // 有后端模式：除了 file://（浏览器直接打开本地文件）以外都算——包括 DSH 桌面版的 Electron 自定义协议
+  // dsh-app://app/...（它由 DSH 内部协议代理到插件后端；旧判断只认 http/https，把 dsh-app 误当 file://，
+  // 于是生成 file:///D:/... 直链被 Electron 拦截 →「Not allowed to load local resource」素材全碎图/黑卡）。
+  const isHttp = () => location.protocol !== 'file:';
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } };
   const toast = (m) => { try { if (typeof window.toast === 'function') window.toast(m); } catch { } };
