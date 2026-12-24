@@ -674,6 +674,20 @@ async function previewAsset(a){
     au.addEventListener('ended', () => { if(window._assetPreview === P && window.clearAssetPreview) window.clearAssetPreview(); });
   }
 }
+
+/* 生成完成后刷新媒体架：重拉后端 __materials（新视频 + 同名 JSON 已落盘），保留移除/导入/收藏，重渲染 */
+window.mediaReloadAssets = async function(){
+  if(!window.TelaStore || typeof window.TelaStore.reloadManifest !== 'function') return 0;
+  const m = await window.TelaStore.reloadManifest();
+  const allAssets = (window.TelaStore.toAssets ? window.TelaStore.toAssets((m && m.items) || []) : []);
+  const removed = new Set(S.removedMaterialIds || []);
+  const imported = (S.all || []).filter(a => a.importedAt);
+  const favs = S.favs || new Set();
+  S.all = allAssets.filter(a => !removed.has(a.id)).concat(imported);
+  S.all.forEach(a => { if(favs.has(a.id)) a.fav = true; });
+  renderAll();
+  return S.all.length;
+};
 window.previewAsset = previewAsset;
 /* 需求①：清掉素材预览态并恢复中间播放键为时间轴 ▶；点时间轴素材/拖播放头/时间轴操作时调用 */
 window.clearAssetPreview = function(){

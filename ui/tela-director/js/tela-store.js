@@ -57,6 +57,10 @@
     if (!manifestPromise) manifestPromise = loadManifest().catch(() => ({ schema: 1, materialRoot: DEFAULT_ROOT, counts: { total: 0 }, items: [] }));
     return manifestPromise;
   }
+  async function reloadManifest() {
+    manifestPromise = null; manifestCache = null;
+    return ready(); // 生成完重新拉 __materials，新视频/同名 JSON 立即入架
+  }
   function manifest() { return manifestCache; }
   function materialRoot() { return (manifestCache && manifestCache.materialRoot) || DEFAULT_ROOT; }
   function toAssets(items) {
@@ -401,7 +405,7 @@
   }
 
   window.TelaStore = {
-    ready, manifest, materialRoot, toAssets, mediaUrl, apiUrl, isHttp, DEFAULT_ROOT,
+    ready, reloadManifest, manifest, materialRoot, toAssets, mediaUrl, apiUrl, isHttp, DEFAULT_ROOT,
     mediaBlobUrl, // 供 media.js 预览前先取鉴权 blob（避免 __media 直链 401 / src 被异步换掉导致 play() 被 abort）
     restoreIntoState, afterInit, applyStateToMemory, buildSnapshot, buildEnvelope, saveNow, markDirty, exportStateFile, importEnvelope,
     whenRestoreSettled: () => restoreSettledP, // 批次C 返修②：还原链落定信号——media.js 的 IDB 复活时序闸门

@@ -1,9 +1,16 @@
 'use strict';
-/* ================= 运行（本地模拟） ================= */
+/* ================= 运行（真实生成，替换原本地模拟） ================= */
 $('btnRun').onclick = async () => {
   if(S.running) return;
-  $('btnRun').disabled = true;
-  // T10：真正开始生成之前，先给空的首/尾帧图片占位符自动截取「前面紧邻视频」的最后一帧（只填空占位、不覆盖手动图）
+  const GI = (window.GenInfo = window.GenInfo || {});
+  const c = selectedClip();
+  const sb = $('scriptBox');
+  const prompt = (sb && sb.value) || (c && c.genParams && c.genParams.prompt) || '';
+  if(location.protocol === 'file:'){
+    toast('file:// 下无生成后端，请在 DSH 插件网页中打开导演台后运行');
+    return;
+  }
+  // T10：真正开始生成之前，先给空的首/尾帧图片占位符自动截取「前面紧邻视频」的最后一帧（保留原逻辑）
   try {
     if(window.TelaSlots && typeof window.TelaSlots.fillEmptySlotsByRun === 'function'){
       const cap = await window.TelaSlots.fillEmptySlotsByRun();
@@ -11,75 +18,87 @@ $('btnRun').onclick = async () => {
         const ps = [];
         if(cap.captured) ps.push('自动截取 ' + cap.captured + ' 个空占位符的末帧');
         if(cap.blank) ps.push(cap.blank + ' 个前面不是视频保持空');
-        if(cap.failed) ps.push(cap.failed + ' 个截帧失败（file:// 画布限制或视频加载失败，保持空）');
+        if(cap.failed) ps.push(cap.failed + ' 个截帧失败（保持空）');
         toast('首尾帧占位符：' + ps.join(' · '));
       }
     }
-  } catch (e) { toast('首尾帧自动截帧出错：' + String((e && e.message) || e) + '（保持空占位继续演示运行）'); }
+  } catch (e) { toast('首尾帧自动截帧出错：' + String((e && e.message) || e) + '（保持空占位继续生成）'); }
+  const g = (window.ensureGenParams && c) ? window.ensureGenParams(c) : (c && c.genParams) || {};
+  const payload = {
+    action: 'render',
+    prompt,
+    title: g.title || '',
+    shotType: g.shotType || 'video',
+    engine: g.engine, profile: g.profile, request: g.request
+  };
   S.running = true;
+  $('btnRun').disabled = true;
   $('runBadge').textContent = '运行中';
   $('runBadge').style.color = 'var(--amber)';
   $('runState').textContent = '运行中…';
-  $('btnRun').disabled = true;
   $('overlay').classList.add('show');
-  $('ovBar').style.width = '0%';
+  $('ovBar').style.width = '8%';
   $('ovLog').innerHTML = '';
-  // 播放器文字提示整体退役（需求③）：这些元素可能被移除，全部空值保护
   { const e = $('stageSteps'); if(e) e.style.display = 'block'; }
-
-  const steps = 6;
-  let done = 0, prog = 0;
-  const logLines = [
-    '[tela] 加载 MiniMax-H3_Singularity_ref2va_Pruned_v1.3_int8.safetensors',
-    '[tela] 32/50 blocks 3.8 s/it · -6 s',
-    '[tela] 43/50 blocks 5.3 s/it · -6 s',
-    '[tela] VAE decode (16bit enc / 8bit dec)',
-    '[tela] 二采加速 LoRA 已挂载',
-    '[tela] 输出 1920×1088 @ 24fps',
-  ];
-  const timer = setInterval(() => {
-    prog += 2 + Math.random() * 3;
-    if(prog > 100) prog = 100;
-    $('ovBar').style.width = prog + '%';
-    { const e = $('stageSteps'); if(e) e.textContent = '步数：' + Math.min(steps, Math.floor(prog / 100 * steps)) + '/' + steps; }
-    if(done < logLines.length && prog >= (done + 1) * 100 / logLines.length){
-      const l = document.createElement('div');
-      l.textContent = logLines[done];
-      $('ovLog').appendChild(l);
-      $('ovLog').scrollTop = 1e9;
-      done++;
+  Object.assign(GI, {
+    status: 'running', prompt, cmd: [], request: (g.request || null),
+    log: '正在调用本机 tela 引擎真实生成（一次一镜），请稍候…', out: '', sidecar: '', dur: null, wallMs: null,
+    updatedAt: new Date().toISOString()
+  });
+  if(window.renderGenInfo) window.renderGenInfo();
+  try {
+    const r = await fetch('/api/qwen-studio/tela-gen', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    const url = (window.TelaStore && window.TelaStore.mediaUrl)
+      ? window.TelaStore.mediaUrl(j.rel || ('视频/' + j.file)) : j.url;
+    // 原地更新当前片段（用户明确要求：不追加 versions、不在时间轴后面新增片段）
+    if(c){
+      c.versions = [url]; c.cur = 0; c.gen = true;
+      c.srcId = j.file; c.mediaKind = 'vid'; c.name = j.file.replace(/\.mp4$/i, '');
+      if(j.dur){ c.dur = Math.round(j.dur * 24) / 24; c.srcDur = j.dur; }
+      if(window.packMain) window.packMain(); // 后续段顺延、不重叠
+      if(window.renderClips) renderClips();
+      if(window.updateInfo) updateInfo();
+      if(window.TelaStore && typeof window.TelaStore.markDirty === 'function') window.TelaStore.markDirty();
     }
-    if(prog >= 100){
-      clearInterval(timer);
-      S.running = false;
-      $('overlay').classList.remove('show');
-      $('btnRun').disabled = false;
-      $('runBadge').textContent = '空闲';
-      $('runBadge').style.color = '';
-      $('runState').textContent = '完成 · ' + (S.pass === 2 ? '二采' : '一采');
-      // 结果放进监视器
-      const url = placeholder(640, 360, '#123a2a', '生成结果');
-      const st = $('stage');
-      st.querySelectorAll('img,video,audio').forEach(n => n.remove());
-      { const e = $('stagePh'); if(e) e.style.display = 'none'; }
-      { const e = $('stageMeta'); if(e) e.style.display = 'block'; }
-      { const e = $('stageSteps'); if(e) e.textContent = '步数：6/6'; }
-      const im = document.createElement('img');
-      im.src = url;
-      st.appendChild(im);
-      // 若当前段未生成，则补上
-      const c = selectedClip();
-      if(c && !c.gen){
-        c.versions = [url];
-        c.cur = 0;
-        c.gen = true;
-        renderClips();
-        updateInfo();
+    // 刷新媒体架（新视频 + 同名 JSON 已落盘）
+    try { if(window.mediaReloadAssets) await window.mediaReloadAssets(); } catch(e){ }
+    // 监视器预览新结果
+    try {
+      if(window.previewAsset) window.previewAsset({ kind: 'vid', url, name: c ? c.name : j.file });
+      else {
+        const st = $('stage');
+        st.querySelectorAll('img,video,audio').forEach(n => n.remove());
+        const v = document.createElement('video'); v.src = url; v.muted = true; v.playsInline = true; v.controls = false;
+        st.appendChild(v);
       }
-      toast('生成完成（演示占位，真实出片需连接本地后端）');
-    }
-  }, 120);
+    } catch(e){ }
+    Object.assign(GI, {
+      status: 'done', cmd: j.cmd || [], request: (j.plan && j.plan.request) || g.request || null,
+      log: [j.stdout, j.stderr].filter(Boolean).join('\n') || '生成完成',
+      out: j.out || '', sidecar: j.sidecar || '', dur: j.dur, wallMs: j.wallMs,
+      updatedAt: new Date().toISOString()
+    });
+    $('runState').textContent = '完成 · 已更新当前片段';
+    toast('生成完成：' + j.file + '（已更新当前片段与媒体架）');
+  } catch(e){
+    const msg = String((e && e.message) || e);
+    Object.assign(GI, { status: 'error', log: msg, updatedAt: new Date().toISOString() });
+    $('runState').textContent = '生成失败';
+    toast('生成失败：' + msg);
+  } finally {
+    S.running = false;
+    $('btnRun').disabled = false;
+    $('runBadge').textContent = '空闲';
+    $('runBadge').style.color = '';
+    $('overlay').classList.remove('show');
+    if(window.renderGenInfo) window.renderGenInfo();
+  }
 };
+
 /* D2②：导出单真实过滤停用片段（derived from S：gen && !disabled）；
    注意导出演算仍是本地演示 toast（没有后端/文件产出），过滤逻辑真实生效在 buildExportPlan/S.lastExportPlan */
 function buildExportPlan(){
